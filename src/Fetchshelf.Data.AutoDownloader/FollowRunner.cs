@@ -181,14 +181,15 @@ public sealed class FollowRunner(
 
     /// <summary>
     /// Takes off the To look at lists of the follows not searched in this run what has reached the library or the selection
-    /// queue since their last search, by any route: another follow, an autograb, a list or the Search page. The follows
-    /// searched in this run do the same as part of their search. Only the database is read; nothing is asked of MAM.
+    /// queue since their last search, by any route: another follow, an autograb, a list or the Search page, and settles
+    /// their selected finds whose selection has ended (see <see cref="RetireCoveredFindsAsync"/>). The follows searched in
+    /// this run do the same as part of their search. Only the database is read; nothing is asked of MAM.
     /// </summary>
     private async Task RetireForFollowsNotDueAsync(IReadOnlyList<FollowEntity> due, CancellationToken cancellationToken)
     {
         var dueIds = due.Select(f => f.Id).ToHashSet();
         var waiting = await dbContext.FollowFinds
-            .Where(f => f.Status == FollowFindStatus.New || f.Status == FollowFindStatus.Wanted)
+            .Where(f => f.Status == FollowFindStatus.New || f.Status == FollowFindStatus.Wanted || f.Status == FollowFindStatus.Selected)
             .Join(dbContext.Follows.Where(f => f.Mode != FollowMode.Ignore), find => find.FollowId, follow => follow.Id, (find, follow) => find)
             .ToListAsync(cancellationToken);
         var byFollow = waiting.Where(f => !dueIds.Contains(f.FollowId)).GroupBy(f => f.FollowId).ToList();
@@ -729,9 +730,27 @@ public sealed class FollowRunner(
     /// torrent of the follow with the same title, format and language, or, for a series, an entry owned in that format
     /// and language.
     /// </summary>
+    /// <remarks>
+    /// Selected finds are settled here too, once their selection has left the queue and their torrent is neither linked
+    /// nor on its way (in Fetchshelf, unlinked and not retired). A torrent retired in favour of a better copy, or one
+    /// gone from Fetchshelf while the library has the book by another copy, makes the find owned; a selection that
+    /// ended without the book, such as one taken off the queue before it started, makes it dismissed, so neither stays
+    /// listed as selected.
+    /// </remarks>
     private async Task RetireCoveredFindsAsync(FollowEntity follow, Dictionary<long, FollowFindEntity> finds, CancellationToken cancellationToken)
     {
-        var waiting = finds.Values.Where(f => f.Status is FollowFindStatus.New or FollowFindStatus.Wanted).ToList();
+        var selectedIds = finds.Values.Where(f => f.Status == FollowFindStatus.Selected).Select(f => f.MamId).ToList();
+        var settled = new HashSet<long>();
+        if (selectedIds.Count > 0)
+        {
+            var queuedSelected = (await dbContext.SelectedTorrents.Where(s => s.RemovedAt == null && selectedIds.Contains(s.MamId)).Select(s => s.MamId)
+                .ToListAsync(cancellationToken)).ToHashSet();
+            var present = (await dbContext.Torrents.Where(t => selectedIds.Contains(t.MamId) && (t.LibraryPath != null || t.ReplacedWithTorrentId == null))
+                .Select(t => t.MamId).ToListAsync(cancellationToken)).ToHashSet();
+            settled = selectedIds.Where(id => !queuedSelected.Contains(id) && !present.Contains(id)).ToHashSet();
+        }
+
+        var waiting = finds.Values.Where(f => f.Status is FollowFindStatus.New or FollowFindStatus.Wanted || settled.Contains(f.MamId)).ToList();
         if (waiting.Count == 0)
         {
             return;
@@ -757,7 +776,7 @@ public sealed class FollowRunner(
 
         var ownedNumbers = new Dictionary<(FilterMainType, Language?), (HashSet<int> Covered, HashSet<string> Displays)>();
         var now = _time.GetUtcNow();
-        var retired = 0;
+        var (retired, dismissed) = (0, 0);
         foreach (var find in waiting)
         {
             var language = LanguageOf(find);
@@ -781,7 +800,19 @@ public sealed class FollowRunner(
                     numbers.Covered, numbers.Displays);
             }
 
-            if (owned || queued.Contains(find.MamId))
+            if (settled.Contains(find.MamId))
+            {
+                (find.Status, find.StatusAt) = (owned ? FollowFindStatus.Owned : FollowFindStatus.Dismissed, now);
+                if (owned)
+                {
+                    retired++;
+                }
+                else
+                {
+                    dismissed++;
+                }
+            }
+            else if (owned || queued.Contains(find.MamId))
             {
                 (find.Status, find.StatusAt) = (owned ? FollowFindStatus.Owned : FollowFindStatus.Selected, now);
                 retired++;
@@ -791,6 +822,12 @@ public sealed class FollowRunner(
         if (retired > 0)
         {
             _logger.LogInformation("{Name}: {Count} found earlier are in the library or selected by now", follow.DisplayName, retired);
+        }
+
+        if (dismissed > 0)
+        {
+            _logger.LogInformation(
+                "{Name}: {Count} selected earlier left the queue without reaching the library, and are dismissed", follow.DisplayName, dismissed);
         }
     }
 

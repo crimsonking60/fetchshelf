@@ -1468,7 +1468,12 @@ when it is queued), so a follow's page shows the whole series or author, and its
 had. A book found before the library had it, for example before a collection holding it was linked, moves
 on to *Already owned* at the follow's next search, also when that search no longer reaches its torrent: each search
 reads only the newest uploads, and all of them only every 30 days. Each book and format is listed once, however many
-uploads of it MAM has, and an extra listing left by an earlier version goes at the next search; a dismissed one stays. A book in two languages is two books: with `[[follow.grab]]`
+uploads of it MAM has, and an extra listing left by an earlier version goes at the next search; a dismissed one stays.
+A selected book stays *Selected* only while it is on its way: in the queue, or downloading. Once its torrent is linked,
+or linked and then retired for a better copy, it counts as in the library; one whose torrent has gone from
+Fetchshelf while the library has the book by another copy moves on to *Already owned* at the next run of the Follow
+job; and one taken off the queue without being downloaded is dismissed then, so an Auto follow doesn't select it
+again. A book in two languages is two books: with `[[follow.grab]]`
 blocks that take English and Hungarian, both editions of a series' books are found, each on its own, and the lists get a
 **Language** column and filter when their finds are in more than one language. A collection counts for every book it holds, so with a *Discworld 1-40*
 ebook collection in the library none of the novels 1 to 40 is offered as an ebook, however many single uploads
