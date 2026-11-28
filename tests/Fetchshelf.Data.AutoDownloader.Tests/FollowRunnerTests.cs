@@ -357,6 +357,55 @@ public sealed class FollowRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task SelectedFinds_WhoseSelectionEnded_AreOwnedWhenTheLibraryHasTheBook_ElseDismissed()
+    {
+        var harness = CreateHarness(Results());
+        AddFollows(harness, Follow(FollowKind.Series, "The Expanse", FollowMode.Download, lastSearched: Now));
+        var followId = harness.Context.Follows.Single().Id;
+        string[] titles = ["Leviathan Wakes", "Caliban's War", "Abaddon's Gate", "Cibola Burn", "Nemesis Games"];
+        harness.Context.FollowFinds.AddRange(titles.Select((title, i) => new FollowFindEntity
+        {
+            FollowId = followId,
+            MamId = i + 1,
+            Title = title,
+            SeriesDisplay = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            MediaSide = "Audio",
+            Language = "English",
+            Status = FollowFindStatus.Selected,
+            FoundAt = Now.AddDays(-5),
+            StatusAt = Now.AddDays(-5),
+        }));
+        // Every selection has left the queue but the fourth's.
+        harness.Context.SelectedTorrents.AddRange(titles.Select((title, i) => new SelectedTorrentEntity
+        {
+            MamId = i + 1,
+            DownloadLink = "link",
+            CostDecision = "Free",
+            MetadataJson = "{}",
+            NormalizedTitleKey = TitleNormalizer.Normalize(title),
+            CreatedAt = Now.AddDays(-5),
+            StartedAt = i == 2 ? null : Now.AddDays(-5),
+            RemovedAt = i == 3 ? null : Now.AddDays(-4),
+        }));
+        await harness.Context.SaveChangesAsync();
+        // 1: retired for a collection, and gone from Fetchshelf since. 2: retired, still known. 3: never downloaded.
+        // 5: downloading, not linked yet.
+        AddToLibrary(harness, "collection", 100, "Leviathan Wakes", "The Expanse", "1");
+        AddToLibrary(harness, "retired", 2, "Caliban's War", "The Expanse", "2");
+        AddToLibrary(harness, "downloading", 5, "Nemesis Games", "The Expanse", "5");
+        var retired = harness.Context.Torrents.Single(t => t.Id == "retired");
+        (retired.LibraryPath, retired.ReplacedWithTorrentId) = (null, "collection");
+        harness.Context.Torrents.Single(t => t.Id == "downloading").LibraryPath = null;
+        await harness.Context.SaveChangesAsync();
+
+        await harness.RunAsync();
+
+        Assert.Equal(
+            [(1L, FollowFindStatus.Owned), (2L, FollowFindStatus.Owned), (3L, FollowFindStatus.Dismissed), (4L, FollowFindStatus.Selected), (5L, FollowFindStatus.Selected)],
+            Finds(harness).Select(f => (f.MamId, f.Status)));
+    }
+
+    [Fact]
     public async Task AFind_KeepsItsMediaType_AsWellAsItsSide()
     {
         var harness = CreateHarness(Results(

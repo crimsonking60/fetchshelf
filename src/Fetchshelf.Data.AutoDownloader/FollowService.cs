@@ -13,7 +13,8 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// <param name="NotFree">Of those, the ones no grab block's cost accepts.</param>
 /// <param name="Selected">Finds selected for download, by the Follow job or by hand, and not linked yet.</param>
 /// <param name="InLibrary">
-/// Finds the library has by now: marked so by a search, or selected and linked since, which the next search marks.
+/// Finds the library has by now: marked so by a run, or selected and linked since (or linked and then retired in favour
+/// of a better copy), which the next run marks.
 /// </param>
 public sealed record FollowSummary(FollowEntity Follow, int ToLookAt, int NotFree, int Selected, int InLibrary);
 
@@ -89,7 +90,7 @@ public static class FollowQueries
     {
         var follows = await dbContext.Follows.AsNoTracking().Where(f => f.Mode != FollowMode.Ignore).ToListAsync(cancellationToken);
         var counts = (await dbContext.FollowFinds
-                .Select(f => new { f.FollowId, f.Status, f.MediaSide, Linked = dbContext.Torrents.Any(t => t.MamId == f.MamId && t.LibraryPath != null) })
+                .Select(f => new { f.FollowId, f.Status, f.MediaSide, Linked = dbContext.Torrents.Any(t => t.MamId == f.MamId && (t.LibraryPath != null || t.ReplacedWithTorrentId != null)) })
                 .GroupBy(f => new { f.FollowId, f.Status, f.MediaSide, f.Linked })
                 .Select(g => new { g.Key.FollowId, g.Key.Status, g.Key.MediaSide, g.Key.Linked, Count = g.Count() })
                 .ToListAsync(cancellationToken))
@@ -128,7 +129,7 @@ public static class FollowQueries
                         && (follow.Formats == FollowFormats.Both
                             || find.MediaSide == (follow.Formats == FollowFormats.Audiobooks ? "Audio" : "Ebook")
                             || (find.Status != FollowFindStatus.New && find.Status != FollowFindStatus.Wanted))
-                    select new { find, follow, linked = dbContext.Torrents.Any(t => t.MamId == find.MamId && t.LibraryPath != null) };
+                    select new { find, follow, linked = dbContext.Torrents.Any(t => t.MamId == find.MamId && (t.LibraryPath != null || t.ReplacedWithTorrentId != null)) };
         if (followId is { } id)
         {
             query = query.Where(row => row.follow.Id == id);

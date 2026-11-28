@@ -116,8 +116,10 @@ public sealed class FollowQueriesTests : IDisposable
         Assert.All(rows, r => Assert.Equal(r.Find.FollowId, r.Follow.Id));
     }
 
-    [Fact]
-    public async Task ASelectedFindLinkedSince_IsInTheLibrary_BeforeASearchMarksIt()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // linked, then retired in favour of a better copy of the book
+    public async Task ASelectedFindLinkedSince_IsInTheLibrary_BeforeASearchMarksIt(bool retired)
     {
         var (first, _) = await SeedAsync();
         using (var seed = SelectionTestSupport.CreateContext(DbPath))
@@ -131,7 +133,8 @@ public sealed class FollowQueriesTests : IDisposable
                 NormalizedTitleKey = "t",
                 MetadataJson = "{}",
                 CreatedAt = DateTimeOffset.UnixEpoch,
-                LibraryPath = "/library/T",
+                LibraryPath = retired ? null : "/library/T",
+                ReplacedWithTorrentId = retired ? "better" : null,
             });
             await seed.SaveChangesAsync();
         }
