@@ -919,6 +919,8 @@ table.burndown { width: auto; min-width: 20rem; }
 .book-views { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0 0 1rem; }
 .book-view.current { font-weight: 600; color: var(--text); text-decoration: none; }
 .book-groups { columns: 18rem auto; column-gap: 2rem; padding-left: 1.2rem; }
+/* A search's authors and series, above its titles. */
+.search-section h4, #search-titles { margin: 1rem 0 0.4rem; }
 .book-groups li { break-inside: avoid; margin-bottom: 0.2rem; }
 .book-groups.single-column { columns: auto; }
 .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1.25rem 1rem; padding: 0; margin: 0 0 1rem; list-style: none; }

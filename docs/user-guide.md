@@ -827,15 +827,24 @@ heard; it doesn't play or show books itself. The **Torrents** page is for managi
   **Series** page and its missing books) and **Libraries**, like the [OPDS catalog](#reading-on-an-e-reader-opds).
   **Series** hides the series you have only one book of, a later book of a series or a book of a collection, and
   says how many it hides, with **Show them**. Sort it **A-Z** or by **Most books**. A series of one book is still
-  found by the search and from its book.
+  found by the search, by filtering the list, and from its book.
 - **Authors** on a card stop at three; for a book with more, **... more** opens the book, like its cover, with all
   of them.
 - **Fiction** and **Genre**, with [`genres = true`](#sorting-books-by-genre), show only fiction or nonfiction (or
   neither, when there are such books), and only the books of one of MAM's genres, or of none. Like the media type, they
   apply as soon as one is chosen, to every view, and **Clear filters** drops all three, keeping the search and the view.
-- **Search** by title, author or series, and show only one **media type**, by MAM's names: Audiobook, Ebook, Comic
-  Book / Graphic Novel, Manga, Periodical Ebook and so on, offering those your library has. A book is of its torrent's
-  media type, so an audiobook with a companion PDF is an audiobook.
+- **Search** finds authors, series and titles, listed apart: first the authors whose name matches, each with their
+  number of books and leading to them, then the series likewise, then the books whose title matches. Every word typed
+  must be in the name or title, ignoring case, accents and punctuation, so *jrr tolkien* doesn't find J.R.R. Tolkien
+  but *j r r tolkien* and *tolkien* do. The best matches come first: names that start with what was typed, then
+  names with a word starting with each word. The authors and series stop at eight, with a link to them all.
+  Searching for an author's name lists the author, not their books, so the titles below are only those with the
+  name in them.
+- **On Authors and Series** the box filters the list instead, as soon as typing pauses: *gaiman* leaves only the
+  authors with that in their name. A filtered **Series** list includes the series of one book.
+- Show only one **media type**, by MAM's names: Audiobook, Ebook, Comic Book / Graphic Novel, Manga, Periodical Ebook
+  and so on, offering those your library has. A book is of its torrent's media type, so an audiobook with a companion
+  PDF is an audiobook.
 - **Covers** come from the book's folder or its file, as in the OPDS catalog, and for audiobooks also from the
   cover inside an m4b, m4a or mp3 file. A book without one shows its title's first letter.
 - **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf**
