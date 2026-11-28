@@ -1,10 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
 using Fetchshelf.Core.AutoDownloader;
+using Fetchshelf.Core.Catalog;
+using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data;
 using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Entities;
+using Fetchshelf.Web.Catalog;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -13,9 +16,9 @@ namespace Fetchshelf.Web.Pages.Lists;
 
 /// <summary>
 /// One list's books in the list's own order, with what was found for each format, a filter for books still missing
-/// a format, and Mark done / Undo.
+/// a format, and Mark done / Undo. A format in the library links to the book on the Books page.
 /// </summary>
-public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings settings) : PageModel
+public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings settings, BookCatalogCache catalogCache) : PageModel
 {
     /// <summary>"any", "audio" or "ebook" to show only books still missing that format; empty for all.</summary>
     [BindProperty(SupportsGet = true)]
@@ -92,7 +95,8 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
         TotalCount = shown.Count;
         (var page, PageNumber, TotalPages) = Paging.Slice(shown, TotalCount, PageNumber, PageSize);
         var torrentIds = await TorrentIdsByMamIdAsync(page);
-        Items = page.Select(i => ToViewModel(i, torrentIds, IsBookmarks)).ToList();
+        var books = await BooksByItemAsync(id);
+        Items = page.Select(i => ToViewModel(i, torrentIds, books.GetValueOrDefault(i.ExternalId) ?? [], IsBookmarks)).ToList();
         return Page();
     }
 
@@ -164,9 +168,25 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
         return torrents.GroupBy(t => t.MamId).ToDictionary(g => g.Key, g => g.First().Id);
     }
 
-    /// <param name="isBookmark">A bookmark is a torrent: its link is the torrent's details, and it has no search schedule.</param>
-    private static ListItemViewModel ToViewModel(ListItemEntity entity, Dictionary<long, string> torrentIds, bool isBookmark)
+    /// <summary>The list's books in the library, by the list item they are for, as the Books page's Lists view finds them.</summary>
+    private async Task<Dictionary<string, List<CatalogBook>>> BooksByItemAsync(string id)
     {
+        var catalog = await catalogCache.GetAsync(HttpContext.RequestAborted);
+        return catalog.FindList(id) is { } list
+            ? list.Books.GroupBy(book => book.ItemId, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.Select(book => catalog.Find(book.BookId)).OfType<CatalogBook>().ToList(), StringComparer.Ordinal)
+            : [];
+    }
+
+    /// <param name="books">The item's books in the library, which its formats link to.</param>
+    /// <param name="isBookmark">A bookmark is a torrent: its link is the torrent's details, and it has no search schedule.</param>
+    private static ListItemViewModel ToViewModel(ListItemEntity entity, Dictionary<long, string> torrentIds, List<CatalogBook> books, bool isBookmark)
+    {
+        string? BookLink(FilterMainType side) =>
+            books.FirstOrDefault(book => FilterMainTypeMapper.FromMediaType(book.MediaType) == side) is { } book
+                ? $"/books/{Uri.EscapeDataString(book.Id)}"
+                : null;
+
         var authors = JsonSerializer.Deserialize<List<string>>(entity.AuthorsJson) ?? [];
         return new ListItemViewModel
         {
@@ -180,8 +200,8 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
             BookUrl = entity.BookUrl,
             MamSearchUrl = $"/?Q={Uri.EscapeDataString(ListMamQueryBuilder.Build(entity.BookTitle, authors))}",
             TorrentDetailsUrl = isBookmark ? $"/search/{Uri.EscapeDataString(entity.ExternalId)}" : null,
-            Audio = entity.AllowAudio ? Side(entity.AudioStatus, entity.AudioMamId, "audiobook", torrentIds) : null,
-            Ebook = entity.AllowEbook ? Side(entity.EbookStatus, entity.EbookMamId, "ebook", torrentIds) : null,
+            Audio = entity.AllowAudio ? Side(entity.AudioStatus, entity.AudioMamId, "audiobook", torrentIds, BookLink(FilterMainType.Audio)) : null,
+            Ebook = entity.AllowEbook ? Side(entity.EbookStatus, entity.EbookMamId, "ebook", torrentIds, BookLink(FilterMainType.Ebook)) : null,
             MarkedDone = entity.MarkedDoneAt is not null,
             Removed = entity.RemovedAt is not null,
             CanSearchAgain = !isBookmark && entity.LastSearchedAt is not null && entity.RemovedAt is null
@@ -193,9 +213,11 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
         };
     }
 
-    private static ListItemSideViewModel Side(string? status, long? mamId, string format, Dictionary<long, string> torrentIds)
+    /// <param name="bookLink">The book's page on the Books page, when the format is in the library; else its torrent's page is linked.</param>
+    private static ListItemSideViewModel Side(string? status, long? mamId, string format, Dictionary<long, string> torrentIds, string? bookLink)
     {
-        var torrentLink = mamId is { } id && torrentIds.TryGetValue(id, out var torrentId) ? $"/torrents/{Uri.EscapeDataString(torrentId)}" : null;
+        var torrentLink = bookLink
+            ?? (mamId is { } id && torrentIds.TryGetValue(id, out var torrentId) ? $"/torrents/{Uri.EscapeDataString(torrentId)}" : null);
         return status switch
         {
             null => new("Not searched for yet", null),

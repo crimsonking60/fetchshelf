@@ -1,5 +1,6 @@
 using System.Globalization;
 using Fetchshelf.Core.Catalog;
+using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Web.Catalog;
 using Microsoft.AspNetCore.Mvc;
@@ -9,21 +10,31 @@ namespace Fetchshelf.Web.Pages.Books;
 
 /// <summary>
 /// The Books page: every linked book, audiobooks included, to find one and open it in the app that plays or shows it
-/// best. Browses by recently added, author, series or library, or searches; filters by format.
+/// best. Browses by recently added, author, series, list or library, or searches; filters by format.
 /// </summary>
 public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settings) : PageModel
 {
     public const string ViewAuthors = "authors";
     public const string ViewSeries = "series";
+    public const string ViewLists = "lists";
     public const string ViewLibraries = "libraries";
 
-    public static IReadOnlyList<(string Value, string Label)> Views { get; } =
-        [("", "Recently added"), (ViewAuthors, "Authors"), (ViewSeries, "Series"), (ViewLibraries, "Libraries")];
+    /// <summary>The views, Lists only when a list is configured.</summary>
+    public IReadOnlyList<(string Value, string Label)> Views =>
+        HasLists
+            ? [("", "Recently added"), (ViewAuthors, "Authors"), (ViewSeries, "Series"), (ViewLists, "Lists"), (ViewLibraries, "Libraries")]
+            : [("", "Recently added"), (ViewAuthors, "Authors"), (ViewSeries, "Series"), (ViewLibraries, "Libraries")];
+
+    /// <summary>Whether a `[[hardcover_list]]`, `[[file_list]]` or `[[bookmarks_list]]` is configured, which shows the Lists view.</summary>
+    public bool HasLists => ListDefinition.AllOf(settings).Count > 0;
 
     [BindProperty(SupportsGet = true)]
     public string? Q { get; set; }
 
-    /// <summary>Empty for recently added, or <see cref="ViewAuthors"/>, <see cref="ViewSeries"/>, <see cref="ViewLibraries"/>.</summary>
+    /// <summary>
+    /// Empty for recently added, or <see cref="ViewAuthors"/>, <see cref="ViewSeries"/>, <see cref="ViewLists"/>,
+    /// <see cref="ViewLibraries"/>.
+    /// </summary>
     [BindProperty(SupportsGet = true)]
     public string? View { get; set; }
 
@@ -34,6 +45,10 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>A series whose books are shown.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Series { get; set; }
+
+    /// <summary>A list whose books are shown, by its id, in the list's order.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? List { get; set; }
 
     /// <summary>A library whose books are shown, by its index in the configuration.</summary>
     [BindProperty(SupportsGet = true)]
@@ -121,13 +136,17 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     public bool IsSearch => MatchedAuthors is not null;
 
     /// <summary>
-    /// Whether the search box filters the list shown, on the Authors and Series views, rather than searching the
-    /// library; it then updates the list while typing.
+    /// Whether the search box filters the list shown, on the Authors, Series and Lists views, rather than searching
+    /// the library; it then updates the list while typing.
     /// </summary>
-    public bool FiltersList => string.IsNullOrEmpty(Author) && string.IsNullOrEmpty(Series) && Library is null && View is ViewAuthors or ViewSeries;
+    public bool FiltersList =>
+        string.IsNullOrEmpty(Author) && string.IsNullOrEmpty(Series) && string.IsNullOrEmpty(List) && Library is null
+        && View is ViewAuthors or ViewSeries or ViewLists;
 
     /// <summary>The search box's placeholder: what it does on this view.</summary>
-    public string SearchPlaceholder => !FiltersList ? "Search authors, series and titles" : View == ViewAuthors ? "Filter authors" : "Filter series";
+    public string SearchPlaceholder =>
+        !FiltersList ? "Search authors, series and titles"
+        : View switch { ViewAuthors => "Filter authors", ViewSeries => "Filter series", _ => "Filter lists" };
 
     /// <summary>The Authors or Series view filtered by this search: where a search's "all" link goes.</summary>
     public Dictionary<string, string> FilteredListRoute(string view)
@@ -144,6 +163,9 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
 
     /// <summary>The series shown, for the link to its row on the Series page.</summary>
     public string? SeriesShown { get; private set; }
+
+    /// <summary>The list shown, by its id, for the link to its own page.</summary>
+    public string? ListShown { get; private set; }
 
     /// <summary>Whether the library has any book at all, before the search and filter.</summary>
     public bool LibraryEmpty { get; private set; }
@@ -168,6 +190,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             [nameof(View)] = View ?? string.Empty,
             [nameof(Author)] = Author ?? string.Empty,
             [nameof(Series)] = Series ?? string.Empty,
+            [nameof(List)] = List ?? string.Empty,
             [nameof(Library)] = Library?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
             [nameof(MediaType)] = MediaType ?? string.Empty,
             [nameof(Genre)] = GenresOn ? Genre ?? string.Empty : string.Empty,
@@ -189,7 +212,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
 
     /// <summary>What is shown (a view, an author, a series or a library), for the filter form to keep when a filter changes.</summary>
     public IEnumerable<(string Name, string Value)> ShownRouteValues =>
-        RouteValues.Where(pair => pair.Key is nameof(View) or nameof(Author) or nameof(Series) or nameof(Library) or nameof(Singles) or nameof(Sort))
+        RouteValues.Where(pair => pair.Key is nameof(View) or nameof(Author) or nameof(Series) or nameof(List) or nameof(Library) or nameof(Singles) or nameof(Sort))
             .Select(pair => (pair.Key, pair.Value));
 
     /// <summary>The Series view's address with <paramref name="key"/> set to <paramref name="value"/>, or left out when empty, from the first page.</summary>
@@ -280,6 +303,12 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             SeriesShown = Series;
             ShowBooks(catalog.BySeries(Series), Series);
         }
+        else if (!string.IsNullOrEmpty(List))
+        {
+            Heading = all.FindList(List)?.Name ?? "List";
+            ListShown = List;
+            ShowBooks(catalog.ByList(List));
+        }
         else if (Library is { } index)
         {
             Heading = all.Libraries.FirstOrDefault(library => library.Index == index)?.Name ?? "Library";
@@ -308,6 +337,16 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             }
 
             ShowGroups(shown.Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Series), group.Name))).ToList());
+        }
+        else if (View == ViewLists)
+        {
+            // In configuration order, as the Lists page has them; counted in books, a book with both formats once.
+            var words = CatalogSearch.Words(query);
+            ShowGroups(catalog.Lists
+                .Where(list => query.Length == 0 || CatalogSearch.Matches(list.Name, words))
+                .Select(list => new BookGroupLink(
+                    list.Name, list.BooksInLibrary, RouteFor(nameof(List), list.Id), $"{list.BooksInLibrary} of {list.ItemCount} {(list.ItemCount == 1 ? "book" : "books")} in the library"))
+                .ToList());
         }
         else if (View == ViewLibraries)
         {
@@ -339,5 +378,9 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     }
 }
 
-/// <summary>An author, series or library in a list: its name, its number of books, and the route to them.</summary>
-public sealed record BookGroupLink(string Name, int BookCount, Dictionary<string, string> Route);
+/// <summary>An author, series, list or library in a list: its name, its number of books, and the route to them.</summary>
+/// <param name="CountText">What is shown for the number of books, when not just "<paramref name="BookCount"/> books".</param>
+public sealed record BookGroupLink(string Name, int BookCount, Dictionary<string, string> Route, string? CountText = null)
+{
+    public string ShownCount => CountText ?? $"{BookCount} {(BookCount == 1 ? "book" : "books")}";
+}

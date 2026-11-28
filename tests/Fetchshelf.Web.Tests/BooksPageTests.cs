@@ -481,4 +481,81 @@ public sealed class BooksPageTests : IDisposable
         Assert.DoesNotContain("id=\"audio-zip\"", ebook);
         Assert.DoesNotContain("<audio", off);
     }
+
+    private const string AwardsList = """
+
+        [[file_list]]
+        name = "Awards"
+        path = "awards.csv"
+
+        [[file_list.grab]]
+        """;
+
+    /// <summary>The Awards list: Dune and Ancillary Justice found in the library (by title), one book not in it, one removed.</summary>
+    private static async Task SeedAwardsAsync(FetchshelfWebAppFixture fixture)
+    {
+        ListItemEntity Item(string id, string title, string author, int position, string? audio = null, string? ebook = null) => new()
+        {
+            ListId = "file:Awards",
+            ExternalId = id,
+            Position = position,
+            BookTitle = title,
+            AuthorsJson = JsonSerializer.Serialize(new[] { author }),
+            AllowAudio = true,
+            AllowEbook = true,
+            AudioStatus = audio,
+            EbookStatus = ebook,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        using var scope = fixture.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+        var removed = Item("4", "Ancillary Sword", "Ann Leckie", 3, audio: ListItemSideStatus.Existing);
+        removed.RemovedAt = DateTimeOffset.UtcNow;
+        dbContext.ListItems.AddRange(
+            Item("2", "Ancillary Justice", "Ann Leckie", 1, ebook: ListItemSideStatus.Existing),
+            Item("1", "Dune", "Frank Herbert", 0, audio: ListItemSideStatus.Existing),
+            Item("3", "The Left Hand of Darkness", "Ursula K. Le Guin", 2, ebook: ListItemSideStatus.NotFound),
+            removed);
+        await dbContext.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task ListsView_ListsTheListsWithBooksInTheLibrary_AndAListShowsThemInTheListsOrder()
+    {
+        using var fixture = await LibraryAsync(AwardsList);
+        using var withoutLists = await LibraryAsync();
+        await SeedAwardsAsync(fixture);
+        var client = fixture.CreateClient();
+
+        var lists = WebUtility.HtmlDecode(await client.GetStringAsync("/Books?View=lists"));
+        var list = WebUtility.HtmlDecode(await client.GetStringAsync("/Books?List=file:Awards"));
+        var ebooks = WebUtility.HtmlDecode(await client.GetStringAsync("/Books?List=file:Awards&MediaType=Ebook"));
+        var filtered = WebUtility.HtmlDecode(await client.GetStringAsync("/Books?View=lists&Q=prizes"));
+        var noLists = await withoutLists.CreateClient().GetStringAsync("/Books");
+
+        Assert.Contains("id=\"view-lists\"", lists);
+        Assert.Matches(@">Awards</a> <span class=""muted"">2 of 3 books in the library</span>", lists);
+        Assert.Contains("placeholder=\"Filter lists\"", lists);
+        Assert.Contains("No list matches.", filtered);
+        Assert.True(IndexOf(list, "<span class=\"book-title\">Dune</span>") < IndexOf(list, "<span class=\"book-title\">Ancillary Justice</span>"));
+        Assert.DoesNotContain("<span class=\"book-title\">Ancillary Sword</span>", list);
+        Assert.Contains("<h3 id=\"books-heading\">Awards</h3>", list);
+        Assert.Contains("id=\"list-page-link\" href=\"/Lists/Detail/file%3AAwards\"", list);
+        Assert.Contains("<span class=\"book-title\">Ancillary Justice</span>", ebooks);
+        Assert.DoesNotContain("<span class=\"book-title\">Dune</span>", ebooks);
+        Assert.DoesNotContain("id=\"view-lists\"", noLists);
+    }
+
+    [Fact]
+    public async Task ListPage_LinksAFormatInTheLibrary_ToTheBooksPage()
+    {
+        using var fixture = await LibraryAsync(AwardsList);
+        await SeedAwardsAsync(fixture);
+
+        var html = WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/Lists/Detail/file:Awards"));
+
+        Assert.Contains("<a href=\"/books/dune\">In the library</a>", html);
+        Assert.Contains("<a href=\"/books/justice\">In the library</a>", html);
+    }
 }

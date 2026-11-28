@@ -8,7 +8,7 @@
 <h2>Books</h2>
 @await Html.PartialAsync("_PageExplanation", "This page lists every book Fetchshelf has linked, audiobooks included, to find one and open it in the app that plays or shows it best: Audiobookshelf, or an OPDS reader for ebooks. The Torrents page is for managing the same books, and the Series page for completing series.")
 
-@* The search runs on the button; on the Authors and Series views it filters the list while typing too. The media type,
+@* The search runs on the button; on the Authors, Series and Lists views it filters the list while typing too. The media type,
    fiction and genre filters apply as soon as one is chosen, to whatever is shown. *@
 <form method="get" class="toolbar-stack" id="books-search">
     <div class="toolbar search-line">
@@ -63,7 +63,7 @@
 </form>
 
 <nav class="book-views" aria-label="Views">
-    @foreach (var (value, label) in Fetchshelf.Web.Pages.Books.IndexModel.Views)
+    @foreach (var (value, label) in Model.Views)
     {
         var current = !inList && (Model.View ?? string.Empty) == value;
         <a id="view-@(value.Length == 0 ? "recent" : value)" class="book-view@(current ? " current" : "")" aria-current="@(current ? "page" : null)"
@@ -77,6 +77,10 @@
     @if (Model.SeriesShown is { } series)
     {
         <p><a id="series-page-link" asp-page="/Series/Index" asp-route-Q="@series" asp-route-Show="all">This series on the Series page</a>, with its missing books.</p>
+    }
+    @if (Model.ListShown is { } list)
+    {
+        <p><a id="list-page-link" asp-page="/Lists/Detail" asp-route-id="@list">This list on the Lists page</a>, with its books not in the library yet.</p>
     }
 }
 
@@ -125,16 +129,23 @@ else if (Model.Groups is { } groups)
     @if (groups.Count == 0)
     {
         var empty = !string.IsNullOrWhiteSpace(Model.Q)
-            ? (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewAuthors ? "No author matches." : "No series matches.")
-            : Model.SinglesHidden > 0 ? "Every series here has one book." : "Nothing of this media type.";
+            ? Model.View switch
+            {
+                Fetchshelf.Web.Pages.Books.IndexModel.ViewAuthors => "No author matches.",
+                Fetchshelf.Web.Pages.Books.IndexModel.ViewSeries => "No series matches.",
+                _ => "No list matches.",
+            }
+            : Model.SinglesHidden > 0 ? "Every series here has one book."
+            : Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewLists && !Model.HasFilters ? "No list has a book in the library yet."
+            : "Nothing of this media type.";
         <p id="no-books-message" class="empty">@empty</p>
     }
     else
     {
-        <ul id="book-groups" class="book-groups@(Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewLibraries ? " single-column" : "")">
+        <ul id="book-groups" class="book-groups@(Model.View is Fetchshelf.Web.Pages.Books.IndexModel.ViewLibraries or Fetchshelf.Web.Pages.Books.IndexModel.ViewLists ? " single-column" : "")">
             @foreach (var group in groups)
             {
-                <li><a asp-page="/Books/Index" asp-all-route-data="group.Route">@group.Name</a> <span class="muted">@group.BookCount @(group.BookCount == 1 ? "book" : "books")</span></li>
+                <li><a asp-page="/Books/Index" asp-all-route-data="group.Route">@group.Name</a> <span class="muted">@group.ShownCount</span></li>
             }
         </ul>
         @await Html.PartialAsync("_Pager", Model.Pager)
@@ -157,7 +168,7 @@ else if (Model.Books is { } books)
                     <ul class="book-groups">
                         @foreach (var group in matches)
                         {
-                            <li><a asp-page="/Books/Index" asp-all-route-data="group.Route">@group.Name</a> <span class="muted">@group.BookCount @(group.BookCount == 1 ? "book" : "books")</span></li>
+                            <li><a asp-page="/Books/Index" asp-all-route-data="group.Route">@group.Name</a> <span class="muted">@group.ShownCount</span></li>
                         }
                     </ul>
                     @if (total > matches.Count)

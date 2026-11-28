@@ -8,11 +8,34 @@ public sealed record CatalogLibrary(int Index, string Name);
 /// <summary>A name in a navigation list (an author or a series) and how many books it has.</summary>
 public sealed record CatalogGroup(string Name, int BookCount);
 
+/// <summary>One book of a list that is in the library: the list item it is for, and the book.</summary>
+/// <param name="ItemId">The list item's id at the list's service, so a book with two copies counts once.</param>
+/// <param name="BookId">The <see cref="CatalogBook.Id"/>.</param>
+public sealed record CatalogListBook(string ItemId, string BookId);
+
+/// <summary>
+/// A configured list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`) and its books in the library, in the
+/// list's order.
+/// </summary>
+/// <param name="Id">The list's id, as the Lists page has it.</param>
+/// <param name="Name">The list's name, as the Lists page shows it.</param>
+/// <param name="Books">The list's books that are in the library, in the list's order.</param>
+/// <param name="ItemCount">How many books the list has, in the library or not.</param>
+public sealed record CatalogList(string Id, string Name, IReadOnlyList<CatalogListBook> Books, int ItemCount)
+{
+    /// <summary>How many of the list's books are in the library: a book with an audiobook and an ebook counts once.</summary>
+    public int BooksInLibrary => Books.Select(book => book.ItemId).Distinct(StringComparer.Ordinal).Count();
+}
+
 /// <summary>
 /// Every linked book, and the views the OPDS feeds and the Books page are built from. Built once and then only read, so
 /// it can be shared between requests.
 /// </summary>
-public sealed class BookCatalog(IReadOnlyList<CatalogBook> books, IReadOnlyList<CatalogLibrary> libraries)
+/// <param name="lists">
+/// The configured lists, with the books of theirs that are in the library; the catalog keeps the books that are among its
+/// own, and only the lists left with one.
+/// </param>
+public sealed class BookCatalog(IReadOnlyList<CatalogBook> books, IReadOnlyList<CatalogLibrary> libraries, IReadOnlyList<CatalogList>? lists = null)
 {
     private static readonly StringComparer NameOrder = StringComparer.Create(System.Globalization.CultureInfo.InvariantCulture, ignoreCase: true);
 
@@ -25,7 +48,27 @@ public sealed class BookCatalog(IReadOnlyList<CatalogBook> books, IReadOnlyList<
     public IReadOnlyList<CatalogLibrary> Libraries { get; } =
         libraries.Where(library => books.Any(book => book.LibraryIndex == library.Index)).ToList();
 
+    /// <summary>The lists with at least one book in this catalog, in configuration order, each with only those books.</summary>
+    public IReadOnlyList<CatalogList> Lists => _lists ??= (lists ?? [])
+        .Select(list => list with { Books = list.Books.Where(book => _byId.ContainsKey(book.BookId)).ToList() })
+        .Where(list => list.Books.Count > 0)
+        .ToList();
+
+    private IReadOnlyList<CatalogList>? _lists;
+
     public CatalogBook? Find(string id) => _byId.GetValueOrDefault(id);
+
+    /// <summary>The list with this id, if it has a book in this catalog.</summary>
+    public CatalogList? FindList(string id) => Lists.FirstOrDefault(list => list.Id == id);
+
+    /// <summary>The same books and libraries with these lists.</summary>
+    public BookCatalog WithLists(IReadOnlyList<CatalogList> withLists) => new(Books, libraries, withLists);
+
+    /// <summary>A list's books in the list's order, each once; empty for a list with none in this catalog.</summary>
+    public IReadOnlyList<CatalogBook> ByList(string id) =>
+        FindList(id) is { } list
+            ? list.Books.Select(book => book.BookId).Distinct(StringComparer.OrdinalIgnoreCase).Select(bookId => _byId[bookId]).ToList()
+            : [];
 
     /// <summary>
     /// The catalog of the books that pass <paramref name="keep"/> in the libraries <paramref name="libraryIndexes"/>
@@ -36,7 +79,8 @@ public sealed class BookCatalog(IReadOnlyList<CatalogBook> books, IReadOnlyList<
         bool InLibraries(int index) => libraryIndexes is null || libraryIndexes.Contains(index);
         return new BookCatalog(
             Books.Where(book => InLibraries(book.LibraryIndex) && keep(book)).ToList(),
-            libraries.Where(library => InLibraries(library.Index)).ToList());
+            libraries.Where(library => InLibraries(library.Index)).ToList(),
+            lists);
     }
 
     /// <summary>Every book, newest first.</summary>
@@ -75,7 +119,7 @@ public sealed class BookCatalog(IReadOnlyList<CatalogBook> books, IReadOnlyList<
     /// </summary>
     public BookCatalog? ForLibrary(int index) =>
         Libraries.FirstOrDefault(library => library.Index == index) is { } library
-            ? _byLibrary.GetOrAdd(index, _ => new BookCatalog(Books.Where(book => book.LibraryIndex == index).ToList(), [library]))
+            ? _byLibrary.GetOrAdd(index, _ => new BookCatalog(Books.Where(book => book.LibraryIndex == index).ToList(), [library], lists))
             : null;
 
     /// <summary>
