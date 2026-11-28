@@ -244,20 +244,73 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
-    public async Task Search_MatchesTitleAuthorAndSeries()
+    public async Task Search_ShowsMatchingAuthorsSeriesAndTitlesApart()
+    {
+        using var fixture = await LibraryAsync();
+        await SeedAsync(fixture, "herbert-title", "The Herbert Papers", MediaType.Ebook, ["The Herbert Papers.epub"], author: "Ann Writer");
+        var client = fixture.CreateClient();
+
+        var byAuthor = await client.GetStringAsync("/books?Q=herbert");
+        var bySeries = await client.GetStringAsync("/books?Q=radch");
+        var nothing = await client.GetStringAsync("/books?Q=nothing-like-this");
+
+        // The author is listed as an author; their books aren't among the titles, a title with the name is.
+        var authors = byAuthor[IndexOf(byAuthor, "id=\"search-authors\"")..IndexOf(byAuthor, "id=\"search-titles\"")];
+        Assert.Contains("href=\"/Books?PageSize=25&amp;Author=Frank%20Herbert\">Frank Herbert</a>", authors);
+        var titles = byAuthor[IndexOf(byAuthor, "id=\"search-titles\"")..];
+        Assert.Contains("The Herbert Papers", titles);
+        Assert.DoesNotContain(">Dune<", titles);
+        Assert.DoesNotContain("id=\"search-series\"", byAuthor);
+
+        Assert.Contains("id=\"search-series\"", bySeries);
+        Assert.Contains(">Imperial Radch</a> <span class=\"muted\">2 books</span>", bySeries);
+        Assert.Contains("id=\"no-titles-message\"", bySeries);
+
+        Assert.Contains("id=\"no-books-message\"", nothing);
+    }
+
+    [Fact]
+    public async Task Search_WithMoreAuthorsThanShown_LinksToTheFilteredAuthorsList()
+    {
+        using var fixture = await LibraryAsync();
+        for (var i = 0; i <= Pages.Books.IndexModel.SearchGroupsShown; i++)
+        {
+            await SeedAsync(fixture, $"smith{i}", $"Book {i}", MediaType.Ebook, [$"Book {i}.epub"], author: $"Smith Number{i}");
+        }
+
+        var client = fixture.CreateClient();
+
+        var html = await client.GetStringAsync("/books?Q=smith");
+
+        var all = html[IndexOf(html, "id=\"search-authors-all\"")..];
+        all = all[..all.IndexOf("</a>", StringComparison.Ordinal)];
+        Assert.Contains("View=authors", all);
+        Assert.Contains("Q=smith", all);
+        Assert.EndsWith($">All {Pages.Books.IndexModel.SearchGroupsShown + 1} authors", all);
+    }
+
+    [Fact]
+    public async Task AuthorsAndSeriesViews_TheBoxFiltersTheList()
     {
         using var fixture = await LibraryAsync();
         var client = fixture.CreateClient();
 
-        var byAuthor = await client.GetStringAsync("/books?Q=herbert");
-        var bySeries = await client.GetStringAsync("/books?Q=radch%20sword");
-        var nothing = await client.GetStringAsync("/books?Q=nothing-like-this");
+        var authors = await client.GetStringAsync("/books?View=authors&Q=herb");
+        var noAuthor = await client.GetStringAsync("/books?View=authors&Q=nobody");
+        var series = await client.GetStringAsync("/books?View=series&Q=radch");
+        var search = await client.GetStringAsync("/books");
 
-        Assert.Contains("Dune", byAuthor);
-        Assert.DoesNotContain("Ancillary", byAuthor);
-        Assert.Contains("Ancillary Sword", bySeries);
-        Assert.DoesNotContain("Ancillary Justice", bySeries);
-        Assert.Contains("id=\"no-books-message\"", nothing);
+        Assert.Contains("placeholder=\"Filter authors\"", authors);
+        Assert.Contains("hx-trigger=\"input changed delay:300ms\"", authors);
+        Assert.Contains(">Frank Herbert</a>", authors);
+        Assert.DoesNotContain(">Ann Leckie</a>", authors);
+        // The Authors view stays the current one.
+        Assert.Contains("id=\"view-authors\" class=\"book-view current\"", authors);
+        Assert.Contains("No author matches.", noAuthor);
+        Assert.Contains("placeholder=\"Filter series\"", series);
+        Assert.Contains(">Imperial Radch</a>", series);
+        Assert.Contains("placeholder=\"Search authors, series and titles\"", search);
+        Assert.DoesNotContain("hx-trigger=\"input changed", search);
     }
 
     [Fact]

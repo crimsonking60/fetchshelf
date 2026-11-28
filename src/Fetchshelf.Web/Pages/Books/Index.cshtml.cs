@@ -102,6 +102,46 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>The authors, series or libraries on this page, when it shows one of those lists.</summary>
     public IReadOnlyList<BookGroupLink>? Groups { get; private set; }
 
+    /// <summary>How many authors and series a search shows above its books, the best matches; a link opens them all.</summary>
+    public const int SearchGroupsShown = 8;
+
+    /// <summary>In a search: the best-matching authors, at most <see cref="SearchGroupsShown"/>.</summary>
+    public IReadOnlyList<BookGroupLink>? MatchedAuthors { get; private set; }
+
+    /// <summary>In a search: how many authors match in all.</summary>
+    public int MatchedAuthorsTotal { get; private set; }
+
+    /// <summary>In a search: the best-matching series, at most <see cref="SearchGroupsShown"/>.</summary>
+    public IReadOnlyList<BookGroupLink>? MatchedSeries { get; private set; }
+
+    /// <summary>In a search: how many series match in all.</summary>
+    public int MatchedSeriesTotal { get; private set; }
+
+    /// <summary>Whether the page shows a search's authors, series and books.</summary>
+    public bool IsSearch => MatchedAuthors is not null;
+
+    /// <summary>
+    /// Whether the search box filters the list shown, on the Authors and Series views, rather than searching the
+    /// library; it then updates the list while typing.
+    /// </summary>
+    public bool FiltersList => string.IsNullOrEmpty(Author) && string.IsNullOrEmpty(Series) && Library is null && View is ViewAuthors or ViewSeries;
+
+    /// <summary>The search box's placeholder: what it does on this view.</summary>
+    public string SearchPlaceholder => !FiltersList ? "Search authors, series and titles" : View == ViewAuthors ? "Filter authors" : "Filter series";
+
+    /// <summary>The Authors or Series view filtered by this search: where a search's "all" link goes.</summary>
+    public Dictionary<string, string> FilteredListRoute(string view)
+    {
+        var route = RouteFor(nameof(View), view);
+        route[nameof(Q)] = Q?.Trim() ?? string.Empty;
+        if (view == ViewSeries)
+        {
+            route[nameof(Singles)] = ShowSingles;
+        }
+
+        return route;
+    }
+
     /// <summary>The series shown, for the link to its row on the Series page.</summary>
     public string? SeriesShown { get; private set; }
 
@@ -218,10 +258,16 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         }
 
         var query = Q?.Trim() ?? string.Empty;
-        if (query.Length > 0)
+        if (query.Length > 0 && !FiltersList)
         {
             Heading = $"Search: {query}";
-            ShowBooks(catalog.Search(query));
+            var authors = catalog.SearchAuthors(query);
+            MatchedAuthorsTotal = authors.Count;
+            MatchedAuthors = authors.Take(SearchGroupsShown).Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Author), group.Name))).ToList();
+            var series = catalog.SearchSeries(query);
+            MatchedSeriesTotal = series.Count;
+            MatchedSeries = series.Take(SearchGroupsShown).Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Series), group.Name))).ToList();
+            ShowBooks(catalog.SearchTitles(query));
         }
         else if (!string.IsNullOrEmpty(Author))
         {
@@ -241,14 +287,16 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         }
         else if (View == ViewAuthors)
         {
-            ShowGroups(catalog.Authors().Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Author), group.Name))).ToList());
+            var authors = query.Length > 0 ? catalog.FilterAuthors(query) : catalog.Authors();
+            ShowGroups(authors.Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Author), group.Name))).ToList());
         }
         else if (View == ViewSeries)
         {
             // Hundreds of series with one book (a later book of a series, or a book of a collection) would bury the rest.
-            var series = catalog.Series();
+            // A series looked for by name is shown even with one book.
+            var series = query.Length > 0 ? catalog.FilterSeries(query) : catalog.Series();
             IEnumerable<CatalogGroup> shown = series;
-            if (Singles != ShowSingles)
+            if (Singles != ShowSingles && query.Length == 0)
             {
                 SinglesHidden = series.Count(group => group.BookCount == 1);
                 shown = series.Where(group => group.BookCount > 1);
