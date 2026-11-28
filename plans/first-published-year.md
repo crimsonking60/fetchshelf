@@ -17,7 +17,7 @@ stored value.
 
 | Phase | What | Complexity |
 |---|---|---|
-| 1 | Look the year up and store it; sort and show it on the Books page | **Medium**: a migration, two lookup sources, a per-run budget in the Link job, a setting, the page's sort, tests. About the size of the cover sources (#186). |
+| 1 | Look the year up and store it; sort and show it on the Books page | **Medium**: a migration, two lookup sources, a per-run budget in the Link job, a setting, the page's sort, tests. About the size of the cover sources (#187, #189). |
 | 2 | Write it into `metadata.json`, `metadata.opf` and the OPDS entries | **Small**: three builders and a rewrite of the metadata files when a year is found. |
 | 3 | Set or correct it by hand on the torrent's Edit page | **Small**. |
 
