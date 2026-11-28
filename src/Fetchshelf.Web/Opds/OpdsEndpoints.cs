@@ -66,7 +66,7 @@ public static class OpdsEndpoints
     }
 
     /// <summary>
-    /// The views of a catalog: its start feed, recently added, authors and series. Mapped once for the whole catalog
+    /// The views of a catalog: its start feed, recently added, authors, series and lists. Mapped once for the whole catalog
     /// under `/opds`, and once for each library under `/opds/libraries/{index}`.
     /// </summary>
     private static void MapViews(RouteGroupBuilder views)
@@ -84,6 +84,12 @@ public static class OpdsEndpoints
                 new($"{scope.Id}:authors", "Authors", Count(catalog.Authors().Count, "author"), $"{scope.Href}/authors", LeadsToBooks: false),
                 new($"{scope.Id}:series", "Series", Count(catalog.Series().Count, "series"), $"{scope.Href}/series", LeadsToBooks: false),
             };
+            // A list collecting only audiobooks has no books here, and isn't counted.
+            if (catalog.Lists.Count > 0)
+            {
+                entries.Add(new($"{scope.Id}:lists", "Lists", Count(catalog.Lists.Count, "list"), $"{scope.Href}/lists", LeadsToBooks: false));
+            }
+
             if (scope.Library is null && catalog.Libraries.Count > 1)
             {
                 entries.Add(new("urn:fetchshelf:opds:libraries", "Libraries", Count(catalog.Libraries.Count, "library"), "/opds/libraries", LeadsToBooks: false));
@@ -147,6 +153,38 @@ public static class OpdsEndpoints
             }
 
             return BookFeed($"{scope.Id}:series:{name}", name, $"{scope.Href}/series/books?name={Uri.EscapeDataString(name)}", books, page, time);
+        });
+
+        MapLists(views);
+    }
+
+    /// <summary>A list's books in the list's order: the lists feed's entries, and their feeds.</summary>
+    private static void MapLists(RouteGroupBuilder views)
+    {
+        views.MapGet("/lists", async (BookCatalogCache cache, TimeProvider time, HttpContext context, int? page, CancellationToken ct) =>
+        {
+            if (await ScopeAsync(cache, context, ct) is not var (catalog, scope))
+            {
+                return Results.NotFound();
+            }
+
+            var href = $"{scope.Href}/lists";
+            var (items, opdsPage) = OpdsPage.Of(catalog.Lists, page ?? 1, PageSize, number => WithPage(href, number));
+            var entries = items.Select(list => new OpdsNavigationEntry(
+                $"{scope.Id}:list:{list.Id}", list.Name, Count(list.BooksInLibrary, "book"), $"{scope.Href}/lists/books?id={Uri.EscapeDataString(list.Id)}",
+                LeadsToBooks: true));
+            return Navigation(OpdsFeedBuilder.Navigation(
+                $"{scope.Id}:lists", scope.Title("Lists"), opdsPage.Number == 1 ? href : WithPage(href, opdsPage.Number), time.GetUtcNow(), entries, opdsPage));
+        });
+
+        views.MapGet("/lists/books", async (BookCatalogCache cache, TimeProvider time, HttpContext context, string? id, int? page, CancellationToken ct) =>
+        {
+            if (string.IsNullOrEmpty(id) || await ScopeAsync(cache, context, ct) is not var (catalog, scope) || catalog.FindList(id) is not { } list)
+            {
+                return Results.NotFound();
+            }
+
+            return BookFeed($"{scope.Id}:list:{id}", list.Name, $"{scope.Href}/lists/books?id={Uri.EscapeDataString(id)}", catalog.ByList(id), page, time);
         });
     }
 

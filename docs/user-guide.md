@@ -779,6 +779,8 @@ The catalog offers:
   **Authors** and **Series**, for browsing just your comics, say. Long lists come 50 to a page. **Series**
   leaves out the series you have only one book of; its first entry, *Every series, with those of one book*,
   lists them all.
+- **Lists**, when a [`[[hardcover_list]]`](#books-you-want-from-hardcover), `[[file_list]]` or `[[bookmarks_list]]` has an ebook in the
+  catalog: each list's ebooks in the library, in the list's order. A list of only audiobooks isn't shown.
 - **Search** by title, author or series, the same way as on the **Torrents** page. It always searches every
   served library.
 - **Each book** with its title, authors, language and genres from MAM. Its series and number are shown at
@@ -828,6 +830,13 @@ heard; it doesn't play or show books itself. The **Torrents** page is for managi
   **Series** hides the series you have only one book of, a later book of a series or a book of a collection, and
   says how many it hides, with **Show them**. Sort it **A-Z** or by **Most books**. A series of one book is still
   found by the search, by filtering the list, and from its book.
+- **Lists**, when a list is configured: each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with a book
+  in the library, in the configuration's order, with how many of its books are (*2 of 12 books in the library*; a
+  book with both an audiobook and an ebook counts once). A list opens its books in the list's order, with a link to the
+  list's own page for the rest. A list's book is the one Fetchshelf found for it: its torrent, the copy in the library
+  it was a duplicate of, or the better copy that replaced it; else, for a format the list found in the library or
+  selected, a book in that format with the same title and one of its authors. Books no longer on the list are left out;
+  books marked done stay.
 - **Authors** on a card stop at three; for a book with more, **... more** opens the book, like its cover, with all
   of them.
 - **Fiction** and **Genre**, with [`genres = true`](#sorting-books-by-genre), show only fiction or nonfiction (or
@@ -840,7 +849,7 @@ heard; it doesn't play or show books itself. The **Torrents** page is for managi
   names with a word starting with each word. The authors and series stop at eight, with a link to them all.
   Searching for an author's name lists the author, not their books, so the titles below are only those with the
   name in them.
-- **On Authors and Series** the box filters the list instead, as soon as typing pauses: *gaiman* leaves only the
+- **On Authors, Series and Lists** the box filters the list instead, as soon as typing pauses: *gaiman* leaves only the
   authors with that in their name. A filtered **Series** list includes the series of one book.
 - Show only one **media type**, by MAM's names: Audiobook, Ebook, Comic Book / Graphic Novel, Manga, Periodical Ebook
   and so on, offering those your library has. A book is of its torrent's media type, so an audiobook with a companion
@@ -2448,7 +2457,8 @@ One row per `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]`: wher
 miss a format, and when it was last read. Lists removed from the configuration are shown below, with what was found for them.
 
 A list's page shows its books in the order of the list. For each format the list looks for, it says what
-Fetchshelf found: *In the library* (linked to the torrent), *Selected for download*, *Not found on MAM*,
+Fetchshelf found: *In the library* (linked to the book on the [**Books** page](#browsing-your-books), or to the torrent
+when the book isn't there), *Selected for download*, *Not found on MAM*,
 *On MAM, but it costs more than the list's grab blocks allow*, *Not wanted* (the list prefers the other
 format) or *Not searched for yet*. A book still missing a format says when it is next searched, and since when
 MAM has had nothing for it: such a book is searched daily for a week, then weekly. Every book has a **Search MAM**

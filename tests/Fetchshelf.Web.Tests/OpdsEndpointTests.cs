@@ -398,4 +398,62 @@ public sealed class OpdsEndpointTests : IDisposable
 
         Assert.Contains("<code id=\"opds-url\">http://localhost/opds</code>", html);
     }
+
+    [Fact]
+    public async Task Lists_AreInTheStartFeed_WithEachListsEbooksInTheListsOrder()
+    {
+        using var fixture = new FetchshelfWebAppFixture(configToml: Config() + """
+
+            [[file_list]]
+            name = "Awards"
+            path = "awards.csv"
+
+            [[file_list.grab]]
+
+            [[file_list]]
+            name = "Listening"
+            path = "listening.csv"
+
+            [[file_list.grab]]
+            """);
+        await SeedAsync(fixture, "aaa111", "Ancillary Justice");
+        await SeedAsync(fixture, "bbb222", "Ancillary Sword");
+        using (var scope = fixture.CreateScope())
+        {
+            ListItemEntity Item(string listId, string id, string title, int position, bool audio) => new()
+            {
+                ListId = listId,
+                ExternalId = id,
+                Position = position,
+                BookTitle = title,
+                AuthorsJson = "[\"Ann Leckie\"]",
+                AllowAudio = true,
+                AllowEbook = true,
+                AudioStatus = audio ? ListItemSideStatus.Existing : null,
+                EbookStatus = audio ? null : ListItemSideStatus.Existing,
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
+
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            dbContext.ListItems.AddRange(
+                Item("file:Awards", "1", "Ancillary Sword", 0, audio: false),
+                Item("file:Awards", "2", "Ancillary Justice", 1, audio: false),
+                Item("file:Listening", "1", "Ancillary Justice", 0, audio: true));
+            await dbContext.SaveChangesAsync();
+        }
+
+        using var client = fixture.CreateClient();
+
+        var (root, _) = await GetFeedAsync(client, "/opds");
+        var (lists, listsKind) = await GetFeedAsync(client, "/opds/lists");
+        var (books, booksKind) = await GetFeedAsync(client, "/opds/lists/books?id=file%3AAwards");
+
+        Assert.Equal(["Recently added", "Authors", "Series", "Lists"], Titles(root));
+        Assert.Equal("navigation", listsKind);
+        Assert.Equal(["Awards"], Titles(lists));
+        Assert.Equal("/opds/lists/books?id=file%3AAwards", Link(lists.Elements(Atom + "entry").Single(), "subsection"));
+        Assert.Equal("acquisition", booksKind);
+        Assert.Equal(["Ancillary Sword", "Ancillary Justice"], Titles(books));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/opds/lists/books?id=file%3AListening")).StatusCode);
+    }
 }

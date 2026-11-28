@@ -1,6 +1,7 @@
 using Fetchshelf.Core.Catalog;
 using Fetchshelf.Core.Opds;
 using Fetchshelf.Data;
+using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Catalog;
 using Fetchshelf.Data.Configuration;
 
@@ -9,7 +10,8 @@ namespace Fetchshelf.Web.Catalog;
 /// <summary>
 /// The <see cref="BookCatalog"/>, read from the database at most once a minute and shared by the OPDS feeds and the Books
 /// page. A reader paging through a large library then doesn't have every page re-read 10,000 torrents; a book the Link
-/// job adds shows up within a minute. Works with or without an `[opds]` section.
+/// job adds shows up within a minute. Works with or without an `[opds]` section. The configured lists' books in the
+/// library are read with it (<see cref="ListShelfReader"/>).
 /// </summary>
 public sealed class BookCatalogCache(IServiceScopeFactory scopeFactory, FetchshelfSettings settings, TimeProvider? timeProvider = null)
 {
@@ -44,8 +46,10 @@ public sealed class BookCatalogCache(IServiceScopeFactory scopeFactory, Fetchshe
             }
 
             using var scope = scopeFactory.CreateScope();
-            var reader = new BookCatalogReader(scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>(), settings.Library, settings.Genres);
-            var catalog = await reader.ReadAsync(cancellationToken);
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            var catalog = await new BookCatalogReader(dbContext, settings.Library, settings.Genres).ReadAsync(cancellationToken);
+            var lists = ListDefinition.AllOf(settings).Select(list => (list.ListId, list.DisplayName)).ToList();
+            catalog = catalog.WithLists(await new ListShelfReader(dbContext).ReadAsync(lists, catalog, cancellationToken));
             var served = (settings.Opds ?? new OpdsSettings()).ServedLibraryIndexes(settings.Library);
             var read = new Snapshot(catalog, new Lazy<BookCatalog>(() => OpdsCatalog.From(catalog, served)), _time.GetUtcNow());
             _current = read;
