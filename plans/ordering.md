@@ -1,134 +1,133 @@
 # Recommended order of the open plans
 
-Written 2026-11-11 and updated 2026-11-19, for the 3 plans in `plans/` (not `plans/done/` or `plans/parked/`). Since the first version,
-`bonus-points.md` (PR #62), `database-backup-and-export.md` (PR #65), `composition-root.md` (PR #66),
-`mam-gate-on-pages.md` (PR #67), `hardcover-matching.md` (PR #70), `per-block-budgets.md` (PR #71),
-`link-and-tag-details.md` (PR #72), `safe-folder-names.md` (PR #73), `account-snapshots.md` (PR #78),
-`bulk-actions-in-background.md` (PR #79), `allowed-hosts-and-opds-login.md` (PR #80), `seeding-obligations.md`
-(PR #88), `jobs-page-dry-run.md` (PR #89), `file-based-lists.md` (PR #90), `mam-bookmarks-list.md` (PR #91), `series-layout-for-comics.md` (PR #92), `follow-audiobookshelf-series.md` (PR #93), `language-aware-books.md` (PR #96),
-`search-bookmark-and-more-like-this.md` (PR #97), `download-client-and-save-path.md` (PR #98), `covers-from-mam.md`
-(PR #101), `statistics-and-metrics.md` (PR #102), `25-Library-check.md` (PR #103) and `collection-torrents.md` (PR #105)
-were built and moved to `plans/done/`. The order follows four rules:
+Rewritten 2026-11-29, for the eight plans in `plans/` (not `plans/done/` or `plans/parked/`):
 
-1. **Protect first.** The before-upgrade backup from `database-backup-and-export.md` is in place (PR #65), so a plan that
-   adds a database migration is backed up before it upgrades a database.
-2. **Make room before building.** Almost every plan adds settings or registrations. Since `composition-root.md`
-   (PR #66) they go into `Hosting/`, one registration method per area, and a runner's new setting into its options
-   record, so later plans no longer meet in one 600-line `Program.cs`.
-3. **Fix what exists before adding to it.** Bugs and wrong budgets in current features come before new features.
-4. **Respect the dependencies** listed at the end. Where two plans touch the same code, the one that changes how it
-   works goes first, so the other builds on the result.
+| Plan | What | Size |
+|---|---|---|
+| `bulk-split-choice.md` | A bulk *Split collections* action and a *Split choice* filter on the Torrents page | Small |
+| `larger-mam-search-pages.md` | Up to 1000 results per MAM search request, so long lists take fewer requests | Small to medium |
+| `watch-lists.md` | `mode = "watch"` on the list blocks: finds listed for review instead of downloaded | Medium |
+| `books-list-view.md` | A table layout on the Books page beside the gallery, with sortable columns | Small to medium |
+| `external-metadata.md` | Year, series, description, genres, pages and ISBN from Hardcover and Open Library, in six phases | Medium, then small |
+| `shelves.md` | Shelves chosen by hand and magic shelves filled from rules, in four phases | Medium, large, then small |
+| `grimmory-integration.md` | Using Grimmory on a Fetchshelf library: documentation first, a rescan and metadata push only if needed | Small, then optional |
+| `other-download-clients.md` | Download clients behind an interface, then Transmission | Large |
 
-Each step is one plan, one feature branch and one pull request, as usual. Suggested release points are marked.
+The order follows four rules:
+
+1. **Fix what exists before adding to it.** Small improvements to current features come first.
+2. **Spare MAM.** A change that lowers the number of requests Fetchshelf makes comes before features that add searches.
+3. **Lay the shared ground first.** Where two plans touch the same page or setting, the one that sets up how it works
+   goes first, so the other builds on the result instead of reworking it.
+4. **The largest refactor last,** as it touches the most code and nobody has asked for it yet.
+
+Each step is one plan (or one phase of a plan), one feature branch and one pull request, as usual. Suggested release
+points are marked.
 
 ## Step 0: checks that need no code (any time, the sooner the better)
 
-One plan starts with a check against an outside service. Its answer decides how the plan is built, so it is worth
-doing before the plan comes up:
+Three plans start with a check whose answer decides how they are built:
 
 | Check | Plan | Decides |
 |---|---|---|
-| The Transmission RPC version that has `labels` | `other-download-clients.md` | the minimum version |
+| One MAM search with `perpage: 1000` and descriptions on, its time and size recorded | `larger-mam-search-pages.md` | 1000 or 500 results per request |
+| A scratch Grimmory on a demo library: one book per folder, `cover.jpg` used, mixed formats in one folder, a Relink that moves a book, Fetchshelf's own files not shown as books | `grimmory-integration.md` | What the documentation says, and whether steps 2 and 3 are needed |
+| The Transmission RPC version that has `labels` | `other-download-clients.md` | The minimum version |
+| Hardcover's schema for the book, edition, series and genre fields | `external-metadata.md` | The lookup's query |
 
-## Phase 1: foundations (done)
+## Phase 1: what is there
 
-The backup before upgrades (PR #65), the split of `Program.cs` into `Hosting/` (PR #66), and the MAM gate on the
-Search page (PR #67), with the `MamPageGate` the bookmark toggle uses.
-
-## Phase 2: correctness of what is there (done)
-
-- `hardcover-matching.md` (PR #70): the lost-selection fix, ISBN/ASIN matching and the back-off, which file lists
-  inherit through the shared importer.
-- `per-block-budgets.md` (PR #71): buffers and caps for every grab block, and `wedge` downloads outside the ratio
-  budget. File lists get their buffers and cap by their job name, as Hardcover lists do.
-- `link-and-tag-details.md` (PR #72): the hardlink fallback only where a hardlink isn't possible, the Link job's
-  backlog in its result, and a preview before a tag rule is applied.
-- `safe-folder-names.md` (PR #73): folder names cut to 255 bytes, and `folder_names = "portable"` and
-  `folder_template` per library. The language-aware folders, the series layout, the library check and, if it is taken up, the Windows
-  build build on these.
-
-**Release point (reached):** phases 1 and 2 are fixes and groundwork with nothing to configure for most users.
-
-## Phase 3: seeing and protecting (done)
-
-Done:
-
-- `account-snapshots.md` (PR #78): one snapshot of the account a day, shown over time on the Account page.
-- `bulk-actions-in-background.md` (PR #79): bulk actions on the Torrents page run in the background with their
-  progress shown, and a library write gate keeps them, the Link job and the Clean job off the same files.
-- `allowed-hosts-and-opds-login.md` (PR #80): `allowed_hosts` against DNS rebinding, and an optional OPDS login.
-- `seeding-obligations.md` (PR #88): the Seeding job estimates from qBittorrent's seeding time which torrents still
-  need seeding (189 against MAM's 190 on the live account), and holds `on_cleaned` back for them.
-- `jobs-page-dry-run.md` (PR #89): **Dry run** on the Jobs page (`dry_job_buttons`), and what each run selected listed
-  in its history. The blocks that follow (file lists, bookmarks list, the Audiobookshelf series sync, the per-language
-  Follow searches) register their dry run the same way.
-
-`email-notifications.md` was parked (see below). Phase 3 is done.
-
-**Release point (reached).**
-
-## Phase 4: growing the library
-
-1. **`file-based-lists.md`** — done (PR #90): `[[file_list]]`, and the Hardcover importer turned into the shared
-    `ListImporter`, which takes a `ListDefinition` and an `IListBookSource`.
-2. **`mam-bookmarks-list.md`** — done (PR #91): `[[bookmarks_list]]`, the MAM bookmarks as a list, read through the
-    search with no request per bookmark.
-3. **`follow-audiobookshelf-series.md`** — done (PR #93): `[follow] audiobookshelf_series` follows the series in
-    Audiobookshelf, and the books it has count as owned.
-4. **`language-aware-books.md`** — done (PR #96): a book in two languages is two books in the Follow job, and
-    `language_in_folder` keeps two editions of a title out of one library folder.
-5. **`search-bookmark-and-more-like-this.md`** — done (PR #97): authors, narrators and series on the Search page link
-    to a search for more of the same, the name as a quoted phrase. No bookmarking: MAM authorizes no bookmark endpoint.
-6. **`download-client-and-save-path.md`** — done (PR #98): `client` and `save_path` on every block and `[[tag]]` rule
-    choose the qBittorrent, by its `name`, and the folder a download goes to; the Search page offers the choice too.
+1. **`bulk-split-choice.md`**: collections split or kept whole one by one can be put back to what their library says,
+   and found with a filter, without opening each.
+2. **`larger-mam-search-pages.md`**: bookmark lists, `freeleech` and `mine` autograbs and full follow reads in a tenth
+   of the requests. `max_pages` keeps its meaning. Its open questions (Follow's incremental read, a *Per page* choice on
+   the Search page) are decided when it is taken up.
 
 **Release point.**
 
-7. **`series-layout-for-comics.md`** — done (PR #92): `layout = "series"`, one folder per series and one numbered
-    file per book, with a Mylar `series.json`, for Komga.
-8. **`covers-from-mam.md`** — done (PR #101): `covers_from_mam` is the number of covers each Link run fetches from MAM
-    for book folders without an image. Series libraries are left out: comics carry their cover inside the file.
-9. **`statistics-and-metrics.md`** — done (PR #102): a Statistics page with the library's totals and the grabs by
-    month, cost and grabber, and `metrics = true` for a Prometheus `/metrics`.
+## Phase 2: lists to look through
+
+3. **`watch-lists.md`**: an award list or someone else's list read and matched as now, its finds waiting on the Lists
+   pages for **Download** or **Dismiss**. It comes after the larger pages, as a watched bookmarks list reads the same
+   pages.
 
 **Release point.**
 
-## Phase 5: the large ones
+## Phase 3: the Books page
 
-10. **`25-Library-check.md`** (#25) — done (PR #103): the Library check job and page list unknown folders and files,
-    and books whose folder or files are gone, each with what to do about it.
-11. **`collection-torrents.md`** — done (PR #105): `split_collections` (top level as every library's default, per library,
-    and per torrent on its page) links a collection as one book each, ebooks and comics, found from MAM's range or
-    numbered file names; each book picks its own format.
-12. **`bulk-split-choice.md`** — a bulk "Split collections" action and a "Split choice" filter on the Torrents page,
-    so collections split (or not) one by one can be put back to what their library says without opening each. Small;
-    builds on `collection-torrents.md` and `bulk-actions-in-background.md`.
-13. **`other-download-clients.md`** — a large refactor that moves every qBittorrent user behind an interface, then
-    Transmission; Deluge and rTorrent only when asked for. Last of the building plans, because it touches the most
-    code and nobody has asked for it yet.
-14. **`library-explorer.md`** — the plan itself says to decide first whether Audiobookshelf already covers it. Decide
-    after the rest; build only if the answer is yes.
+The Books page grows in three directions that share its views, its sort and its book rows. The order sets up the sort
+first, then the data to sort by, then the collections built from both.
+
+4. **`books-list-view.md`**: the table layout, the layout cookie, and `Sort` and `Dir` on every book view. This sets
+   the sort mechanism the next two plans use.
+5. **`external-metadata.md` phase 1**: the lookup and its record, sorting by first published year (in the table as a
+   *Published* column, in the gallery through the same `Sort`), the torrent page's *Looked up* section.
+6. **`shelves.md` phase 1**: shelves chosen by hand, the Shelves view (in both layouts), the dialog's checkboxes,
+   **Put these on a shelf…**, OPDS. Its sorts include *First published* from step 5.
+
+**Release point.**
+
+7. **`shelves.md` phase 2**: magic shelves, the rule editor and its preview.
+8. **`external-metadata.md` phase 2**: series suggestions on the Edit page and a Torrents filter.
+9. **`external-metadata.md` phases 3 to 6**, each small, in any order: the year, pages and genres in the metadata files
+   and OPDS; `description = "lookup"`; a missing ISBN filled in; the year set by hand.
+10. **`shelves.md` phase 3**: more rule fields, each when wanted; `published` needs step 5.
+
+**Release point.**
+
+11. **`shelves.md` phase 4** (optional): a shelf mirrored as an Audiobookshelf collection. Only if wanted, as it writes
+    to Audiobookshelf.
+
+## Phase 4: other applications
+
+12. **`grimmory-integration.md` step 1**: the user guide section on using Grimmory on a Fetchshelf library, written
+    from step 0's check. Steps 2 (`[grimmory]`, a rescan after Link) and 3 (matching and metadata) only if the check
+    shows they are needed; step 3 would push what `external-metadata.md` phase 3 writes into the metadata files.
+13. **`other-download-clients.md`**: every qBittorrent user moved behind `IDownloadClient`, then Transmission; Deluge
+    and rTorrent only when asked for.
+
+**Release point.**
 
 ## Parked
 
 Parked plans are left out of the order until they are taken up again.
 
-- **`parked/email-notifications.md`** — moved to `plans/parked/` on 2026-11-17.
-- **`parked/freeleech-awareness.md`** — moved to `plans/parked/` on 2026-11-18: MAM's API has no way to tell when a
-  freeleech window is on.
-- **`parked/5-Windows-version.md`** (#5) — moved to `plans/parked/` on 2026-11-19: not built until someone who wants a
-  Windows version, and can test it, turns up.
+- **`parked/email-notifications.md`**, parked 2026-11-17.
+- **`parked/freeleech-awareness.md`**, parked 2026-11-18: MAM's API has no way to tell when a freeleech window is on.
+- **`parked/5-Windows-version.md`** (#5), parked 2026-11-19: not built until someone who wants a Windows version, and
+  can test it, turns up.
 
 ## Dependencies
 
 | Plan | Needs first | Better after |
 |---|---|---|
-| `other-download-clients.md` | `download-client-and-save-path.md` (done, PR #98) | `collection-torrents.md` (done, PR #105) |
+| `external-metadata.md` phase 1 | Step 0's check of Hardcover's schema | `books-list-view.md` (the shared `Sort` and the *Published* column) |
+| `external-metadata.md` phases 2 to 6 | Its phase 1 (the lookup record) | |
+| `shelves.md` phase 1 | | `books-list-view.md` (both layouts and the sort for a shelf's books), `external-metadata.md` phase 1 (*First published*) |
+| `shelves.md` phase 2 | Its phase 1 (the tables; `shelf` rules test plain shelves) | |
+| `shelves.md` phase 3, `published` | `external-metadata.md` phase 1 | |
+| `watch-lists.md` | | `larger-mam-search-pages.md` (a bookmarks list's pages) |
+| `grimmory-integration.md` steps 2 and 3 | Its step 1 and step 0's check | `external-metadata.md` phase 3 (for step 3's metadata) |
+| `other-download-clients.md` | Step 0's check of Transmission's RPC version | `bulk-split-choice.md` (one more bulk action on qBittorrent) |
 
 ## Plans that touch the same code
 
 Done in the order above, each builds on the one before; done in parallel, they conflict here:
 
-- **Every user of a torrent id as a qBittorrent hash:** `other-download-clients.md`. Since PR #105 a book of a split
-  collection has the id `<hash>-<n>`, and each such place asks qBittorrent with `CollectionBookId.HashOf`; the refactor
-  keeps that mapping behind its interface.
+- **The Books page (`Pages/Books/Index`), its `RouteValues`, `Sort` and book rows:** `books-list-view.md`,
+  `external-metadata.md` phase 1, `shelves.md` phases 1 and 2. The Series view's own `Sort=size` stays as it is.
+- **`BookCatalog`, `CatalogBook` and `BookCatalogCache`:** `external-metadata.md` phase 1 (`PublishedYear`),
+  `shelves.md` (shelves resolved against the cached catalog, outside it).
+- **The OPDS start feed (`OpdsEndpoints`):** `shelves.md` phases 1 and 2, `external-metadata.md` phase 3
+  (`<dc:issued>`).
+- **The Link job (`LinkRunner`):** `external-metadata.md` (the lookup after covers, the metadata files rewritten),
+  `grimmory-integration.md` step 2 (a rescan after a run), `other-download-clients.md` (every client call).
+- **The torrent page and its Edit page:** `external-metadata.md` phases 1, 2 and 6, `bulk-split-choice.md` (the split
+  choice's wording).
+- **The MAM search pagers (`AutograbberRunner`, `MamBookmarksSource`, `FollowRunner`):** `larger-mam-search-pages.md`,
+  then `watch-lists.md` (the bookmarks list in watch mode).
+- **`ListImporter` and the Lists pages:** `watch-lists.md`, and `shelves.md` phase 3's `list` field, which reads list
+  membership.
+- **Every user of a torrent id as a qBittorrent hash:** `other-download-clients.md`. A book of a split collection has
+  the id `<hash>-<n>`, and each such place asks qBittorrent with `CollectionBookId.HashOf`; the refactor keeps that
+  mapping behind its interface.
