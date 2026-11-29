@@ -128,9 +128,10 @@ public sealed class BooksPageTests : IDisposable
         Assert.Contains("Imperial Radch #2", all);
         Assert.Contains("M4B", all);
         // Only the media types the library has, in MAM's order, with MAM's names.
-        var filter = all[IndexOf(all, "name=\"MediaType\"")..IndexOf(all, "</select>")];
+        var filter = all[IndexOf(all, "name=\"MediaType\"")..];
+        filter = filter[..IndexOf(filter, "</select>")];
         Assert.Equal(
-            ["Any media type", "Audiobook", "Ebook", "Comic Book / Graphic Novel"],
+            ["All media types", "Audiobook", "Ebook", "Comic Book / Graphic Novel"],
             System.Text.RegularExpressions.Regex.Matches(filter, "<option[^>]*>([^<]+)</option>").Select(m => m.Groups[1].Value));
         Assert.Contains("<option value=\"Audiobook\" selected=\"selected\">Audiobook</option>", audiobooks);
         Assert.Contains("Ancillary Sword", audiobooks);
@@ -187,7 +188,7 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
-    public async Task AuthorsSeriesAndLibraries_ListTheirNames_AndLeadToTheirBooks()
+    public async Task AuthorsAndSeries_ListTheirNames_AndLeadToTheirBooks()
     {
         using var fixture = await LibraryAsync();
         var client = fixture.CreateClient();
@@ -196,23 +197,36 @@ public sealed class BooksPageTests : IDisposable
         var oneAuthor = await client.GetStringAsync("/books?Author=Frank%20Herbert");
         var series = await client.GetStringAsync("/books?View=series");
         var oneSeries = await client.GetStringAsync("/books?Series=Imperial%20Radch");
-        var libraries = await client.GetStringAsync("/books?View=libraries");
-        var audiobookLibrary = await client.GetStringAsync("/books?Library=1");
 
         Assert.Contains("Ann Leckie</a> <span class=\"muted\">2 books", authors);
         Assert.Contains("Frank Herbert</a> <span class=\"muted\">1 book<", authors);
         Assert.Contains("Dune", oneAuthor);
         Assert.DoesNotContain("Ancillary", oneAuthor);
+        // An author's books are under Authors along the top.
+        Assert.Contains("id=\"view-authors\" class=\"book-view current\"", oneAuthor);
+        Assert.Contains("<h3 id=\"books-heading\">Frank Herbert</h3>", oneAuthor);
         Assert.Contains("Imperial Radch</a> <span class=\"muted\">2 books", series);
         Assert.True(IndexOf(oneSeries, "Ancillary Justice") < IndexOf(oneSeries, "Ancillary Sword"));
         Assert.Contains("id=\"series-page-link\" href=\"/Series?Q=Imperial%20Radch&amp;Show=all\"", oneSeries);
-        Assert.Contains("class=\"book-groups single-column\"", libraries);
-        Assert.True(IndexOf(libraries, "Audiobooks</a>") < IndexOf(libraries, "Ebooks</a>"));
+        Assert.Contains("id=\"view-series\" class=\"book-view current\"", oneSeries);
         Assert.DoesNotContain("single-column", authors);
-        Assert.Contains("Ebooks</a> <span class=\"muted\">1 book<", libraries);
-        Assert.Contains("Audiobooks</a> <span class=\"muted\">2 books", libraries);
-        Assert.Contains("Dune", audiobookLibrary);
-        Assert.DoesNotContain("Ancillary Justice", audiobookLibrary);
+    }
+
+    [Fact]
+    public async Task TheViewsAlongTheTop_AllBooksFirstAndCurrentByDefault_AndNoLibraries()
+    {
+        using var fixture = await LibraryAsync();
+
+        var html = await fixture.CreateClient().GetStringAsync("/books");
+
+        var views = html[IndexOf(html, "class=\"book-views\"")..];
+        views = views[..IndexOf(views, "</nav>")];
+        Assert.Equal(
+            ["All books", "Authors", "Series"],
+            System.Text.RegularExpressions.Regex.Matches(views, "<a [^>]*>([^<]+)</a>").Select(m => m.Groups[1].Value));
+        Assert.Contains("id=\"view-all\" class=\"book-view current\"", views);
+        // A view starts afresh, keeping only the page size.
+        Assert.Contains("id=\"view-authors\" class=\"book-view\" href=\"/Books?PageSize=25&amp;View=authors\"", views);
     }
 
     [Fact]
@@ -244,49 +258,75 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
-    public async Task Search_ShowsMatchingAuthorsSeriesAndTitlesApart()
+    public async Task TheFilterBox_FindsBooksByTitleOrAuthor_InTheViewShown()
     {
         using var fixture = await LibraryAsync();
         await SeedAsync(fixture, "herbert-title", "The Herbert Papers", MediaType.Ebook, ["The Herbert Papers.epub"], author: "Ann Writer");
         var client = fixture.CreateClient();
 
         var byAuthor = await client.GetStringAsync("/books?Q=herbert");
-        var bySeries = await client.GetStringAsync("/books?Q=radch");
-        var nothing = await client.GetStringAsync("/books?Q=nothing-like-this");
+        var byTitleAndAuthor = await client.GetStringAsync("/books?Q=sword%20leckie");
+        var bySeriesName = await client.GetStringAsync("/books?Q=radch");
+        var inAnAuthor = await client.GetStringAsync("/books?Author=Ann%20Leckie&Q=justice");
 
-        // The author is listed as an author; their books aren't among the titles, a title with the name is.
-        var authors = byAuthor[IndexOf(byAuthor, "id=\"search-authors\"")..IndexOf(byAuthor, "id=\"search-titles\"")];
-        Assert.Contains("href=\"/Books?PageSize=25&amp;Author=Frank%20Herbert\">Frank Herbert</a>", authors);
-        var titles = byAuthor[IndexOf(byAuthor, "id=\"search-titles\"")..];
-        Assert.Contains("The Herbert Papers", titles);
-        Assert.DoesNotContain(">Dune<", titles);
-        Assert.DoesNotContain("id=\"search-series\"", byAuthor);
-
-        Assert.Contains("id=\"search-series\"", bySeries);
-        Assert.Contains(">Imperial Radch</a> <span class=\"muted\">2 books</span>", bySeries);
-        Assert.Contains("id=\"no-titles-message\"", bySeries);
-
-        Assert.Contains("id=\"no-books-message\"", nothing);
+        // Frank Herbert's book by its author, and a title with the name.
+        Assert.Contains("<span class=\"book-title\">Dune</span>", byAuthor);
+        Assert.Contains("<span class=\"book-title\">The Herbert Papers</span>", byAuthor);
+        Assert.DoesNotContain("<span class=\"book-title\">Ancillary Justice</span>", byAuthor);
+        // The words may be split between the title and an author.
+        Assert.Contains("<span class=\"book-title\">Ancillary Sword</span>", byTitleAndAuthor);
+        Assert.DoesNotContain("<span class=\"book-title\">Ancillary Justice</span>", byTitleAndAuthor);
+        // A series' name isn't looked in.
+        Assert.Contains("id=\"no-books-message\"", bySeriesName);
+        Assert.Contains("<span class=\"book-title\">Ancillary Justice</span>", inAnAuthor);
+        Assert.DoesNotContain("<span class=\"book-title\">Ancillary Sword</span>", inAnAuthor);
+        Assert.Contains("<input type=\"hidden\" name=\"Author\" value=\"Ann Leckie\" />", inAnAuthor);
+        Assert.Contains("placeholder=\"Filter by title or author\"", byAuthor);
+        Assert.Contains("hx-trigger=\"input changed delay:300ms\"", byAuthor);
     }
 
     [Fact]
-    public async Task Search_WithMoreAuthorsThanShown_LinksToTheFilteredAuthorsList()
+    public async Task Sort_RecentByDefault_TitleOnChoice_AndAViewsOwnOrderFirst()
     {
         using var fixture = await LibraryAsync();
-        for (var i = 0; i <= Pages.Books.IndexModel.SearchGroupsShown; i++)
-        {
-            await SeedAsync(fixture, $"smith{i}", $"Book {i}", MediaType.Ebook, [$"Book {i}.epub"], author: $"Smith Number{i}");
-        }
-
+        var day = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
+        await SeedAsync(fixture, "mercy", "Ancillary Mercy", MediaType.Ebook, ["Ancillary Mercy.epub"],
+            series: new Series { Name = "Imperial Radch", Entries = [SeriesEntry.ForNumber(3, "3")] }, createdAt: day.AddDays(-1));
         var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/books?Q=smith");
+        var recent = await client.GetStringAsync("/books");
+        var byTitle = await client.GetStringAsync("/books?Sort=title");
+        var series = await client.GetStringAsync("/books?Series=Imperial%20Radch");
+        var seriesRecent = await client.GetStringAsync("/books?Series=Imperial%20Radch&Sort=recent");
 
-        var all = html[IndexOf(html, "id=\"search-authors-all\"")..];
-        all = all[..all.IndexOf("</a>", StringComparison.Ordinal)];
-        Assert.Contains("View=authors", all);
-        Assert.Contains("Q=smith", all);
-        Assert.EndsWith($">All {Pages.Books.IndexModel.SearchGroupsShown + 1} authors", all);
+        static int At(string html, string title) => IndexOf(html, $"<span class=\"book-title\">{title}</span>");
+        Assert.True(At(recent, "Dune") < At(recent, "Ancillary Sword"));
+        Assert.True(At(recent, "Ancillary Justice") < At(recent, "Ancillary Mercy"));
+        Assert.True(At(byTitle, "Ancillary Justice") < At(byTitle, "Ancillary Mercy"));
+        Assert.True(At(byTitle, "Ancillary Mercy") < At(byTitle, "Ancillary Sword"));
+        Assert.True(At(byTitle, "Ancillary Sword") < At(byTitle, "Dune"));
+        Assert.True(At(series, "Ancillary Justice") < At(series, "Ancillary Sword"));
+        Assert.True(At(series, "Ancillary Sword") < At(series, "Ancillary Mercy"));
+        Assert.True(At(seriesRecent, "Ancillary Sword") < At(seriesRecent, "Ancillary Justice"));
+        Assert.True(At(seriesRecent, "Ancillary Justice") < At(seriesRecent, "Ancillary Mercy"));
+
+        static IEnumerable<string> Options(string html)
+        {
+            var select = html[IndexOf(html, "name=\"Sort\"")..];
+            select = select[..IndexOf(select, "</select>")];
+            return System.Text.RegularExpressions.Regex.Matches(select, "<option[^>]*>([^<]+)</option>").Select(m => m.Groups[1].Value);
+        }
+
+        Assert.Equal(["Recent", "Title"], Options(recent));
+        Assert.Equal(["Series order", "Recent", "Title"], Options(series));
+        Assert.Contains("<option value=\"title\" selected=\"selected\">Title</option>", byTitle);
+        // The pager keeps the sort, and page 2 goes on from page 1.
+        var pageOne = await client.GetStringAsync("/books?Sort=title&PageSize=2");
+        var pageTwo = await client.GetStringAsync("/books?Sort=title&PageSize=2&PageNumber=2");
+        Assert.Matches("id=\"pager-next\"[^>]*href=\"[^\"]*Sort=title", pageOne);
+        Assert.Contains("<span class=\"book-title\">Ancillary Mercy</span>", pageOne);
+        Assert.Contains("<span class=\"book-title\">Ancillary Sword</span>", pageTwo);
+        Assert.Contains("<span class=\"book-title\">Dune</span>", pageTwo);
     }
 
     [Fact]
@@ -298,7 +338,6 @@ public sealed class BooksPageTests : IDisposable
         var authors = await client.GetStringAsync("/books?View=authors&Q=herb");
         var noAuthor = await client.GetStringAsync("/books?View=authors&Q=nobody");
         var series = await client.GetStringAsync("/books?View=series&Q=radch");
-        var search = await client.GetStringAsync("/books");
 
         Assert.Contains("placeholder=\"Filter authors\"", authors);
         Assert.Contains("hx-trigger=\"input changed delay:300ms\"", authors);
@@ -309,8 +348,8 @@ public sealed class BooksPageTests : IDisposable
         Assert.Contains("No author matches.", noAuthor);
         Assert.Contains("placeholder=\"Filter series\"", series);
         Assert.Contains(">Imperial Radch</a>", series);
-        Assert.Contains("placeholder=\"Search authors, series and titles\"", search);
-        Assert.DoesNotContain("hx-trigger=\"input changed", search);
+        // The media type and genre filters are for books, not for the lists of names.
+        Assert.DoesNotContain("id=\"books-filters\"", authors);
     }
 
     [Fact]

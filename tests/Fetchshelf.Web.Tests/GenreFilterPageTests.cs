@@ -137,30 +137,33 @@ public sealed class GenreFilterPageTests : IDisposable
         Assert.Contains("Nonfiction History", nonfiction);
         Assert.DoesNotContain("Historical Novel", nonfiction);
         Assert.Contains("<option value=\"63\">Military/War</option>", historical);
-        // The Authors view keeps both filters.
-        Assert.Contains("href=\"/Books?PageSize=25&amp;Genre=17&amp;Fiction=Nonfiction&amp;View=authors\"", nonfiction);
+        // The pager keeps the filter.
+        var paged = await client.GetStringAsync("/books?Genre=17&PageSize=1");
+        Assert.Matches("id=\"pager-next\"[^>]*href=\"[^\"]*Genre=17", paged);
     }
 
     [Fact]
-    public async Task BooksPage_TheFiltersOnTheirOwnLine_KeepWhatIsShown_AndClearFiltersKeepsTheSearchAndView()
+    public async Task BooksPage_TheChoicesForBooks_OnTheirOwnLine_KeepTheBooksShown_AndAreLeftOffTheListsOfNames()
     {
         using var fixture = await FixtureAsync(genres: true);
         var client = fixture.CreateClient();
 
+        var author = await client.GetStringAsync("/books?Author=Brandon%20Sanderson&MediaType=Ebook&Fiction=Fiction");
         var authors = await client.GetStringAsync("/books?View=authors&MediaType=Ebook&Fiction=Fiction");
-        var plain = await client.GetStringAsync("/books?View=authors");
-        var search = await client.GetStringAsync("/books?Q=history&Genre=17");
 
-        var filters = authors[authors.IndexOf("id=\"books-filters\"", StringComparison.Ordinal)..authors.IndexOf("</form>", StringComparison.Ordinal)];
-        Assert.Contains("name=\"MediaType\"", filters);
-        Assert.Contains("name=\"Fiction\"", filters);
-        Assert.Contains("name=\"Genre\"", filters);
+        var filters = author[author.IndexOf("id=\"books-filters\"", StringComparison.Ordinal)..author.IndexOf("id=\"books-filter-line\"", StringComparison.Ordinal)];
+        Assert.Equal(
+            ["Sort", "MediaType", "Fiction", "Genre"],
+            System.Text.RegularExpressions.Regex.Matches(filters, "<select name=\"(\\w+)\"").Select(m => m.Groups[1].Value));
+        Assert.Contains("<option value=\"\">All media types</option>", filters);
+        Assert.Contains("<option value=\"\">Fiction or not</option>", filters);
+        Assert.Contains("<option value=\"\">All genres</option>", filters);
+        Assert.Contains("aria-label=\"Main category\"", filters);
         Assert.DoesNotContain("name=\"Q\"", filters);
-        // Changing a filter in the Authors view stays in it.
-        Assert.Contains("<input type=\"hidden\" name=\"View\" value=\"authors\" />", filters);
-        Assert.Contains("id=\"clear-filters\" href=\"/Books?View=authors&amp;PageSize=25\"", authors);
-        Assert.Contains("id=\"clear-filters\" href=\"/Books?Q=history&amp;PageSize=25\"", search);
-        Assert.DoesNotContain("id=\"clear-filters\"", plain);
+        // Changing a choice for an author's books stays on that author.
+        Assert.Contains("<input type=\"hidden\" name=\"Author\" value=\"Brandon Sanderson\" />", author);
+        Assert.DoesNotContain("id=\"books-filters\"", authors);
+        Assert.Contains("name=\"Q\"", authors);
     }
 
     [Fact]
