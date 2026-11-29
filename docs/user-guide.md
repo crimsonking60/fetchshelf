@@ -1493,7 +1493,9 @@ how many books the rest came to, and how many of those were new.
 Each run searches at most `searches_per_run` series or authors (10 by default), each search one or more
 requests to MAM: the first search, and one every 30 days, reads every page of results (up to 100). It searches each series or author
 at most once every `search_again_after` hours (24); the **Following** page and each series' or author's own
-page show when it was last searched and when it will be searched again at the earliest. Fifty series on the page are then each searched once a day,
+page show when it was last searched and when it will be searched again at the earliest. The Follow job's history
+on the Jobs page shows what is coming up: which series and authors the next run searches, how many come due on
+each day after that and the run expected to have searched them, and the ones searched last. Fifty series on the page are then each searched once a day,
 in five runs. This keeps the number of requests to MAM low. Use
 `dry_run = true` first to see in the log what the job would select.
 
@@ -2010,6 +2012,12 @@ download is logged as *selected as a better copy than the library's*. To look fo
   qBittorrent category when that is a library's, so it lands in the same library. Without `[[upgrade.grab]]`
   blocks it only takes free copies (VIP, freeleech or personal freeleech): a book already in the library is
   worth a better copy, but rarely worth ratio or a wedge. Add blocks with another `cost` to change that.
+
+  The Upgrade job's history on the Jobs page shows what is coming up: the books the next run searches, how many
+  come due on each day after that and the run expected to have searched them all, and the books searched last. Each
+  book's page says when it was last searched and when it is due again, and a run that finds nothing due says when
+  the next books are. The forecast assumes every run searches `searches_per_run` books: a run with no unsatisfied-snatch
+  slots to spare searches none, and the rest wait.
 
   The Jobs page names the books a run searched, and each run leaves an *Upgrade run* event on the **Events** page with
   the same result, so the runs before the last one can be looked up there. The log has one line per book: the search sent to MAM, the
@@ -2552,7 +2560,9 @@ kind of optional job you have not configured, such as *Hardcover list is not con
 Selecting a job's name opens its **history**: its runs, newest first, 50 to a page, each with when it
 started, how long it took, what started it (*Schedule*, *Startup*, *Manual*, *Dry run* or *Another job*), its result and
 its summary. Hover over a summary for its numbers. **Only runs that didn't succeed** leaves out the
-successful ones. The newest 200 runs of each job are kept.
+successful ones. The newest 200 runs of each job are kept. The Upgrade and Follow jobs' histories start with
+**Coming up**: what the next run searches, what comes due later and by when it should all be searched, and what was
+searched last.
 
 ### When a job first runs after a restart
 
