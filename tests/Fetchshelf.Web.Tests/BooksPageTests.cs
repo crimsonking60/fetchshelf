@@ -239,7 +239,36 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
-    public async Task TheViewsAlongTheTop_AllBooksFirstAndCurrentByDefault_AndNoLibraries()
+    public async Task Libraries_ListTheLibrariesWithBooks_AndLeadToTheirBooks_ShownOnlyWithMoreThanOne()
+    {
+        using var fixture = await LibraryAsync();
+        using var oneLibrary = new FetchshelfWebAppFixture(Config());
+        await SeedAsync(oneLibrary, "justice", "Ancillary Justice", MediaType.Ebook, ["Ancillary Justice.epub"]);
+        var client = fixture.CreateClient();
+
+        var libraries = await client.GetStringAsync("/books?View=libraries");
+        var filtered = await client.GetStringAsync("/books?View=libraries&Q=audio");
+        var audiobooks = await client.GetStringAsync("/books?Library=1");
+        var unknown = await client.GetStringAsync("/books?Library=nine");
+        var single = await oneLibrary.CreateClient().GetStringAsync("/books");
+
+        Assert.Contains("class=\"book-groups single-column\"", libraries);
+        Assert.True(IndexOf(libraries, "Audiobooks</a>") < IndexOf(libraries, "Ebooks</a>"));
+        Assert.Contains("href=\"/Books?PageSize=25&amp;Library=1\">Audiobooks</a> <span class=\"muted\">2 books", libraries);
+        Assert.Contains("Ebooks</a> <span class=\"muted\">1 book<", libraries);
+        Assert.Contains("placeholder=\"Filter libraries\"", libraries);
+        Assert.DoesNotContain("Ebooks</a>", filtered);
+        Assert.Contains("<h3 id=\"books-heading\">Audiobooks</h3>", audiobooks);
+        Assert.Contains("id=\"view-libraries\" class=\"book-view current\"", audiobooks);
+        Assert.Contains("<span class=\"book-title\">Dune</span>", audiobooks);
+        Assert.DoesNotContain("<span class=\"book-title\">Ancillary Justice</span>", audiobooks);
+        Assert.Contains("<input type=\"hidden\" name=\"Library\" value=\"1\" />", audiobooks);
+        Assert.Contains("id=\"no-books-message\"", unknown);
+        Assert.DoesNotContain("id=\"view-libraries\"", single);
+    }
+
+    [Fact]
+    public async Task TheViewsAlongTheTop_AllBooksFirstAndCurrentByDefault()
     {
         using var fixture = await LibraryAsync();
 
@@ -248,7 +277,7 @@ public sealed class BooksPageTests : IDisposable
         var views = html[IndexOf(html, "class=\"book-views\"")..];
         views = views[..IndexOf(views, "</nav>")];
         Assert.Equal(
-            ["All books", "Authors", "Narrators", "Series"],
+            ["All books", "Authors", "Narrators", "Series", "Libraries"],
             System.Text.RegularExpressions.Regex.Matches(views, "<a [^>]*>([^<]+)</a>").Select(m => m.Groups[1].Value));
         Assert.Contains("id=\"view-all\" class=\"book-view current\"", views);
         // A view starts afresh, keeping only the page size.
