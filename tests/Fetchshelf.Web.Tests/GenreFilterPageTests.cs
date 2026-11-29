@@ -153,7 +153,7 @@ public sealed class GenreFilterPageTests : IDisposable
 
         var filters = author[author.IndexOf("id=\"books-filters\"", StringComparison.Ordinal)..author.IndexOf("id=\"books-filter-line\"", StringComparison.Ordinal)];
         Assert.Equal(
-            ["Sort", "MediaType", "Fiction", "Genre"],
+            ["Sort", "Fiction", "MediaType", "Genre"],
             System.Text.RegularExpressions.Regex.Matches(filters, "<select name=\"(\\w+)\"").Select(m => m.Groups[1].Value));
         Assert.Contains("<option value=\"\">All media types</option>", filters);
         Assert.Contains("<option value=\"\">Fiction or not</option>", filters);

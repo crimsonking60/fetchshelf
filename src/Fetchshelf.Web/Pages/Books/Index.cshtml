@@ -41,13 +41,6 @@
                     <option value="@value" selected="@((Model.Sort ?? string.Empty) == value)">@label</option>
                 }
             </select>
-            <select name="MediaType" aria-label="Media type" onchange="this.form.requestSubmit()">
-                <option value="">All media types</option>
-                @foreach (var (value, label) in Model.MediaTypeOptions)
-                {
-                    <option value="@value" selected="@(string.Equals(Model.MediaType, value, StringComparison.OrdinalIgnoreCase))">@label</option>
-                }
-            </select>
             @if (Model.GenresOn)
             {
                 <select name="Fiction" aria-label="Main category" onchange="this.form.requestSubmit()">
@@ -57,6 +50,16 @@
                         <option value="@value" selected="@(Model.Fiction == value)">@label</option>
                     }
                 </select>
+            }
+            <select name="MediaType" aria-label="Media type" onchange="this.form.requestSubmit()">
+                <option value="">All media types</option>
+                @foreach (var (value, label) in Model.MediaTypeOptions)
+                {
+                    <option value="@value" selected="@(string.Equals(Model.MediaType, value, StringComparison.OrdinalIgnoreCase))">@label</option>
+                }
+            </select>
+            @if (Model.GenresOn)
+            {
                 <select name="Genre" aria-label="Genre" onchange="this.form.requestSubmit()">
                     <option value="">All genres</option>
                     @foreach (var (value, label) in Model.GenreOptions)
