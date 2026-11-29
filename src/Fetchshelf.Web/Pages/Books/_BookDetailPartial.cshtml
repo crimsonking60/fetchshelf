@@ -24,7 +24,10 @@
         }
         @if (book.Narrators.Count > 0)
         {
-            <p><span class="label">Narrators</span><span class="value" id="book-narrators">@string.Join(", ", book.Narrators)</span></p>
+            <p><span class="label">Narrators</span><span class="value" id="book-narrators">@for (var i = 0; i < book.Narrators.Count; i++)
+                {
+                    <text>@(i > 0 ? ", " : "")<a asp-page="/Books/Index" asp-route-Narrator="@book.Narrators[i]">@book.Narrators[i]</a></text>
+                }</span></p>
         }
         @if (book.Series.Count > 0)
         {

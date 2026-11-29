@@ -59,9 +59,9 @@ setup. If you use one, please report how it went, good or bad (see
 - `comic_types`, globally and in a `[[library]]`.
 - The **Unsatisfied burndown** page's *MAM projected* column, counted down from MAM's own count.
 - The **Events** page naming the better copy, with its format, that a *Cleaned* book was retired in favour of.
-- The **Books** page's navigation: **All books**, **Authors**, **Series** and **Lists** along the top, a line of
-  **Sort**, media type, main category and genre for the books shown, and the box filtering by title or author while
-  typing.
+- The **Books** page's navigation: **All books**, **Authors**, **Narrators**, **Series** and **Lists** along the top, a
+  line of **Sort**, media type, main category and genre for the books shown, and the box filtering by title or author
+  while typing.
 - The **Books** page's and the OPDS catalog's **Lists**: each configured list's books in the library, in the list's
   order.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
