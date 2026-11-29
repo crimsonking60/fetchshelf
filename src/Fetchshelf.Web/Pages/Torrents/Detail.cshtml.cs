@@ -21,6 +21,12 @@ public class DetailModel(
     /// <summary>"mp3; m4b preferred" when a better format of this copy is possible; null otherwise.</summary>
     public string? UpgradeNote { get; private set; }
 
+    /// <summary>
+    /// When the Upgrade job last searched for a better copy of this one and when it is due again (null when never
+    /// searched: due now); null when the job doesn't search it.
+    /// </summary>
+    public (DateTimeOffset? LastSearchedAt, DateTimeOffset? DueAt)? UpgradeSearch { get; private set; }
+
     public TorrentDetailViewModel? Torrent { get; private set; }
 
     /// <summary>
@@ -404,6 +410,10 @@ public class DetailModel(
         }
 
         UpgradeNote = Torrents.UpgradeNote.For(entity, formatPreferenceLists);
+        if (settings.Upgrade is { } upgrade && Fetchshelf.Data.AutoDownloader.UpgradeQueue.Searches(entity, upgrade, formatPreferenceLists))
+        {
+            UpgradeSearch = (entity.UpgradeSearchedAt, Fetchshelf.Data.AutoDownloader.UpgradeQueue.DueAt(entity.UpgradeSearchedAt, upgrade));
+        }
 
         // Sorted in memory: the SQLite EF Core provider cannot translate ORDER BY over a
         // DateTimeOffset column (see the same note in Pages/Torrents/Index.cshtml.cs).

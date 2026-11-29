@@ -9,6 +9,88 @@
 
 <p><a asp-page="/Jobs/Index">Back to Jobs</a></p>
 
+@if (Model.Schedule is { } schedule)
+{
+    <section id="search-schedule">
+        <h3>Coming up</h3>
+        @if (schedule.Total == 0)
+        {
+            <p class="empty">Nothing to search: no @schedule.Plural.</p>
+        }
+        else
+        {
+            <p>
+                @schedule.Total @schedule.Plural searched, up to @schedule.PerRun a run.
+                @if (schedule.NextRun is { } nextRun)
+                {
+                    <text>The next run is at <local-time value="nextRun" minute="true" /></text>
+                    @(schedule.NextRunItems.Count == 0 ? " and has nothing to search." : $" and searches {schedule.NextRunItems.Count}:")
+                }
+                else
+                {
+                    <text>The job runs only from the Jobs page; a run now would search </text>@(schedule.NextRunItems.Count == 0 ? "nothing." : $"{schedule.NextRunItems.Count}:")
+                }
+            </p>
+            @if (schedule.NextRunItems.Count > 0)
+            {
+                <table id="next-run">
+                    <thead><tr><th>Next run searches</th><th>Last searched</th></tr></thead>
+                    <tbody>
+                        @foreach (var item in schedule.NextRunItems)
+                        {
+                            <tr>
+                                <td><a asp-page="@item.Page" asp-route-id="@item.RouteId">@item.Name</a></td>
+                                <td class="nowrap"><local-time value="item.LastSearchedAt" empty="never" minute="true" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            @if (schedule.Later.Count > 0)
+            {
+                <table id="due-later">
+                    <thead><tr><th>Due from</th><th>@(char.ToUpperInvariant(schedule.Plural[0]) + schedule.Plural[1..])</th>@if (schedule.NextRun is not null) { <th>All searched by about</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var day in schedule.Later)
+                        {
+                            <tr>
+                                <td class="nowrap"><local-time value="day.FirstDue" minute="true" /></td>
+                                <td>@day.Count</td>
+                                @if (schedule.NextRun is not null)
+                                {
+                                    <td class="nowrap"><local-time value="day.SearchedBy" minute="true" /></td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            <p class="muted">The times assume every run searches as many as it may. @Html.Raw(System.Text.RegularExpressions.Regex.Replace(System.Net.WebUtility.HtmlEncode(schedule.Caveat), "`([^`]+)`", "<code>$1</code>"))</p>
+        }
+        @if (schedule.Recent.Count > 0)
+        {
+            <details id="recently-searched">
+                <summary>Last searched</summary>
+                <table>
+                    <thead><tr><th>Searched</th><th>Due again</th><th>Name</th></tr></thead>
+                    <tbody>
+                        @foreach (var item in schedule.Recent)
+                        {
+                            <tr>
+                                <td class="nowrap"><local-time value="item.LastSearchedAt" minute="true" /></td>
+                                <td class="nowrap"><local-time value="item.DueAt" minute="true" /></td>
+                                <td><a asp-page="@item.Page" asp-route-id="@item.RouteId">@item.Name</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </details>
+        }
+    </section>
+
+    <h3>Runs</h3>
+}
+
 <form method="get" class="toolbar">
     <input type="hidden" name="Job" value="@Model.Job" />
     <label><input type="checkbox" name="Unsuccessful" value="true" checked="@Model.Unsuccessful" /> Only runs that didn't succeed</label>

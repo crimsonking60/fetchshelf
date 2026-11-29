@@ -63,6 +63,8 @@ setup. If you use one, please report how it went, good or bad (see
   **Series** lists while typing.
 - The **Books** page's and the OPDS catalog's **Lists**: each configured list's books in the library, in the list's
   order.
+- **Coming up** on the Upgrade and Follow jobs' histories: what the next run searches, what comes due later and when
+  it should be searched, and the *Upgrade* line on a torrent's page.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.

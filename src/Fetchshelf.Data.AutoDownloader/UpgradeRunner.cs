@@ -78,18 +78,20 @@ public sealed class UpgradeRunner(
             _logger.LogInformation("Dry run, nothing will be selected or written");
         }
 
-        var (due, upgradable) = await DueAsync(cancellationToken);
+        var (due, queue) = await DueAsync(cancellationToken);
         if (!_dryRun)
         {
-            await ClearErrorsOfCopiesNoLongerSearchedAsync(upgradable, cancellationToken);
+            await ClearErrorsOfCopiesNoLongerSearchedAsync(queue.Entries.Select(e => e.TorrentId).ToHashSet(StringComparer.Ordinal), cancellationToken);
         }
 
         if (due.Count == 0)
         {
-            var note = upgradable.Count == 0
+            var upgradable = queue.Entries.Count;
+            var note = upgradable == 0
                 ? "no book in the library could be in a better format"
-                : $"{upgradable.Count} {(upgradable.Count == 1 ? "book" : "books")} could be in a better format, but none is due a search: "
-                    + $"each is searched again {settings.SearchAgainAfter} days after its last search";
+                : $"{upgradable} {(upgradable == 1 ? "book" : "books")} could be in a better format, but none is due a search: "
+                    + $"each is searched again {settings.SearchAgainAfter} days after its last search; "
+                    + NextDueText.For(queue.Entries.Select(e => e.DueAt), "book", "books");
             _logger.LogInformation("Nothing searched, {Note}", note);
             return new UpgradeRunSummary(0, 0, 0, _dryRun, Note: note);
         }
@@ -157,67 +159,17 @@ public sealed class UpgradeRunner(
     }
 
     /// <summary>
-    /// The copies due a search: those that could be better, in the configured libraries, not searched within
-    /// <see cref="UpgradeSettings.SearchAgainAfter"/> days; never-searched first, then the longest ago, up to
-    /// <see cref="UpgradeSettings.SearchesPerRun"/>. Also returns the ids of every copy that could be better, due or
-    /// not. Only the columns that decide this are read for the whole library; the chosen copies are then loaded whole.
+    /// The copies due a search (<see cref="UpgradeQueue"/>), up to <see cref="UpgradeSettings.SearchesPerRun"/>, loaded
+    /// whole, and the queue itself.
     /// </summary>
-    private async Task<(List<TorrentEntity> Due, HashSet<string> Upgradable)> DueAsync(CancellationToken cancellationToken)
+    private async Task<(List<TorrentEntity> Due, UpgradeQueue Queue)> DueAsync(CancellationToken cancellationToken)
     {
-        // A book of a split collection isn't searched for: it came with its collection, and many come at once.
-        var query = dbContext.Torrents.AsNoTracking().Where(t => t.LibraryPath != null && t.ReplacedWithTorrentId == null
-            && t.CollectionTorrentId == null
-            && (t.ChosenAudioExtension != null || t.ChosenEbookExtension != null));
-        if (settings.Libraries.Count > 0)
-        {
-            query = query.Where(t => t.LinkerName != null && settings.Libraries.Contains(t.LinkerName));
-        }
-
-        var rows = await query
-            .Select(t => new TorrentEntity
-            {
-                Id = t.Id,
-                MamId = t.MamId,
-                Title = string.Empty,
-                NormalizedTitleKey = string.Empty,
-                // Only needed for the media type of a copy whose column is empty, which happens when its metadata can't be read.
-                MetadataJson = t.MediaType == null ? t.MetadataJson : string.Empty,
-                MediaType = t.MediaType,
-                CreatedAt = t.CreatedAt,
-                LibraryPath = t.LibraryPath,
-                LinkerName = t.LinkerName,
-                ChosenAudioExtension = t.ChosenAudioExtension,
-                ChosenEbookExtension = t.ChosenEbookExtension,
-                UpgradeSearchedAt = t.UpgradeSearchedAt,
-            })
-            .ToListAsync(cancellationToken);
-        var upgradable = rows.Where(t => CouldBeUpgraded(t)).ToList();
-
-        // SQLite can't compare DateTimeOffset values, so the dates are compared here.
-        var dueBefore = _time.GetUtcNow() - TimeSpan.FromDays(settings.SearchAgainAfter);
-        var dueIds = upgradable
-            .Where(t => t.UpgradeSearchedAt is null || t.UpgradeSearchedAt <= dueBefore)
-            .OrderBy(t => t.UpgradeSearchedAt ?? DateTimeOffset.MinValue)
-            .ThenBy(t => t.CreatedAt)
-            .Take(settings.SearchesPerRun)
-            .Select(t => t.Id)
-            .ToList();
+        var queue = await UpgradeQueue.ReadAsync(dbContext, settings, preferenceLists, cancellationToken);
+        var dueIds = queue.Due(_time.GetUtcNow()).Take(settings.SearchesPerRun).Select(e => e.TorrentId).ToList();
         var due = (await dbContext.Torrents.Where(t => dueIds.Contains(t.Id)).ToListAsync(cancellationToken))
             .OrderBy(t => dueIds.IndexOf(t.Id))
             .ToList();
-        return (due, upgradable.Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
-    }
-
-    private bool CouldBeUpgraded(TorrentEntity torrent)
-    {
-        try
-        {
-            return LibraryCopyRank.CouldBeUpgraded(torrent, preferenceLists);
-        }
-        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
-        {
-            return false; // unreadable metadata and no media type: nothing to search for
-        }
+        return (due, queue);
     }
 
     /// <summary>

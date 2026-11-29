@@ -81,6 +81,18 @@
             <p id="upgrade-note"><span class="label">Format</span><span class="value">@upgradeNote.
                 <a asp-page="/Index" asp-route-Q="@searchText" asp-route-Lang="@torrent.Metadata.Language">Look for a better copy</a></span></p>
         }
+        @if (Model.UpgradeSearch is var (lastSearched, dueAgain))
+        {
+            <p id="upgrade-search"><span class="label">Upgrade</span><span class="value">@if (lastSearched is { } searched)
+                {
+                    <text>Last searched </text><local-time value="searched" minute="true" /><text>, due again </text><local-time value="dueAgain" minute="true" />
+                }
+                else
+                {
+                    <text>Not searched yet, due now</text>
+                }
+                (<a asp-page="/Jobs/History" asp-route-job="@Fetchshelf.Data.Configuration.JobNames.Upgrade">coming up</a>)</span></p>
+        }
         <p><span class="label">Language</span><span class="value">@torrent.Metadata.Language</span></p>
         <p><span class="label">Media type</span><span class="value">@torrent.Metadata.MediaType</span></p>
         @if (torrent.Metadata.FileCount > 0 || torrent.Metadata.FileTypes.Count > 0)

@@ -284,15 +284,19 @@ public sealed class UpgradeRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task NothingDue_SaysWhyInTheSummary()
+    public async Task NothingDue_SaysWhyInTheSummary_AndWhenTheNextAreDue()
     {
         var harness = CreateHarness(Results());
         Add(harness, Copy("hash1", searchedAt: Now.AddDays(-1)));
+        Add(harness, Copy("hash2", searchedAt: Now.AddDays(-1).AddHours(3)));
+        Add(harness, Copy("hash3", searchedAt: Now.AddDays(-2)));
 
         var summary = await harness.RunAsync();
 
         Assert.Equal(0, summary.Searched);
-        Assert.Equal("1 book could be in a better format, but none is due a search: each is searched again 30 days after its last search", summary.Note);
+        Assert.Equal(
+            "3 books could be in a better format, but none is due a search: each is searched again 30 days after its last search; "
+            + "the next is due 2026-12-09 12:00 UTC, 1 book that day", summary.Note);
         Assert.Empty(harness.Searches);
     }
 

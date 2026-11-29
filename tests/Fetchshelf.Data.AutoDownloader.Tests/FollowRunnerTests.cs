@@ -352,6 +352,9 @@ public sealed class FollowRunnerTests : IDisposable
         var summary = await harness.RunAsync();
 
         Assert.Equal(0, summary.Searched);
+        Assert.Equal(
+            "none of the 1 followed series and authors is due: each is searched again 24 hours after its last search; "
+            + "the next is due 2026-11-12 12:00 UTC, 1 follow that day", summary.Note);
         Assert.Empty(harness.Searches);
         Assert.Equal([(1L, FollowFindStatus.Owned), (2L, FollowFindStatus.New), (3L, FollowFindStatus.New)], Finds(harness).Select(f => (f.MamId, f.Status)));
     }

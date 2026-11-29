@@ -200,9 +200,11 @@ public static class JobOutcomes
     public static JobOutcome Follow(FollowRunSummary summary) => Finish(
         DryRun(
             summary.DryRun,
-            $"{summary.Searched} series and authors searched, {summary.Selected} "
-                + (summary.DryRun ? "would have been selected" : "selected")
-                + $", {summary.NewFinds} new to look at"
+            (summary is { Searched: 0, Note: { } note }
+                ? $"Nothing searched: {note}"
+                : $"{summary.Searched} series and authors searched, {summary.Selected} "
+                    + (summary.DryRun ? "would have been selected" : "selected")
+                    + $", {summary.NewFinds} new to look at")
                 + (summary.AddedFromAudiobookshelf == 0
                     ? string.Empty
                     : $"; {summary.AddedFromAudiobookshelf} series {(summary.DryRun ? "would have been added" : "added")} from Audiobookshelf")),

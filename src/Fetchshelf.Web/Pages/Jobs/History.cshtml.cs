@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Fetchshelf.Web.Pages.Jobs;
 
 /// <summary>One job's runs, newest first.</summary>
-public partial class HistoryModel(FetchshelfDbContext dbContext) : PageModel
+public partial class HistoryModel(
+    FetchshelfDbContext dbContext, Data.Configuration.FetchshelfSettings settings, Core.AutoDownloader.FormatPreferenceLists preferenceLists,
+    IJobRegistry jobRegistry, TimeProvider timeProvider) : PageModel
 {
     /// <summary>A run's detail line, and the MAM id at its end ("… - MAM 123456"), which the page links; null without one.</summary>
     public static (string Text, long? MamId) SplitDetail(string line) =>
@@ -38,6 +40,9 @@ public partial class HistoryModel(FetchshelfDbContext dbContext) : PageModel
     public IReadOnlyList<JobRunEntity> Runs { get; private set; } = [];
 
     public int TotalCount { get; private set; }
+
+    /// <summary>For the Upgrade and Follow jobs: what they will search and when, and what they searched last; null for the others.</summary>
+    public SearchSchedule? Schedule { get; private set; }
 
     public int TotalPages { get; private set; } = 1;
 
@@ -70,6 +75,7 @@ public partial class HistoryModel(FetchshelfDbContext dbContext) : PageModel
         var window = Paging.Window(TotalCount, PageNumber, PageSize);
         (PageNumber, TotalPages) = (window.PageNumber, window.TotalPages);
         Runs = await query.OrderByDescending(r => r.Id).Skip(window.Skip).Take(window.Take).ToListAsync();
+        Schedule = await SearchSchedule.ForAsync(Job, dbContext, settings, preferenceLists, jobRegistry, timeProvider.GetUtcNow());
     }
 
     public static string? Duration(JobRunEntity run) =>

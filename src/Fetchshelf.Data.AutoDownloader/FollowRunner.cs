@@ -17,7 +17,9 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// <param name="Failed">Follows whose search failed.</param>
 /// <param name="DryRun">Whether the run was a dry run, which selects and writes nothing.</param>
 /// <param name="AddedFromAudiobookshelf">Series from Audiobookshelf followed for the first time (`audiobookshelf_series`).</param>
-public sealed record FollowRunSummary(int Searched, int Selected, int NewFinds, int Failed, bool DryRun = false, int AddedFromAudiobookshelf = 0)
+/// <param name="Note">Why nothing was searched, when no follow was due.</param>
+public sealed record FollowRunSummary(
+    int Searched, int Selected, int NewFinds, int Failed, bool DryRun = false, int AddedFromAudiobookshelf = 0, string? Note = null)
 {
     /// <summary>The selections now waiting to be downloaded: none in a dry run.</summary>
     public int SelectedForDownload => DryRun ? 0 : Selected;
@@ -105,15 +107,10 @@ public sealed class FollowRunner(
         _dryRun = dryRun ?? settings.DryRun;
         var added = await SyncAudiobookshelfSeriesAsync(cancellationToken);
         var now = _time.GetUtcNow();
-        var searchAgainAfter = TimeSpan.FromHours(settings.SearchAgainAfter);
 
         // A few hundred rows at most; DateTimeOffset comparisons don't translate to SQLite anyway.
-        var due = (await dbContext.Follows.ToListAsync(cancellationToken))
-            .Where(f => f.Mode != FollowMode.Ignore && (f.LastSearchedAt is null || f.LastSearchedAt <= now - searchAgainAfter))
-            .OrderBy(f => f.LastSearchedAt ?? DateTimeOffset.MinValue)
-            .ThenBy(f => f.Id)
-            .Take(settings.SearchesPerRun)
-            .ToList();
+        var queue = FollowQueue.Order(await dbContext.Follows.ToListAsync(cancellationToken));
+        var due = queue.TakeWhile(f => FollowQueue.IsDue(f, settings, now)).Take(settings.SearchesPerRun).ToList();
         if (_dryRun)
         {
             _logger.LogInformation("Dry run, nothing will be selected or written");
@@ -123,8 +120,12 @@ public sealed class FollowRunner(
 
         if (due.Count == 0)
         {
-            _logger.LogInformation("No series or author on the Following page is due for a search");
-            return new FollowRunSummary(0, 0, 0, 0, _dryRun, added);
+            var note = queue.Count == 0
+                ? "no series or author is followed"
+                : $"none of the {queue.Count} followed series and authors is due: each is searched again {settings.SearchAgainAfter} hours "
+                    + "after its last search; " + NextDueText.For(queue.Select(f => FollowQueue.DueAt(f, settings)), "follow", "follows");
+            _logger.LogInformation("Nothing searched, {Note}", note);
+            return new FollowRunSummary(0, 0, 0, 0, _dryRun, added, note);
         }
 
         using var _ = await accessGate.AcquireAsync(JobNames.Follow, cancellationToken);
