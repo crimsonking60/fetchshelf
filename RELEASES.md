@@ -7,8 +7,8 @@ Before upgrading, read the **Upgrading** notes of every release between your ver
 
 ## 2026.11.26 - 2026-11-29
 
-**The Books page has a new navigation**: **All books**, **Authors**, **Narrators**, **Series** and **Lists** along
-the top. Books can be sorted and narrowed by main category, media type and genre, with only the choices the books
+**The Books page has a new navigation**: **All books**, **Authors**, **Narrators**, **Series**, **Lists** and
+**Libraries** along the top. Books can be sorted and narrowed by main category, media type and genre, with only the choices the books
 shown have, and a box filters them by title or author while typing. **Lists** shows each configured list's books in
 the library, in the list's order, on the Books page and in the OPDS catalog. **Selection uses the format lists of the
 library a torrent will be linked into**, so a library with narrower lists no longer gets downloads it can't link. The
@@ -18,9 +18,9 @@ library a torrent will be linked into**, so a library with narrower lists no lon
 
 - **One database migration** runs at startup. It records the better copy a *Cleaned* event's book was retired in
   favour of (#251).
-- **The Books page's Libraries view is gone**, and so are its search sections for authors, series and titles. Old
-  addresses with `View=libraries` or `Library=` show every book, and addresses with the old `Format` filter keep
-  working (#256).
+- **The Books page's search no longer lists authors, series and titles apart**: the box filters the books shown by
+  title or author, and the Authors, Series, Lists and Libraries views lead to the rest. Addresses with the old `Format`
+  filter keep working (#256).
 - **Libraries with format lists narrower than the top-level ones** now get only torrents they can link. Torrents
   already waiting on the Queue page are downloaded as before (#242).
 - **The first Follow run after upgrading settles finds whose selection has ended.** A find the library has, by any copy,
@@ -32,13 +32,13 @@ library a torrent will be linked into**, so a library with narrower lists no lon
 ### Added
 
 - **Books page**:
-  - **All books**, **Authors**, **Narrators** (when a book has one), **Series** and **Lists** along the top (#256,
-    #257).
+  - **All books**, **Authors**, **Narrators** (when a book has one), **Series**, **Lists** and **Libraries** (when
+    more than one has books) along the top (#256, #257, #259).
   - Where books are shown, a line of **Sort** (the view's own order, **Recent**, **Title**), **Main category**,
     **Media type** and **Genre**. Each offers only the choices the books shown have, and keeps the one in use (#246,
     #256, #257).
-  - A box below them filters by title or author while typing; on Authors, Narrators, Series and Lists it filters the
-    names (#252, #256).
+  - A box below them filters by title or author while typing; on Authors, Narrators, Series, Lists and Libraries it
+    filters the names (#252, #256, #259).
   - The book dialog links each narrator to their books (#257).
 - **Lists on the Books page and in the OPDS catalog**: each `[[hardcover_list]]`, `[[file_list]]` and
   `[[bookmarks_list]]` with a book in the library, its books in the list's order (#254).
