@@ -213,6 +213,32 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
+    public async Task Narrators_ListTheirNames_AndLeadToTheirBooks_ShownOnlyWhenABookHasOne()
+    {
+        using var fixture = await LibraryAsync();
+        using var withoutNarrators = new FetchshelfWebAppFixture(Config());
+        await SeedAsync(withoutNarrators, "justice", "Ancillary Justice", MediaType.Ebook, ["Ancillary Justice.epub"]);
+        var client = fixture.CreateClient();
+
+        var narrators = await client.GetStringAsync("/books?View=narrators");
+        var filtered = await client.GetStringAsync("/books?View=narrators&Q=celeste");
+        var oneNarrator = await client.GetStringAsync("/books?Narrator=Adjoa%20Andoh");
+        var none = await withoutNarrators.CreateClient().GetStringAsync("/books");
+
+        Assert.Contains("href=\"/Books?PageSize=25&amp;Narrator=Adjoa%20Andoh\">Adjoa Andoh</a> <span class=\"muted\">1 book<", narrators);
+        Assert.Contains("placeholder=\"Filter narrators\"", narrators);
+        Assert.Contains(">Celeste Ciulla</a>", filtered);
+        Assert.DoesNotContain(">Adjoa Andoh</a>", filtered);
+        Assert.Contains("<span class=\"book-title\">Ancillary Sword</span>", oneNarrator);
+        Assert.DoesNotContain("<span class=\"book-title\">Dune</span>", oneNarrator);
+        Assert.Contains("<h3 id=\"books-heading\">Adjoa Andoh</h3>", oneNarrator);
+        Assert.Contains("id=\"view-narrators\" class=\"book-view current\"", oneNarrator);
+        Assert.Contains("<option value=\"\" selected=\"selected\">Series order</option>", oneNarrator);
+        Assert.Contains("<input type=\"hidden\" name=\"Narrator\" value=\"Adjoa Andoh\" />", oneNarrator);
+        Assert.DoesNotContain("id=\"view-narrators\"", none);
+    }
+
+    [Fact]
     public async Task TheViewsAlongTheTop_AllBooksFirstAndCurrentByDefault_AndNoLibraries()
     {
         using var fixture = await LibraryAsync();
@@ -222,7 +248,7 @@ public sealed class BooksPageTests : IDisposable
         var views = html[IndexOf(html, "class=\"book-views\"")..];
         views = views[..IndexOf(views, "</nav>")];
         Assert.Equal(
-            ["All books", "Authors", "Series"],
+            ["All books", "Authors", "Narrators", "Series"],
             System.Text.RegularExpressions.Regex.Matches(views, "<a [^>]*>([^<]+)</a>").Select(m => m.Groups[1].Value));
         Assert.Contains("id=\"view-all\" class=\"book-view current\"", views);
         // A view starts afresh, keeping only the page size.
@@ -376,7 +402,7 @@ public sealed class BooksPageTests : IDisposable
         Assert.DoesNotContain("<html", matched);
         Assert.Contains("id=\"book-description\" class=\"hit-description\">Narrated by Adjoa Andoh", matched);
         Assert.DoesNotContain("&lt;strong&gt;", matched);
-        Assert.Contains("<span class=\"value\" id=\"book-narrators\">Adjoa Andoh, Celeste Ciulla</span>", matched);
+        Assert.Contains("id=\"book-narrators\"><a href=\"/Books?Narrator=Adjoa%20Andoh\">Adjoa Andoh</a>, <a href=\"/Books?Narrator=Celeste%20Ciulla\">Celeste Ciulla</a></span>", matched);
         Assert.DoesNotContain("id=\"book-narrators\"", notMatched);
         Assert.DoesNotContain("id=\"abs-link\"", notMatched);
         Assert.Contains("<html", notMatched);

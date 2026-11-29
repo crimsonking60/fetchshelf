@@ -89,9 +89,22 @@ public sealed class BookCatalog(IReadOnlyList<CatalogBook> books, IReadOnlyList<
     /// <summary>Every author, A-Z, with the number of books they wrote or co-wrote.</summary>
     public IReadOnlyList<CatalogGroup> Authors() => Groups(Books.SelectMany(book => book.Authors));
 
+    /// <summary>Every narrator, A-Z, with the number of books they read.</summary>
+    public IReadOnlyList<CatalogGroup> Narrators() => Groups(Books.SelectMany(book => book.Narrators));
+
+    /// <summary>The narrators with every word of <paramref name="query"/> in their name, A-Z, as the Narrators list shows them.</summary>
+    public IReadOnlyList<CatalogGroup> FilterNarrators(string query) => Filtered(Narrators(), query);
+
+    /// <summary>One narrator's books, by series and number, then by title, as an author's.</summary>
+    public IReadOnlyList<CatalogBook> ByNarrator(string narrator) =>
+        BySeriesThenTitle(Books.Where(book => book.Narrators.Contains(narrator, StringComparer.Ordinal)));
+
     /// <summary>One author's books, by series and number, then by title.</summary>
     public IReadOnlyList<CatalogBook> ByAuthor(string author) =>
-        Books.Where(book => book.Authors.Contains(author, StringComparer.Ordinal))
+        BySeriesThenTitle(Books.Where(book => book.Authors.Contains(author, StringComparer.Ordinal)));
+
+    private static List<CatalogBook> BySeriesThenTitle(IEnumerable<CatalogBook> books) =>
+        books
             .OrderBy(book => book.Series.Count == 0 ? 1 : 0)
             .ThenBy(book => book.Series.Count > 0 ? book.Series[0].Name : string.Empty, NameOrder)
             .ThenBy(book => book.Series.Count > 0 ? book.Series[0].Number ?? decimal.MaxValue : decimal.MaxValue)

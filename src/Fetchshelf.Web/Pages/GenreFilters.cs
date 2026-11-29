@@ -32,6 +32,16 @@ public static class GenreFilters
     public static IReadOnlyList<(string Value, string Label)> FictionChoices(bool anyWithNeither, string? inUse) =>
         anyWithNeither || inUse == Neither ? FictionOptions : FictionOptions.Where(option => option.Value != Neither).ToList();
 
+    /// <summary>
+    /// The Fiction filter's choices for these books' main categories: only those some book has (<see cref="Neither"/>
+    /// for none), in the usual order; the value in use stays a choice.
+    /// </summary>
+    public static IReadOnlyList<(string Value, string Label)> PresentFictionChoices(IEnumerable<FictionCategory?> present, string? inUse)
+    {
+        var values = present.Select(category => category?.ToString() ?? Neither).ToHashSet(StringComparer.Ordinal);
+        return FictionOptions.Where(option => values.Contains(option.Value) || option.Value == inUse).ToList();
+    }
+
     /// <summary>A genre's filter value: its MAM id.</summary>
     public static string ValueOf(GenreCategory genre) => ((int)genre).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -39,8 +49,11 @@ public static class GenreFilters
     public static GenreCategory? Parse(string? value) =>
         int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) ? (GenreCategory)id : null;
 
-    /// <summary>The Genre filter's choices: <paramref name="present"/> by MAM's names, A-Z, then No genre; the value in use stays a choice.</summary>
-    public static IReadOnlyList<(string Value, string Label)> Options(IEnumerable<GenreCategory> present, string? inUse)
+    /// <summary>
+    /// The Genre filter's choices: <paramref name="present"/> by MAM's names, A-Z, then No genre unless
+    /// <paramref name="noGenre"/> is false; the value in use stays a choice.
+    /// </summary>
+    public static IReadOnlyList<(string Value, string Label)> Options(IEnumerable<GenreCategory> present, string? inUse, bool noGenre = true)
     {
         var genres = present.ToHashSet();
         if (Parse(inUse) is { } current)
@@ -51,7 +64,7 @@ public static class GenreFilters
         return
         [
             .. genres.Select(genre => (ValueOf(genre), GenreLabels.Label(genre))).OrderBy(option => option.Item2, StringComparer.OrdinalIgnoreCase),
-            (NoGenre, "No genre"),
+            .. noGenre || inUse == NoGenre ? [(NoGenre, "No genre")] : Array.Empty<(string, string)>(),
         ];
     }
 

@@ -10,20 +10,28 @@ namespace Fetchshelf.Web.Pages.Books;
 
 /// <summary>
 /// The Books page: every linked book, audiobooks included, to find one and open it in the app that plays or shows it
-/// best. Shows every book, or lists authors, series or lists that lead to theirs; books are sorted, narrowed by media
+/// best. Shows every book, or lists authors, narrators, series or lists that lead to theirs; books are sorted, narrowed by media
 /// type, main category and genre, and filtered by title or author while typing.
 /// </summary>
 public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settings) : PageModel
 {
     public const string ViewAuthors = "authors";
+    public const string ViewNarrators = "narrators";
     public const string ViewSeries = "series";
     public const string ViewLists = "lists";
 
-    /// <summary>The views along the top, Lists only when a list is configured.</summary>
+    /// <summary>The views along the top, Narrators only when a book has one, Lists only when a list is configured.</summary>
     public IReadOnlyList<(string Value, string Label)> Views =>
-        HasLists
-            ? [("", "All books"), (ViewAuthors, "Authors"), (ViewSeries, "Series"), (ViewLists, "Lists")]
-            : [("", "All books"), (ViewAuthors, "Authors"), (ViewSeries, "Series")];
+    [
+        ("", "All books"),
+        (ViewAuthors, "Authors"),
+        .. HasNarrators ? [(ViewNarrators, "Narrators")] : Array.Empty<(string, string)>(),
+        (ViewSeries, "Series"),
+        .. HasLists ? [(ViewLists, "Lists")] : Array.Empty<(string, string)>(),
+    ];
+
+    /// <summary>Whether a book in the library has a narrator, which shows the Narrators view.</summary>
+    public bool HasNarrators { get; private set; }
 
     /// <summary>Whether a `[[hardcover_list]]`, `[[file_list]]` or `[[bookmarks_list]]` is configured, which shows the Lists view.</summary>
     public bool HasLists => ListDefinition.AllOf(settings).Count > 0;
@@ -32,13 +40,20 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     [BindProperty(SupportsGet = true)]
     public string? Q { get; set; }
 
-    /// <summary>Empty for every book, or <see cref="ViewAuthors"/>, <see cref="ViewSeries"/>, <see cref="ViewLists"/>.</summary>
+    /// <summary>
+    /// Empty for every book, or <see cref="ViewAuthors"/>, <see cref="ViewNarrators"/>, <see cref="ViewSeries"/>,
+    /// <see cref="ViewLists"/>.
+    /// </summary>
     [BindProperty(SupportsGet = true)]
     public string? View { get; set; }
 
     /// <summary>An author whose books are shown.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Author { get; set; }
+
+    /// <summary>A narrator whose books are shown.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Narrator { get; set; }
 
     /// <summary>A series whose books are shown.</summary>
     [BindProperty(SupportsGet = true)]
@@ -105,23 +120,27 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     [BindProperty(SupportsGet = true)]
     public int PageSize { get; set; } = Paging.DefaultPageSize;
 
-    /// <summary>The author, series or list whose books are shown, else null.</summary>
+    /// <summary>The author, narrator, series or list whose books are shown, else null.</summary>
     public string? Heading { get; private set; }
 
     /// <summary>The books on this page, when it shows books.</summary>
     public IReadOnlyList<BookCardViewModel>? Books { get; private set; }
 
-    /// <summary>The authors, series or lists on this page, when it shows one of those.</summary>
+    /// <summary>The authors, narrators, series or lists on this page, when it shows one of those.</summary>
     public IReadOnlyList<BookGroupLink>? Groups { get; private set; }
 
-    /// <summary>Whether the page shows books (every book, or an author's, a series' or a list's), rather than a list of names.</summary>
+    /// <summary>
+    /// Whether the page shows books (every book, or an author's, a narrator's, a series' or a list's), rather than a
+    /// list of names.
+    /// </summary>
     public bool ShowsBooks =>
-        !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Series) || !string.IsNullOrEmpty(List)
-        || View is not (ViewAuthors or ViewSeries or ViewLists);
+        !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Narrator) || !string.IsNullOrEmpty(Series) || !string.IsNullOrEmpty(List)
+        || View is not (ViewAuthors or ViewNarrators or ViewSeries or ViewLists);
 
     /// <summary>The view marked as current along the top: an author's books under Authors, and so on.</summary>
     public string CurrentView =>
         !string.IsNullOrEmpty(Author) ? ViewAuthors
+        : !string.IsNullOrEmpty(Narrator) ? ViewNarrators
         : !string.IsNullOrEmpty(Series) ? ViewSeries
         : !string.IsNullOrEmpty(List) ? ViewLists
         : ShowsBooks ? string.Empty
@@ -130,7 +149,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>The filter box's placeholder: what it filters on this view.</summary>
     public string FilterPlaceholder =>
         ShowsBooks ? "Filter by title or author"
-        : View switch { ViewAuthors => "Filter authors", ViewSeries => "Filter series", _ => "Filter lists" };
+        : View switch { ViewAuthors => "Filter authors", ViewNarrators => "Filter narrators", ViewSeries => "Filter series", _ => "Filter lists" };
 
     /// <summary>
     /// The Sort choices for the books shown: first the view's own order, the default, then the others. Every book's own
@@ -140,7 +159,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     {
         get
         {
-            var own = !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Series) ? "Series order"
+            var own = !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Narrator) || !string.IsNullOrEmpty(Series) ? "Series order"
                 : !string.IsNullOrEmpty(List) ? "List order"
                 : null;
             return own is null
@@ -177,6 +196,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             [nameof(Q)] = Q ?? string.Empty,
             [nameof(View)] = View ?? string.Empty,
             [nameof(Author)] = Author ?? string.Empty,
+            [nameof(Narrator)] = Narrator ?? string.Empty,
             [nameof(Series)] = Series ?? string.Empty,
             [nameof(List)] = List ?? string.Empty,
             [nameof(Sort)] = Sort ?? string.Empty,
@@ -190,11 +210,11 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             .ToDictionary(pair => pair.Key, pair => pair.Value);
 
     /// <summary>
-    /// What is shown (a view, an author, a series or a list, and the Series view's options), for the form to keep when
+    /// What is shown (a view, an author, a narrator, a series or a list, and the Series view's options), for the form to keep when
     /// a choice changes. The books' Sort is a choice of its own.
     /// </summary>
     public IEnumerable<(string Name, string Value)> ShownRouteValues =>
-        RouteValues.Where(pair => pair.Key is nameof(View) or nameof(Author) or nameof(Series) or nameof(List) or nameof(Singles)
+        RouteValues.Where(pair => pair.Key is nameof(View) or nameof(Author) or nameof(Narrator) or nameof(Series) or nameof(List) or nameof(Singles)
                 || (pair.Key is nameof(Sort) && !ShowsBooks))
             .Select(pair => (pair.Key, pair.Value));
 
@@ -211,7 +231,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         return route;
     }
 
-    /// <summary>The route values for a view, an author, a series or a list, from its start: only the page size is kept.</summary>
+    /// <summary>The route values for a view, an author, a narrator, a series or a list, from its start: only the page size is kept.</summary>
     public Dictionary<string, string> RouteFor(string key, string value)
     {
         var route = new Dictionary<string, string> { [nameof(PageSize)] = PageSize.ToString(CultureInfo.InvariantCulture) };
@@ -230,6 +250,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         PageSize = PageSizeCookie.Apply(HttpContext, "books", PageSize);
         var all = await catalogCache.GetAsync(cancellationToken);
         LibraryEmpty = all.Books.Count == 0;
+        HasNarrators = all.Books.Any(book => book.Narrators.Count > 0);
         var query = Q?.Trim() ?? string.Empty;
         if (!ShowsBooks)
         {
@@ -242,49 +263,62 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             MediaType = Format == "audiobooks" ? nameof(Fetchshelf.Core.Metadata.MediaType.Audiobook) : nameof(Fetchshelf.Core.Metadata.MediaType.Ebook);
         }
 
-        MediaTypeOptions = all.Books.Select(book => book.MediaType).Distinct().Order()
-            .Select(mediaType => (mediaType.ToString(), MediaTypeLabels.Of(mediaType))).ToList();
-        var catalog = ChosenMediaType is { } chosen ? all.Narrow(book => book.MediaType == chosen) : all;
-        if (GenresOn)
-        {
-            GenreOptions = GenreFilters.Options(all.Books.SelectMany(book => book.GenreCategories).Distinct(), Genre);
-            FictionOptions = GenreFilters.FictionChoices(all.Books.Any(book => book.FictionCategory is null), Fiction);
-            if (!string.IsNullOrEmpty(Genre) || !string.IsNullOrEmpty(Fiction))
-            {
-                catalog = catalog.Narrow(book => GenreFilters.Matches(book.GenreCategories, book.FictionCategory, Genre, Fiction));
-            }
-        }
-
         IReadOnlyList<CatalogBook> books;
         if (!string.IsNullOrEmpty(Author))
         {
             Heading = Author;
-            books = catalog.ByAuthor(Author);
+            books = all.ByAuthor(Author);
+        }
+        else if (!string.IsNullOrEmpty(Narrator))
+        {
+            Heading = Narrator;
+            books = all.ByNarrator(Narrator);
         }
         else if (!string.IsNullOrEmpty(Series))
         {
             Heading = Series;
             SeriesShown = Series;
-            books = catalog.BySeries(Series);
+            books = all.BySeries(Series);
         }
         else if (!string.IsNullOrEmpty(List))
         {
             Heading = all.FindList(List)?.Name ?? "List";
             ListShown = List;
-            books = catalog.ByList(List);
+            books = all.ByList(List);
         }
         else
         {
-            books = catalog.Recent();
+            books = all.Recent();
         }
 
-        books = CatalogSort.Apply(CatalogSearch.FilterBooks(books, query), Sort);
+        books = CatalogSearch.FilterBooks(books, query);
+
+        // Each choice offers what the books shown by the other choices have, so none of its choices finds nothing; the
+        // choice in use stays offered.
+        var chosen = ChosenMediaType;
+        bool MediaTypeMatches(CatalogBook book) => chosen is null || book.MediaType == chosen;
+        bool FictionMatches(CatalogBook book) => !GenresOn || GenreFilters.Matches(book.GenreCategories, book.FictionCategory, null, Fiction);
+        bool GenreMatches(CatalogBook book) => !GenresOn || GenreFilters.Matches(book.GenreCategories, book.FictionCategory, Genre, null);
+        MediaTypeOptions = books.Where(book => FictionMatches(book) && GenreMatches(book)).Select(book => book.MediaType)
+            .Concat(chosen is { } inUse ? [inUse] : [])
+            .Distinct().Order()
+            .Select(mediaType => (mediaType.ToString(), MediaTypeLabels.Of(mediaType))).ToList();
+        if (GenresOn)
+        {
+            FictionOptions = GenreFilters.PresentFictionChoices(
+                books.Where(book => MediaTypeMatches(book) && GenreMatches(book)).Select(book => book.FictionCategory), Fiction);
+            var forGenres = books.Where(book => MediaTypeMatches(book) && FictionMatches(book)).ToList();
+            GenreOptions = GenreFilters.Options(
+                forGenres.SelectMany(book => book.GenreCategories).Distinct(), Genre, noGenre: forGenres.Any(book => book.GenreCategories.Count == 0));
+        }
+
+        books = CatalogSort.Apply(books.Where(book => MediaTypeMatches(book) && FictionMatches(book) && GenreMatches(book)).ToList(), Sort);
         TotalCount = books.Count;
         (var page, PageNumber, TotalPages) = Paging.Slice(books, TotalCount, PageNumber, PageSize);
         Books = page.Select(book => BookCardViewModel.From(book, Series)).ToList();
     }
 
-    /// <summary>The Authors, Series or Lists view, of every book: the media type and genre filters are for books.</summary>
+    /// <summary>The Authors, Narrators, Series or Lists view, of every book: the media type and genre filters are for books.</summary>
     private void ShowGroups(BookCatalog catalog, string query)
     {
         IReadOnlyList<BookGroupLink> groups;
@@ -292,6 +326,11 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         {
             var authors = query.Length > 0 ? catalog.FilterAuthors(query) : catalog.Authors();
             groups = authors.Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Author), group.Name))).ToList();
+        }
+        else if (View == ViewNarrators)
+        {
+            var narrators = query.Length > 0 ? catalog.FilterNarrators(query) : catalog.Narrators();
+            groups = narrators.Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Narrator), group.Name))).ToList();
         }
         else if (View == ViewSeries)
         {
