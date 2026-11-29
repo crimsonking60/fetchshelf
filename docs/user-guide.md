@@ -828,10 +828,10 @@ heard; it doesn't play or show books itself. The **Torrents** page is for managi
 Along the top:
 
 - **All books**, the default, shows every book.
-- **Authors**, **Narrators** (when a book has one), **Series** and **Lists** (when a list is configured) list names,
-  each with its number of books and leading to them: an author's or a narrator's books by series and number, a
-  series' books in order (with a link to the series on the
-  **Series** page and its missing books), a list's books in the list's order.
+- **Authors**, **Narrators** (when a book has one), **Series**, **Lists** (when a list is configured) and **Libraries**
+  list names, each with its number of books and leading to them: an author's or a narrator's books by series and number,
+  a series' books in order (with a link to the series on the **Series** page and its missing books), a list's books in
+  the list's order.
 - **Series** hides the series you have only one book of, a later book of a series or a book of a collection, and
   says how many it hides, with **Show them**. Sort it **A-Z** or by **Most books**. A series of one book is still
   found by filtering the list, and from its book.
@@ -841,6 +841,7 @@ Along the top:
   it: its torrent, the copy in the library it was a duplicate of, or the better copy that replaced it; else, for a
   format the list found in the library or selected, a book in that format with the same title and one of its authors.
   Books no longer on the list are left out; books marked done stay.
+- **Libraries**, when more than one `[[library]]` has books, lists them A-Z, each leading to its books, newest first.
 
 Below them, where books are shown, a line of choices that apply as soon as one is chosen:
 
@@ -855,10 +856,10 @@ Each of the last three offers only what the books shown have, given the other ch
 finds nothing; the one in use stays offered.
 
 The box below filters as soon as typing pauses. Where books are shown it keeps those with every word typed in their
-title or authors, so *tolkien hobbit* finds The Hobbit; on **Authors**, **Narrators**, **Series** and **Lists** it
-filters the names instead (a filtered **Series** list includes the series of one book). Case, accents and punctuation
-are ignored, so *jrr tolkien* doesn't find J.R.R. Tolkien but *j r r tolkien* and *tolkien* do. A view chosen along the
-top starts afresh, without the choices and the filter.
+title or authors, so *tolkien hobbit* finds The Hobbit; on **Authors**, **Narrators**, **Series**, **Lists** and
+**Libraries** it filters the names instead (a filtered **Series** list includes the series of one book). Case, accents
+and punctuation are ignored, so *jrr tolkien* doesn't find J.R.R. Tolkien but *j r r tolkien* and *tolkien* do. A view
+chosen along the top starts afresh, without the choices and the filter.
 
 Each book:
 

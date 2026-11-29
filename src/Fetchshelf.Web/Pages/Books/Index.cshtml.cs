@@ -19,6 +19,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     public const string ViewNarrators = "narrators";
     public const string ViewSeries = "series";
     public const string ViewLists = "lists";
+    public const string ViewLibraries = "libraries";
 
     /// <summary>The views along the top, Narrators only when a book has one, Lists only when a list is configured.</summary>
     public IReadOnlyList<(string Value, string Label)> Views =>
@@ -28,6 +29,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         .. HasNarrators ? [(ViewNarrators, "Narrators")] : Array.Empty<(string, string)>(),
         (ViewSeries, "Series"),
         .. HasLists ? [(ViewLists, "Lists")] : Array.Empty<(string, string)>(),
+        .. HasLibraries ? [(ViewLibraries, "Libraries")] : Array.Empty<(string, string)>(),
     ];
 
     /// <summary>Whether a book in the library has a narrator, which shows the Narrators view.</summary>
@@ -36,13 +38,16 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>Whether a `[[hardcover_list]]`, `[[file_list]]` or `[[bookmarks_list]]` is configured, which shows the Lists view.</summary>
     public bool HasLists => ListDefinition.AllOf(settings).Count > 0;
 
+    /// <summary>Whether more than one library has books, which shows the Libraries view.</summary>
+    public bool HasLibraries { get; private set; }
+
     /// <summary>The filter box: words to find in a book's title or authors, or in the names of the list shown.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Q { get; set; }
 
     /// <summary>
     /// Empty for every book, or <see cref="ViewAuthors"/>, <see cref="ViewNarrators"/>, <see cref="ViewSeries"/>,
-    /// <see cref="ViewLists"/>.
+    /// <see cref="ViewLists"/>, <see cref="ViewLibraries"/>.
     /// </summary>
     [BindProperty(SupportsGet = true)]
     public string? View { get; set; }
@@ -62,6 +67,10 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>A list whose books are shown, by its id, in the list's order.</summary>
     [BindProperty(SupportsGet = true)]
     public string? List { get; set; }
+
+    /// <summary>A library whose books are shown, by its index in the configuration, newest first.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Library { get; set; }
 
     /// <summary>Empty for all, or a media type by its name, such as "Ebook" or "ComicBook".</summary>
     [BindProperty(SupportsGet = true)]
@@ -135,7 +144,8 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// </summary>
     public bool ShowsBooks =>
         !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Narrator) || !string.IsNullOrEmpty(Series) || !string.IsNullOrEmpty(List)
-        || View is not (ViewAuthors or ViewNarrators or ViewSeries or ViewLists);
+        || !string.IsNullOrEmpty(Library)
+        || View is not (ViewAuthors or ViewNarrators or ViewSeries or ViewLists or ViewLibraries);
 
     /// <summary>The view marked as current along the top: an author's books under Authors, and so on.</summary>
     public string CurrentView =>
@@ -143,13 +153,14 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         : !string.IsNullOrEmpty(Narrator) ? ViewNarrators
         : !string.IsNullOrEmpty(Series) ? ViewSeries
         : !string.IsNullOrEmpty(List) ? ViewLists
+        : !string.IsNullOrEmpty(Library) ? ViewLibraries
         : ShowsBooks ? string.Empty
         : View!;
 
     /// <summary>The filter box's placeholder: what it filters on this view.</summary>
     public string FilterPlaceholder =>
         ShowsBooks ? "Filter by title or author"
-        : View switch { ViewAuthors => "Filter authors", ViewNarrators => "Filter narrators", ViewSeries => "Filter series", _ => "Filter lists" };
+        : View switch { ViewAuthors => "Filter authors", ViewNarrators => "Filter narrators", ViewSeries => "Filter series", ViewLibraries => "Filter libraries", _ => "Filter lists" };
 
     /// <summary>
     /// The Sort choices for the books shown: first the view's own order, the default, then the others. Every book's own
@@ -199,6 +210,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             [nameof(Narrator)] = Narrator ?? string.Empty,
             [nameof(Series)] = Series ?? string.Empty,
             [nameof(List)] = List ?? string.Empty,
+            [nameof(Library)] = Library ?? string.Empty,
             [nameof(Sort)] = Sort ?? string.Empty,
             [nameof(MediaType)] = ShowsBooks ? MediaType ?? string.Empty : string.Empty,
             [nameof(Genre)] = ShowsBooks && GenresOn ? Genre ?? string.Empty : string.Empty,
@@ -214,7 +226,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// a choice changes. The books' Sort is a choice of its own.
     /// </summary>
     public IEnumerable<(string Name, string Value)> ShownRouteValues =>
-        RouteValues.Where(pair => pair.Key is nameof(View) or nameof(Author) or nameof(Narrator) or nameof(Series) or nameof(List) or nameof(Singles)
+        RouteValues.Where(pair => pair.Key is nameof(View) or nameof(Author) or nameof(Narrator) or nameof(Series) or nameof(List) or nameof(Library) or nameof(Singles)
                 || (pair.Key is nameof(Sort) && !ShowsBooks))
             .Select(pair => (pair.Key, pair.Value));
 
@@ -251,6 +263,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         var all = await catalogCache.GetAsync(cancellationToken);
         LibraryEmpty = all.Books.Count == 0;
         HasNarrators = all.Books.Any(book => book.Narrators.Count > 0);
+        HasLibraries = all.Libraries.Count > 1;
         var query = Q?.Trim() ?? string.Empty;
         if (!ShowsBooks)
         {
@@ -286,6 +299,12 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             ListShown = List;
             books = all.ByList(List);
         }
+        else if (!string.IsNullOrEmpty(Library))
+        {
+            var index = int.TryParse(Library, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : -1;
+            Heading = all.Libraries.FirstOrDefault(library => library.Index == index)?.Name ?? "Library";
+            books = all.ByLibrary(index);
+        }
         else
         {
             books = all.Recent();
@@ -318,7 +337,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         Books = page.Select(book => BookCardViewModel.From(book, Series)).ToList();
     }
 
-    /// <summary>The Authors, Narrators, Series or Lists view, of every book: the media type and genre filters are for books.</summary>
+    /// <summary>The Authors, Narrators, Series, Lists or Libraries view, of every book: the media type and genre filters are for books.</summary>
     private void ShowGroups(BookCatalog catalog, string query)
     {
         IReadOnlyList<BookGroupLink> groups;
@@ -350,6 +369,17 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             }
 
             groups = shown.Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Series), group.Name))).ToList();
+        }
+        else if (View == ViewLibraries)
+        {
+            // Few enough to read down one column, A-Z.
+            var words = CatalogSearch.Words(query);
+            groups = catalog.Libraries
+                .Where(library => query.Length == 0 || CatalogSearch.Matches(library.Name, words))
+                .OrderBy(library => library.Name, StringComparer.Create(CultureInfo.InvariantCulture, ignoreCase: true))
+                .Select(library => new BookGroupLink(
+                    library.Name, catalog.ByLibrary(library.Index).Count, RouteFor(nameof(Library), library.Index.ToString(CultureInfo.InvariantCulture))))
+                .ToList();
         }
         else
         {
