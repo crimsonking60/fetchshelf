@@ -5,6 +5,70 @@ number within that month. Container images are published as `ghcr.io/crimsonking
 
 Before upgrading, read the **Upgrading** notes of every release between your version and the new one.
 
+## 2026.11.26 - 2026-11-29
+
+**The Books page has a new navigation**: **All books**, **Authors**, **Narrators**, **Series** and **Lists** along
+the top. Books can be sorted and narrowed by main category, media type and genre, with only the choices the books
+shown have, and a box filters them by title or author while typing. **Lists** shows each configured list's books in
+the library, in the list's order, on the Books page and in the OPDS catalog. **Selection uses the format lists of the
+library a torrent will be linked into**, so a library with narrower lists no longer gets downloads it can't link. The
+**Upgrade and Follow job histories say what comes up next, and when**, and a torrent's page lists its files.
+
+### Upgrading
+
+- **One database migration** runs at startup. It records the better copy a *Cleaned* event's book was retired in
+  favour of (#251).
+- **The Books page's Libraries view is gone**, and so are its search sections for authors, series and titles. Old
+  addresses with `View=libraries` or `Library=` show every book, and addresses with the old `Format` filter keep
+  working (#256).
+- **Libraries with format lists narrower than the top-level ones** now get only torrents they can link. Torrents
+  already waiting on the Queue page are downloaded as before (#242).
+- **The first Follow run after upgrading settles finds whose selection has ended.** A find the library has, by any copy,
+  moves to *Already owned*; one taken off the queue before it started moves to *Dismissed* (#253).
+- **Covers read out of books' files are read again**, once each, as the Books page and the OPDS catalog next show
+  them. A `cover.jpg` already written into a book's folder is never replaced: delete it to have it written again after
+  **Refresh** or a relink (#250).
+
+### Added
+
+- **Books page**:
+  - **All books**, **Authors**, **Narrators** (when a book has one), **Series** and **Lists** along the top (#256,
+    #257).
+  - Where books are shown, a line of **Sort** (the view's own order, **Recent**, **Title**), **Main category**,
+    **Media type** and **Genre**. Each offers only the choices the books shown have, and keeps the one in use (#246,
+    #256, #257).
+  - A box below them filters by title or author while typing; on Authors, Narrators, Series and Lists it filters the
+    names (#252, #256).
+  - The book dialog links each narrator to their books (#257).
+- **Lists on the Books page and in the OPDS catalog**: each `[[hardcover_list]]`, `[[file_list]]` and
+  `[[bookmarks_list]]` with a book in the library, its books in the list's order (#254).
+- **Upgrade and Follow histories**: a *Coming up* section says which books or follows are searched next and when.
+  A run that searched nothing says why, and when the next is due (#255).
+- **Torrent page**: the torrent's files, from MAM's details and, while qBittorrent has it, each file with its size
+  (#243).
+- **Covers** are read out of MOBI, AZW and AZW3 books (#248).
+- **List jobs**: the debug log says what was searched for and why each result was left out (#244).
+
+### Changed
+
+- **Selection uses the format lists of the library a torrent will be linked into**, for autograbs, lists and follows.
+  Lists leave out the uploads that library wouldn't link before choosing the best match (#242).
+- **Unsatisfied burndown**: the table starts at the Seeding job's estimate, the page shows MAM's own count, and a new
+  *MAM projected* column counts MAM's number down from what has been satisfied since it was read (#240).
+- **Events page**: a *Cleaned* event names the better copy, with its format, that the book was retired in favour of
+  (#251).
+- **Following**: a selected find whose torrent was retired for a better copy counts as in the library. The Follow job
+  settles selected finds whose selection has ended (see Upgrading) (#253).
+- **List searches**: an author's suffix (Jr., PhD, …) is left out, initials written together are also searched apart,
+  and an author matches whatever its punctuation (#241, #245).
+- **Link job**: up to 20 seconds per run for reading covers out of books' files (#249).
+
+### Fixed
+
+- **PDF covers**: a layered scan's stencil is no longer taken for the cover, and a cover cut into tiles is put
+  together (#250).
+- **AZW3** downloads are served as `application/x-mobi8-ebook`, so Safari keeps the file's name (#247).
+
 ## 2026.11.25 - 2026-11-27
 
 **A series or author can be followed for its audiobooks or its ebooks only**, and **followed straight from MAM's
