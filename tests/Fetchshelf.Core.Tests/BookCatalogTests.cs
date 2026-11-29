@@ -189,50 +189,14 @@ public class BookCatalogTests
     }
 
     [Fact]
-    public void SearchAuthors_MatchesNamesOnly_BestMatchesFirst()
-    {
-        var catalog = new BookCatalog(
-        [
-            Book("a", "Stardust", "Neil Gaiman"),
-            Book("b", "Coraline", "Neil Gaiman"),
-            Book("c", "The Book of Neil", "Ann Writer"),
-            Book("d", "Something", "Cornelius Neilson"),
-            Book("e", "Other", "Ann Oneill"),
-        ], []);
-
-        // Starts with the query, then a word starting with it, then inside a word; titles never.
-        Assert.Equal(
-            [new CatalogGroup("Neil Gaiman", 2), new CatalogGroup("Cornelius Neilson", 1), new CatalogGroup("Ann Oneill", 1)],
-            catalog.SearchAuthors("neil"));
-        Assert.Equal([new CatalogGroup("Neil Gaiman", 2)], catalog.SearchAuthors("gaiman neil"));
-        Assert.Empty(catalog.SearchAuthors(" . "));
-    }
-
-    [Fact]
-    public void SearchAuthors_IgnoresCaseAccentsAndPunctuation()
+    public void FilterAuthors_IgnoresCaseAccentsAndPunctuation()
     {
         var catalog = new BookCatalog([Book("a", "The Hobbit", "J.R.R. Tolkien"), Book("b", "Jane Eyre", "Charlotte Brontë")], []);
 
-        Assert.Equal(["J.R.R. Tolkien"], catalog.SearchAuthors("j r r tolkien").Select(group => group.Name));
-        Assert.Equal(["J.R.R. Tolkien"], catalog.SearchAuthors("J.R.R.").Select(group => group.Name));
-        Assert.Equal(["Charlotte Brontë"], catalog.SearchAuthors("BRONTE").Select(group => group.Name));
-    }
-
-    [Fact]
-    public void SearchSeriesAndTitles_MatchOnlyTheirOwnNames()
-    {
-        var catalog = new BookCatalog(
-        [
-            Book("a", "Mistborn", series: [InSeries("Mistborn Era One", 1, "1")], daysAgo: 2),
-            Book("b", "The Well of Ascension", series: [InSeries("Mistborn Era One", 2, "2")], daysAgo: 1),
-            Book("c", "Secret History of Mistborn", daysAgo: 0),
-        ], []);
-
-        Assert.Equal([new CatalogGroup("Mistborn Era One", 2)], catalog.SearchSeries("era one"));
-        Assert.Empty(catalog.SearchTitles("era one"));
-        // A title starting with the query first, though older.
-        Assert.Equal(["Mistborn", "Secret History of Mistborn"], catalog.SearchTitles("mistborn").Select(book => book.Title));
-        Assert.Empty(catalog.SearchTitles("sanderson"));
+        Assert.Equal(["J.R.R. Tolkien"], catalog.FilterAuthors("j r r tolkien").Select(group => group.Name));
+        Assert.Equal(["J.R.R. Tolkien"], catalog.FilterAuthors("J.R.R.").Select(group => group.Name));
+        Assert.Equal(["Charlotte Brontë"], catalog.FilterAuthors("BRONTE").Select(group => group.Name));
+        Assert.Empty(catalog.FilterAuthors(" . "));
     }
 
     [Fact]
@@ -293,5 +257,34 @@ public class BookCatalogTests
 
         Assert.Equal("Dune", catalog.Find("ABCDEF")?.Title);
         Assert.Null(catalog.Find("other"));
+    }
+
+    [Fact]
+    public void CatalogSort_RecentNewestFirst_TitleWithNumbersAsNumbers_AndNoneKeepsTheOrder()
+    {
+        IReadOnlyList<CatalogBook> books = [Book("b", "Book 10", daysAgo: 2), Book("a", "Book 2", daysAgo: 5), Book("c", "Another", daysAgo: 1)];
+
+        Assert.Equal(["c", "b", "a"], CatalogSort.Apply(books, CatalogSort.Recent).Select(book => book.Id));
+        Assert.Equal(["c", "a", "b"], CatalogSort.Apply(books, CatalogSort.Title).Select(book => book.Id));
+        Assert.Equal(["b", "a", "c"], CatalogSort.Apply(books, null).Select(book => book.Id));
+        Assert.Equal(["b", "a", "c"], CatalogSort.Apply(books, "unknown").Select(book => book.Id));
+    }
+
+    [Fact]
+    public void FilterBooks_EveryWordInTheTitleOrAnAuthor_IgnoringAccentsAndPunctuation_InTheirOrder()
+    {
+        IReadOnlyList<CatalogBook> books =
+        [
+            Book("way", "The Way of Kings"), Book("hobbit", "The Hobbit", author: "J.R.R. Tolkien"),
+            Book("dune", "Dune", author: "Frank Herbert", series: [InSeries("Kings of Arrakis", 1, "1")]),
+        ];
+
+        Assert.Same(books, CatalogSearch.FilterBooks(books, ""));
+        Assert.Same(books, CatalogSearch.FilterBooks(books, " - "));
+        Assert.Equal(["hobbit"], CatalogSearch.FilterBooks(books, "hobbit tolkien").Select(book => book.Id));
+        Assert.Equal(["hobbit"], CatalogSearch.FilterBooks(books, "j r r").Select(book => book.Id));
+        Assert.Equal(["way"], CatalogSearch.FilterBooks(books, "SANDERSON").Select(book => book.Id));
+        // A series' name isn't looked in.
+        Assert.Equal(["way"], CatalogSearch.FilterBooks(books, "kings").Select(book => book.Id));
     }
 }

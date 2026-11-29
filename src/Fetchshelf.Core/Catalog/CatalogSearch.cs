@@ -4,7 +4,7 @@ using System.Text;
 namespace Fetchshelf.Core.Catalog;
 
 /// <summary>
-/// How the Books page's search matches a name or title: every word of the query must be in it, ignoring case, accents
+/// How the Books page's filter box matches a name or title: every word of the query must be in it, ignoring case, accents
 /// and punctuation, so "j.r.r. tolkien", "J R R Tolkien" and "tolkien" all find J.R.R. Tolkien.
 /// </summary>
 public static class CatalogSearch
@@ -24,20 +24,13 @@ public static class CatalogSearch
         return words.All(word => key.Contains(word, StringComparison.Ordinal));
     }
 
-    /// <summary>
-    /// How well <paramref name="text"/> matches, lower first: 0 when it starts with the query, 1 when each word starts
-    /// one of its words, 2 when the words are only somewhere inside it.
-    /// </summary>
-    public static int Rank(string text, IReadOnlyList<string> words)
+    /// <summary>The books with every word of <paramref name="query"/> in their title or authors, in their order; all of them for an empty query.</summary>
+    public static IReadOnlyList<CatalogBook> FilterBooks(IReadOnlyList<CatalogBook> books, string? query)
     {
-        var key = Key(text);
-        if (key.StartsWith(string.Join(' ', words), StringComparison.Ordinal))
-        {
-            return 0;
-        }
-
-        var textWords = key.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return words.All(word => textWords.Any(textWord => textWord.StartsWith(word, StringComparison.Ordinal))) ? 1 : 2;
+        var words = Words(query ?? string.Empty);
+        return words.Count == 0
+            ? books
+            : books.Where(book => Matches(string.Join(' ', [book.Title, .. book.Authors]), words)).ToList();
     }
 
     /// <summary>Lower case, accents removed, and every run of anything but letters and digits made one space.</summary>

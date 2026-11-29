@@ -132,44 +132,11 @@ public sealed class BookCatalog(IReadOnlyList<CatalogBook> books, IReadOnlyList<
             : Newest(Books.Where(book =>
                 TorrentSearchMatcher.MatchesAny([book.Title, .. book.Authors, .. book.Series.Select(series => series.Name)], query)));
 
-    /// <summary>
-    /// The authors with every word of <paramref name="query"/> in their name (see <see cref="CatalogSearch"/>), the best
-    /// matches first: names that start with the query, then those with a word starting with each word, then the rest;
-    /// within each, the authors with the most books first, then A-Z.
-    /// </summary>
-    public IReadOnlyList<CatalogGroup> SearchAuthors(string query) => Ranked(Authors(), query);
-
-    /// <summary>The series with every word of <paramref name="query"/> in their name, the best matches first, as <see cref="SearchAuthors"/>.</summary>
-    public IReadOnlyList<CatalogGroup> SearchSeries(string query) => Ranked(Series(), query);
-
     /// <summary>The authors with every word of <paramref name="query"/> in their name, A-Z, as the Authors list shows them.</summary>
     public IReadOnlyList<CatalogGroup> FilterAuthors(string query) => Filtered(Authors(), query);
 
     /// <summary>The series with every word of <paramref name="query"/> in their name, A-Z, as the Series list shows them.</summary>
     public IReadOnlyList<CatalogGroup> FilterSeries(string query) => Filtered(Series(), query);
-
-    /// <summary>
-    /// The books with every word of <paramref name="query"/> in their title, not in an author's or series' name: titles
-    /// that start with the query first, then those with a word starting with each word, then the rest; newest first
-    /// within each.
-    /// </summary>
-    public IReadOnlyList<CatalogBook> SearchTitles(string query)
-    {
-        var words = CatalogSearch.Words(query);
-        return Newest(Books.Where(book => CatalogSearch.Matches(book.Title, words)))
-            .OrderBy(book => CatalogSearch.Rank(book.Title, words)) // stable: newest first within a rank
-            .ToList();
-    }
-
-    private static List<CatalogGroup> Ranked(IReadOnlyList<CatalogGroup> groups, string query)
-    {
-        var words = CatalogSearch.Words(query);
-        return groups.Where(group => CatalogSearch.Matches(group.Name, words))
-            .OrderBy(group => CatalogSearch.Rank(group.Name, words))
-            .ThenByDescending(group => group.BookCount)
-            .ThenBy(group => group.Name, NameOrder)
-            .ToList();
-    }
 
     private static List<CatalogGroup> Filtered(IReadOnlyList<CatalogGroup> groups, string query)
     {

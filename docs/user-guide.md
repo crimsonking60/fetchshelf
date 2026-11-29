@@ -825,35 +825,43 @@ heard; it doesn't play or show books itself. The **Torrents** page is for managi
 
 ![The Books page, showing recently added books as a grid of covers with their titles, authors and series](images/books-recently-added.png)
 
-- **Recently added**, **Authors**, **Series** (each series' books in order, with a link to the series on the
-  **Series** page and its missing books) and **Libraries**, like the [OPDS catalog](#reading-on-an-e-reader-opds).
-  **Series** hides the series you have only one book of, a later book of a series or a book of a collection, and
+Along the top:
+
+- **All books**, the default, shows every book.
+- **Authors**, **Series** and **Lists** (when a list is configured) list names, each with its number of books and
+  leading to them: an author's books by series and number, a series' books in order (with a link to the series on the
+  **Series** page and its missing books), a list's books in the list's order.
+- **Series** hides the series you have only one book of, a later book of a series or a book of a collection, and
   says how many it hides, with **Show them**. Sort it **A-Z** or by **Most books**. A series of one book is still
-  found by the search, by filtering the list, and from its book.
-- **Lists**, when a list is configured: each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with a book
-  in the library, in the configuration's order, with how many of its books are (*2 of 12 books in the library*; a
-  book with both an audiobook and an ebook counts once). A list opens its books in the list's order, with a link to the
-  list's own page for the rest. A list's book is the one Fetchshelf found for it: its torrent, the copy in the library
-  it was a duplicate of, or the better copy that replaced it; else, for a format the list found in the library or
-  selected, a book in that format with the same title and one of its authors. Books no longer on the list are left out;
-  books marked done stay.
+  found by filtering the list, and from its book.
+- **Lists** has each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with a book in the library, in
+  the configuration's order, with how many of its books are (*2 of 12 books in the library*; a book with both an
+  audiobook and an ebook counts once). A list's own page has the rest. A list's book is the one Fetchshelf found for
+  it: its torrent, the copy in the library it was a duplicate of, or the better copy that replaced it; else, for a
+  format the list found in the library or selected, a book in that format with the same title and one of its authors.
+  Books no longer on the list are left out; books marked done stay.
+
+Below them, where books are shown, a line of choices that apply as soon as one is chosen:
+
+- **Sort**: the view's own order first, the default (**Recent**, newest first, for all books; **Series order** for an
+  author or a series; **List order** for a list), then **Recent** and **Title**.
+- **Main category**, with [`genres = true`](#sorting-books-by-genre): only fiction or nonfiction (or neither, when
+  there are such books).
+- **Media type**, by MAM's names: Audiobook, Ebook, Comic Book / Graphic Novel, Manga, Periodical Ebook and so on,
+  offering those your library has. A book is of its torrent's media type, so an audiobook with a companion PDF is an
+  audiobook.
+- **Genre**, with `genres = true`: only the books of one of MAM's genres, or of none.
+
+The box below filters as soon as typing pauses. Where books are shown it keeps those with every word typed in their
+title or authors, so *tolkien hobbit* finds The Hobbit; on **Authors**, **Series** and **Lists** it filters the names
+instead (a filtered **Series** list includes the series of one book). Case, accents and punctuation are ignored, so
+*jrr tolkien* doesn't find J.R.R. Tolkien but *j r r tolkien* and *tolkien* do. A view chosen along the top starts
+afresh, without the choices and the filter.
+
+Each book:
+
 - **Authors** on a card stop at three; for a book with more, **... more** opens the book, like its cover, with all
   of them.
-- **Fiction** and **Genre**, with [`genres = true`](#sorting-books-by-genre), show only fiction or nonfiction (or
-  neither, when there are such books), and only the books of one of MAM's genres, or of none. Like the media type, they
-  apply as soon as one is chosen, to every view, and **Clear filters** drops all three, keeping the search and the view.
-- **Search** finds authors, series and titles, listed apart: first the authors whose name matches, each with their
-  number of books and leading to them, then the series likewise, then the books whose title matches. Every word typed
-  must be in the name or title, ignoring case, accents and punctuation, so *jrr tolkien* doesn't find J.R.R. Tolkien
-  but *j r r tolkien* and *tolkien* do. The best matches come first: names that start with what was typed, then
-  names with a word starting with each word. The authors and series stop at eight, with a link to them all.
-  Searching for an author's name lists the author, not their books, so the titles below are only those with the
-  name in them.
-- **On Authors, Series and Lists** the box filters the list instead, as soon as typing pauses: *gaiman* leaves only the
-  authors with that in their name. A filtered **Series** list includes the series of one book.
-- Show only one **media type**, by MAM's names: Audiobook, Ebook, Comic Book / Graphic Novel, Manga, Periodical Ebook
-  and so on, offering those your library has. A book is of its torrent's media type, so an audiobook with a companion
-  PDF is an audiobook.
 - **Covers** come from the book's folder or its file, as in the OPDS catalog, and for audiobooks also from the
   cover inside an m4b, m4a or mp3 file. A book without one shows its title's first letter.
 - **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf**
