@@ -242,43 +242,51 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             MediaType = Format == "audiobooks" ? nameof(Fetchshelf.Core.Metadata.MediaType.Audiobook) : nameof(Fetchshelf.Core.Metadata.MediaType.Ebook);
         }
 
-        MediaTypeOptions = all.Books.Select(book => book.MediaType).Distinct().Order()
-            .Select(mediaType => (mediaType.ToString(), MediaTypeLabels.Of(mediaType))).ToList();
-        var catalog = ChosenMediaType is { } chosen ? all.Narrow(book => book.MediaType == chosen) : all;
-        if (GenresOn)
-        {
-            GenreOptions = GenreFilters.Options(all.Books.SelectMany(book => book.GenreCategories).Distinct(), Genre);
-            FictionOptions = GenreFilters.FictionChoices(all.Books.Any(book => book.FictionCategory is null), Fiction);
-            if (!string.IsNullOrEmpty(Genre) || !string.IsNullOrEmpty(Fiction))
-            {
-                catalog = catalog.Narrow(book => GenreFilters.Matches(book.GenreCategories, book.FictionCategory, Genre, Fiction));
-            }
-        }
-
         IReadOnlyList<CatalogBook> books;
         if (!string.IsNullOrEmpty(Author))
         {
             Heading = Author;
-            books = catalog.ByAuthor(Author);
+            books = all.ByAuthor(Author);
         }
         else if (!string.IsNullOrEmpty(Series))
         {
             Heading = Series;
             SeriesShown = Series;
-            books = catalog.BySeries(Series);
+            books = all.BySeries(Series);
         }
         else if (!string.IsNullOrEmpty(List))
         {
             Heading = all.FindList(List)?.Name ?? "List";
             ListShown = List;
-            books = catalog.ByList(List);
+            books = all.ByList(List);
         }
         else
         {
-            books = catalog.Recent();
+            books = all.Recent();
         }
 
-        books = CatalogSort.Apply(CatalogSearch.FilterBooks(books, query), Sort);
+        books = CatalogSearch.FilterBooks(books, query);
+
+        // Each choice offers what the books shown by the other choices have, so none of its choices finds nothing; the
+        // choice in use stays offered.
+        var chosen = ChosenMediaType;
+        bool MediaTypeMatches(CatalogBook book) => chosen is null || book.MediaType == chosen;
+        bool FictionMatches(CatalogBook book) => !GenresOn || GenreFilters.Matches(book.GenreCategories, book.FictionCategory, null, Fiction);
+        bool GenreMatches(CatalogBook book) => !GenresOn || GenreFilters.Matches(book.GenreCategories, book.FictionCategory, Genre, null);
+        MediaTypeOptions = books.Where(book => FictionMatches(book) && GenreMatches(book)).Select(book => book.MediaType)
+            .Concat(chosen is { } inUse ? [inUse] : [])
+            .Distinct().Order()
+            .Select(mediaType => (mediaType.ToString(), MediaTypeLabels.Of(mediaType))).ToList();
+        if (GenresOn)
+        {
+            FictionOptions = GenreFilters.PresentFictionChoices(
+                books.Where(book => MediaTypeMatches(book) && GenreMatches(book)).Select(book => book.FictionCategory), Fiction);
+            var forGenres = books.Where(book => MediaTypeMatches(book) && FictionMatches(book)).ToList();
+            GenreOptions = GenreFilters.Options(
+                forGenres.SelectMany(book => book.GenreCategories).Distinct(), Genre, noGenre: forGenres.Any(book => book.GenreCategories.Count == 0));
+        }
+
+        books = CatalogSort.Apply(books.Where(book => MediaTypeMatches(book) && FictionMatches(book) && GenreMatches(book)).ToList(), Sort);
         TotalCount = books.Count;
         (var page, PageNumber, TotalPages) = Paging.Slice(books, TotalCount, PageNumber, PageSize);
         Books = page.Select(book => BookCardViewModel.From(book, Series)).ToList();

@@ -73,7 +73,7 @@
     <div class="toolbar search-line" id="books-filter-line">
         <input type="text" name="Q" value="@Model.Q" placeholder="@Model.FilterPlaceholder" aria-label="@Model.FilterPlaceholder"
                hx-get="@Url.Page("/Books/Index")" hx-trigger="input changed delay:300ms" hx-include="#books-search"
-               hx-target="#books-results" hx-select="#books-results" hx-swap="outerHTML" hx-push-url="true" />
+               hx-target="#books-results" hx-select="#books-results" hx-select-oob="@(Model.ShowsBooks ? "#books-filters" : null)" hx-swap="outerHTML" hx-push-url="true" />
     </div>
     @* What is shown stays shown when a choice changes. *@
     @foreach (var (name, value) in Model.ShownRouteValues)

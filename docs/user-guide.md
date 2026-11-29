@@ -845,12 +845,13 @@ Below them, where books are shown, a line of choices that apply as soon as one i
 
 - **Sort**: the view's own order first, the default (**Recent**, newest first, for all books; **Series order** for an
   author or a series; **List order** for a list), then **Recent** and **Title**.
-- **Main category**, with [`genres = true`](#sorting-books-by-genre): only fiction or nonfiction (or neither, when
-  there are such books).
-- **Media type**, by MAM's names: Audiobook, Ebook, Comic Book / Graphic Novel, Manga, Periodical Ebook and so on,
-  offering those your library has. A book is of its torrent's media type, so an audiobook with a companion PDF is an
-  audiobook.
+- **Main category**, with [`genres = true`](#sorting-books-by-genre): only fiction, nonfiction or neither.
+- **Media type**, by MAM's names: Audiobook, Ebook, Comic Book / Graphic Novel, Manga, Periodical Ebook and so on. A
+  book is of its torrent's media type, so an audiobook with a companion PDF is an audiobook.
 - **Genre**, with `genres = true`: only the books of one of MAM's genres, or of none.
+
+Each of the last three offers only what the books shown have, given the other choices and the filter box below, so no choice
+finds nothing; the one in use stays offered.
 
 The box below filters as soon as typing pauses. Where books are shown it keeps those with every word typed in their
 title or authors, so *tolkien hobbit* finds The Hobbit; on **Authors**, **Series** and **Lists** it filters the names

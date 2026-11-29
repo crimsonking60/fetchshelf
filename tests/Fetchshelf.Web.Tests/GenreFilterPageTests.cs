@@ -167,6 +167,41 @@ public sealed class GenreFilterPageTests : IDisposable
     }
 
     [Fact]
+    public async Task BooksPage_EachChoiceOffersOnlyWhatTheBooksShownHave_KeepingTheOneInUse()
+    {
+        using var fixture = await FixtureAsync(genres: true);
+        var client = fixture.CreateClient();
+
+        static IEnumerable<string> Values(string html, string name)
+        {
+            var select = html[html.IndexOf($"<select name=\"{name}\"", StringComparison.Ordinal)..];
+            select = select[..select.IndexOf("</select>", StringComparison.Ordinal)];
+            return System.Text.RegularExpressions.Regex.Matches(select, "<option value=\"([^\"]*)\"").Select(m => m.Groups[1].Value);
+        }
+
+        var all = await client.GetStringAsync("/books");
+        var space = await client.GetStringAsync("/books?Q=space");
+        var nonfiction = await client.GetStringAsync("/books?Fiction=Nonfiction");
+        var military = await client.GetStringAsync("/books?Genre=63");
+        var ebooks = await client.GetStringAsync("/books?MediaType=Ebook");
+
+        Assert.Equal(["", "Fiction", "Nonfiction", "Neither"], Values(all, "Fiction"));
+        Assert.Contains("none", Values(all, "Genre"));
+        // The filter box narrows the choices too.
+        Assert.Equal(["", "Fiction"], Values(space, "Fiction"));
+        Assert.Equal(["", "42", "45"], Values(space, "Genre").Order());
+        // A choice narrows the others, but not its own.
+        Assert.Equal(["", "17", "63"], Values(nonfiction, "Genre").Order());
+        Assert.Equal(["", "Fiction", "Nonfiction", "Neither"], Values(nonfiction, "Fiction"));
+        Assert.Equal(["", "Nonfiction"], Values(military, "Fiction"));
+        // A media type no book shown has stays offered while it is chosen.
+        Assert.Equal(["", "Audiobook"], Values(all, "MediaType"));
+        Assert.Equal(["", "Audiobook", "Ebook"], Values(ebooks, "MediaType"));
+        // Typing in the box brings the choices back with the books.
+        Assert.Contains("hx-select-oob=\"#books-filters\"", all);
+    }
+
+    [Fact]
     public async Task GenresOff_NoFilterOrGenreLine_AndTheFiltersInTheAddressAreIgnored()
     {
         using var fixture = await FixtureAsync(genres: false);
