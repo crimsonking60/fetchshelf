@@ -45,6 +45,7 @@
             <tr><th>web_host</th><td>@settings.WebHost</td></tr>
             <tr><th>web_url</th><td>@settings.WebUrl</td></tr>
             <tr><th>allowed_hosts</th><td>@(settings.AllowedHosts.Count == 0 ? "any host" : string.Join(", ", settings.AllowedHosts))</td></tr>
+            <tr><th>password_hash</th><td id="login-setting">@(settings.LoginRequired ? $"{IndexModel.HiddenPlaceholder} (the pages ask for a password)" : "not set: the pages ask for no password")</td></tr>
             <tr><th>web_port</th><td>@settings.WebPort</td></tr>
             <tr><th>min_ratio</th><td>@settings.MinRatio</td></tr>
             <tr><th>unsat_buffer</th><td>@settings.UnsatBuffer</td></tr>

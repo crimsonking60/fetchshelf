@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -11,6 +12,8 @@ namespace Fetchshelf.Web.Pages;
 /// </summary>
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 [IgnoreAntiforgeryToken]
+// Shown without the login too, as it may be the login page that failed; the layout then leaves out the menus.
+[AllowAnonymous]
 public class StatusModel(ILogger<StatusModel> logger) : PageModel
 {
     public string Heading { get; private set; } = "Not found";

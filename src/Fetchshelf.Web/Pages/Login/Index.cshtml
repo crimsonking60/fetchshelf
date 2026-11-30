@@ -1,0 +1,26 @@
+@page "/login"
+@model Fetchshelf.Web.Pages.Login.IndexModel
+@{
+    ViewData["Title"] = "Log in";
+}
+
+<section class="login">
+    <h2>Log in</h2>
+    @if (Model.Problem is { } problem)
+    {
+        <p id="login-problem" class="notice error" role="alert">@problem</p>
+    }
+    <form method="post" id="login-form">
+        <input type="hidden" asp-for="ReturnUrl" />
+        <p>
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" name="Password" autocomplete="current-password" required autofocus />
+        </p>
+        <p>
+            <label><input type="checkbox" asp-for="KeepLoggedIn" /> Keep me logged in on this device</label>
+        </p>
+        <p><button type="submit" class="primary">Log in</button></p>
+    </form>
+    <p class="muted">The password is the one <code>password_hash</code> in config.toml was made from. To get back in without it,
+        make a new one with <code>--hash-password</code>, or remove <code>password_hash</code>, and restart Fetchshelf.</p>
+</section>

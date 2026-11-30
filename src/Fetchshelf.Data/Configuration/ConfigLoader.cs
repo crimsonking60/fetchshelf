@@ -72,6 +72,7 @@ public static partial class ConfigLoader
         ["opds_password"] = (s, _, v) => (s.Opds ??= new()).Password = v,
         ["opds_password_file"] = (s, _, v) => (s.Opds ??= new()).PasswordFile = v,
         ["allowed_hosts"] = (s, _, v) => s.AllowedHosts = SplitList(v),
+        ["password_hash"] = (s, _, v) => s.PasswordHash = v,
     };
 
     /// <summary>
@@ -115,6 +116,7 @@ public static partial class ConfigLoader
         ValidateUpgrade(settings);
         ValidateOpds(settings);
         ValidateAllowedHosts(settings);
+        ValidateLogin(settings);
         ValidateAudiobookshelf(settings);
         ConfigValueValidator.ValidateNotify(settings);
         return settings;
@@ -812,6 +814,43 @@ public static partial class ConfigLoader
                 throw new ConfigurationException(
                     $"Invalid configuration: allowed_hosts: write '{bare}', not '{entry}': a host name or IP address only, without a scheme, port or path.");
             }
+        }
+    }
+
+    /// <summary>The length of a password hash as <c>--hash-password</c> prints it, decoded: a version byte, three numbers and the salt and key.</summary>
+    private const int PasswordHashLength = 61;
+
+    /// <summary>
+    /// <c>password_hash</c>, when set, is one <c>--hash-password</c> printed: the password itself pasted there would otherwise
+    /// lock everyone out. With it, the warnings say which addresses still answer without the login.
+    /// </summary>
+    private static void ValidateLogin(FetchshelfSettings settings)
+    {
+        if (string.IsNullOrWhiteSpace(settings.PasswordHash))
+        {
+            // Empty, as an environment override may set it, is the same as not set.
+            settings.PasswordHash = null;
+            return;
+        }
+
+        var hash = settings.PasswordHash.Trim();
+        var bytes = new byte[hash.Length];
+        if (!Convert.TryFromBase64String(hash, bytes, out var length) || length != PasswordHashLength || bytes[0] != 1)
+        {
+            throw new ConfigurationException(
+                "Invalid configuration: 'password_hash' is not a password hash. Run Fetchshelf with --hash-password and paste what it prints; "
+                + "the password itself doesn't go in the configuration.");
+        }
+
+        settings.PasswordHash = hash;
+        if (settings.Opds is { RequiresLogin: false })
+        {
+            settings.Warnings.Add("'password_hash' is set, but [opds] has no username and password, so the OPDS catalog at /opds answers without a login.");
+        }
+
+        if (settings.Metrics)
+        {
+            settings.Warnings.Add("'password_hash' is set, but /metrics answers without a login, as Prometheus can't log in; limit who can reach it, or set metrics = false.");
         }
     }
 

@@ -77,7 +77,7 @@ it.
 This guide says **book** for any title on MAM, whatever its media type.
 
 Fetchshelf is **not** a torrent client (qBittorrent does the downloading), not a reader or player (the apps
-you point at your library do that) and has no user accounts of its own. See
+you point at your library do that) and has no user accounts of its own, only an optional password. See
 [Security and privacy](#security-and-privacy).
 
 ## Before you start
@@ -2763,12 +2763,12 @@ fix the ownership of the copied files.
 
 ## Security and privacy
 
-- **There is no login.** Anyone who can open the web interface can start downloads, remove records and, with
-  the torrent page actions, delete data from qBittorrent. Only expose Fetchshelf on a trusted network, or
-  put it behind a reverse proxy that does authentication. Never publish port 3157 to the internet. The OPDS
-  catalog, and the **Books** page's downloads, let anyone who can reach them download your books, unless `[opds]`
-  sets a `username` and `password` (see [Reading on an e-reader](#reading-on-an-e-reader-opds) and
-  [Browsing your books](#browsing-your-books)).
+- **Set a password.** Without one, anyone who can open the web interface can start downloads, remove records and,
+  with the torrent page actions, delete data from qBittorrent. With
+  [`password_hash`](configuration.md#logging-in-to-the-web-pages), every page asks for the password first. Even
+  then, keep Fetchshelf on a trusted network or behind a reverse proxy with HTTPS, and never publish port 3157 to the
+  internet. The OPDS catalog has a login of its own: without `username` and `password` in `[opds]`, anyone who can
+  reach it can download your books (see [Reading on an e-reader](#reading-on-an-e-reader-opds)).
 - **Set `allowed_hosts`.** A web page open in a browser on your network can point a name it controls at
   Fetchshelf's address and use Fetchshelf as if it were you, a trick called DNS rebinding. With
   `allowed_hosts` set to the names you reach Fetchshelf by, such as `["fetchshelf.lan"]`, any other name is

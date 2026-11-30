@@ -1,5 +1,7 @@
 @{
     var theme = Themes.Resolve(Context.Request.Cookies[Themes.CookieName]);
+    // Before logging in (the login page, or an error shown to a browser not logged in) the menus and what they count stay hidden.
+    var bare = Settings.LoginRequired && Context.User.Identity?.IsAuthenticated != true;
 }
 <!DOCTYPE html>
 <html lang="en" data-theme="@theme">
@@ -43,7 +45,10 @@
                 Fetchshelf
             </a>
         </h1>
-        @await Component.InvokeAsync("MainNav")
+        @if (!bare)
+        {
+            @await Component.InvokeAsync("MainNav")
+        }
     </header>
     <main>
         @RenderBody()
@@ -53,7 +58,7 @@
         <div class="site-footer-row">
             <span id="site-version">Fetchshelf version @AppVersion.Current</span>
             @* The keys work through keys.js; without a script the list is still a fair map of the pages. *@
-            <details id="shortcuts" class="shortcuts">
+            <details id="shortcuts" class="shortcuts" hidden="@bare">
                 <summary>Keyboard shortcuts <kbd>?</kbd></summary>
                 <ul>
                     <li><kbd>/</kbd> the search box of the page (Search, Torrents, Books, Series)</li>

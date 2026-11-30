@@ -20,6 +20,8 @@ public static class OpdsEndpoints
     public static void MapOpdsEndpoints(this IEndpointRouteBuilder endpoints, OpdsSettings settings)
     {
         var opds = endpoints.MapGroup("/opds");
+        // E-readers can only log in with HTTP Basic, so the catalog has its own login (`[opds]`), not the pages'.
+        opds.AllowAnonymous();
         if (settings.RequiresLogin)
         {
             opds.AddEndpointFilter(new OpdsLogin(settings, endpoints.ServiceProvider.GetRequiredService<ILogger<OpdsLogin>>()));

@@ -209,6 +209,15 @@ public sealed class FetchshelfSettings
     /// </summary>
     public List<string> AllowedHosts { get; set; } = [];
 
+    /// <summary>
+    /// `password_hash`: the hash of the password the web pages ask for, printed by <c>--hash-password</c>. Unset, the pages
+    /// ask for no login, as before. Not the password itself, but kept out of pages and logs all the same.
+    /// </summary>
+    public string? PasswordHash { get; set; }
+
+    /// <summary>Whether the web pages ask for the password of <see cref="PasswordHash"/>.</summary>
+    public bool LoginRequired => !string.IsNullOrWhiteSpace(PasswordHash);
+
     /// <summary>False while `mam_id` is empty: then no background job is scheduled or run.</summary>
     public bool BackgroundJobsEnabled => !string.IsNullOrWhiteSpace(MamId);
 }
