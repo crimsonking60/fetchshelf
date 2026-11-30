@@ -36,7 +36,29 @@ public class LinkFilePlacerTests
     [Fact]
     public void DestinationPaths_NoClash_PlacesFilesAsOneAtATimeWould()
     {
-        Assert.Equal(["01.mp3", "02.mp3", "Disc 2/03.mp3"], Place("Book/01.mp3", "Book/extras/02.mp3", "Book/CD2/03.mp3"));
+        Assert.Equal(["01.pdf", "02.pdf", "Disc 2/03.mp3"], Place("Book/01.pdf", "Book/extras/02.pdf", "Book/CD2/03.mp3"));
+    }
+
+    [Fact]
+    public void DestinationPaths_TracksBesideDiscFolders_GoInADiscFolderAfterTheLast()
+    {
+        Assert.Equal(
+            ["Disc 1/01.m4a", "Disc 2/01.m4a", "Disc 3/01 - Extra.m4a", "Disc 3/02 - Extra.m4a"],
+            Place("Book/Disc 1/01.m4a", "Book/Disc 2/01.m4a", "Book/01 - Extra.m4a", "Book/extras/02 - Extra.m4a"));
+    }
+
+    [Fact]
+    public void DestinationPaths_OtherFilesBesideDiscFolders_StayInTheBookFolder()
+    {
+        Assert.Equal(["Disc 1/01.mp3", "Disc 2/01.mp3", "Book.epub"], Place("Book/CD1/01.mp3", "Book/CD2/01.mp3", "Book/Book.epub"));
+    }
+
+    [Fact]
+    public void DestinationPaths_ClashingLooseTracks_ArePrefixedInsideTheExtraDiscFolder()
+    {
+        Assert.Equal(
+            ["Disc 1/01.mp3", "Disc 2/A - 01.mp3", "Disc 2/B - 01.mp3"],
+            Place("Book/Disc 1/01.mp3", "Book/A/01.mp3", "Book/B/01.mp3"));
     }
 
     [Fact]

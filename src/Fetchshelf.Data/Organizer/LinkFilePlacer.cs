@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Fetchshelf.Data.Organizer;
@@ -27,6 +28,11 @@ public static partial class LinkFilePlacer
     /// <c>Part 1 - 01.mp3</c>. That keeps one folder per book and sorts by part, then track. The torrent's own top
     /// folder is left out, and a disc folder still becomes a <c>Disc N</c> folder. Anything still clashing after that
     /// gets <c> (2)</c>, <c> (3)</c> before its extension.
+    /// <para>
+    /// When some files are in disc folders and others of the same type are not, the others go in a disc folder of their
+    /// own after the last one (<c>Disc 14</c> after <c>Disc 13</c>). Audiobookshelf orders by disc only when every
+    /// track has a disc number, and otherwise by track number alone, which puts every disc's first track first.
+    /// </para>
     /// </summary>
     public static IReadOnlyList<string> DestinationPaths(string destinationFolder, IReadOnlyList<string> sourceRelativeFilePaths)
     {
@@ -34,6 +40,7 @@ public static partial class LinkFilePlacer
         var topFolderLength = HasCommonTopFolder(segments) ? 1 : 0;
 
         var destinations = sourceRelativeFilePaths.Select(path => DestinationPath(destinationFolder, path)).ToList();
+        PutLooseTracksInADiscFolder(destinationFolder, sourceRelativeFilePaths, destinations);
         var clashing = destinations
             .Select((destination, index) => (destination, index))
             .GroupBy(d => d.destination, StringComparer.OrdinalIgnoreCase)
@@ -69,6 +76,31 @@ public static partial class LinkFilePlacer
         return destinations;
     }
 
+    /// <summary>
+    /// Moves the files outside any disc folder, with an extension also found inside one, into <c>Disc N+1</c>, where N is
+    /// the highest disc number. A file of another type (an ebook beside the audio, say) stays where it is.
+    /// </summary>
+    private static void PutLooseTracksInADiscFolder(string destinationFolder, IReadOnlyList<string> sources, List<string> destinations)
+    {
+        var discs = sources.Select(path => FindDiscNumber(Path.GetDirectoryName(path.Replace('\\', '/')) ?? string.Empty)).ToList();
+        var discExtensions = sources.Where((_, i) => discs[i] is not null)
+            .Select(Path.GetExtension)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (discExtensions.Count == 0)
+        {
+            return;
+        }
+
+        var extraDisc = discs.OfType<string>().Max(disc => int.Parse(disc, CultureInfo.InvariantCulture)) + 1;
+        for (var i = 0; i < sources.Count; i++)
+        {
+            if (discs[i] is null && discExtensions.Contains(Path.GetExtension(sources[i])))
+            {
+                destinations[i] = Path.Combine(destinationFolder, $"Disc {extraDisc}", Path.GetFileName(destinations[i]));
+            }
+        }
+    }
+
     /// <summary>Whether every file sits under one folder: the torrent's own, named after it, which says nothing about the file.</summary>
     private static bool HasCommonTopFolder(IReadOnlyList<string[]> segments) =>
         segments.Count > 0
@@ -89,6 +121,6 @@ public static partial class LinkFilePlacer
         return null;
     }
 
-    [GeneratedRegex(@"(?:CD|Disc|Disk)\s*0*(\d+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:CD|Disc|Disk)\s*0*(\d{1,9})", RegexOptions.IgnoreCase)]
     private static partial Regex DiscSegmentPattern();
 }
