@@ -74,6 +74,16 @@ public class IndexModel(
     [BindProperty(SupportsGet = true)]
     public string? Language { get; set; }
 
+    /// <summary>The Split choice filter (<see cref="TorrentListFilters.SplitOptions"/>); offered only when <see cref="OffersSplit"/>.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Split { get; set; }
+
+    /// <summary>
+    /// Whether any torrent is on the ebook side, the one split into its books, or has a split choice: then the page offers
+    /// the Split choice filter and <b>Split collections</b>.
+    /// </summary>
+    public bool OffersSplit { get; private set; }
+
     [BindProperty(SupportsGet = true)]
     public string? MediaType { get; set; }
 
@@ -111,7 +121,7 @@ public class IndexModel(
 
     public TorrentListQuery Query => new(
         Q, Status, Library, QbCategory, Problem, Language, MediaType, Sort, Dir, PageSize, Author, Narrator, Series, Seeding, CollectionBooks,
-        GenresOn ? Genre : null, GenresOn ? Fiction : null);
+        GenresOn ? Genre : null, GenresOn ? Fiction : null, Split);
 
     /// <summary>Whether `genres = true`, which shows the Genre and Fiction filters.</summary>
     public bool GenresOn => settings.Genres;
@@ -146,6 +156,7 @@ public class IndexModel(
             Add("Problems", LabelOf(TorrentListFilters.ProblemOptions, Problem), q => q with { Problem = null });
             Add("Seeding", LabelOf(TorrentListFilters.SeedingOptions, Seeding), q => q with { Seeding = null });
             Add("Media type", MediaType, q => q with { MediaType = null });
+            Add("Split choice", LabelOf(TorrentListFilters.SplitOptions, Split), q => q with { Split = null });
             Add("Language", Language, q => q with { Language = null });
             if (GenresOn)
             {
@@ -256,7 +267,7 @@ public class IndexModel(
     /// From htmx (the page's script), only what changed comes back, so the list keeps its ticks and where it was scrolled
     /// to: the progress panel for a queued action, the list for Remove record. Without a script the page reloads.
     /// </summary>
-    public async Task<IActionResult> OnPostBulkAsync(string action, List<string> selectedIds, string? category)
+    public async Task<IActionResult> OnPostBulkAsync(string action, List<string> selectedIds, string? category, string? splitChoice = null)
     {
         BulkAction? queued = action switch
         {
@@ -265,12 +276,19 @@ public class IndexModel(
             "refresh" => BulkAction.Refresh,
             "clean" => BulkAction.Clean,
             "setCategory" => BulkAction.SetCategory,
+            "setSplitChoice" => BulkAction.SetSplitChoice,
             _ => null,
         };
         var fromHtmx = Request.Headers.ContainsKey("HX-Request");
-        if (queued == BulkAction.SetCategory && !LibraryCategories.IsOffered(settings, category))
+        var refusal = queued switch
         {
-            TempData["CheckMessage"] = "Choose a category first.";
+            BulkAction.SetCategory when !LibraryCategories.IsOffered(settings, category) => "Choose a category first.",
+            BulkAction.SetSplitChoice when !SplitChoices.IsKnown(splitChoice) => "Choose how to split first.",
+            _ => null,
+        };
+        if (refusal is not null)
+        {
+            TempData["CheckMessage"] = refusal;
             TempData["CheckFailed"] = true;
             if (fromHtmx)
             {
@@ -281,7 +299,15 @@ public class IndexModel(
         }
         else if (queued is { } bulkAction && selectedIds.Count > 0)
         {
-            bulkOperations.Enqueue(bulkAction, selectedIds.Distinct(StringComparer.Ordinal).ToList(), bulkAction == BulkAction.SetCategory ? category : null);
+            // Split collections acts once per collection: a book's row stands for its collection.
+            var ids = bulkAction == BulkAction.SetSplitChoice ? selectedIds.Select(CollectionBookId.HashOf) : selectedIds;
+            var argument = bulkAction switch
+            {
+                BulkAction.SetCategory => category,
+                BulkAction.SetSplitChoice => splitChoice,
+                _ => null,
+            };
+            bulkOperations.Enqueue(bulkAction, ids.Distinct(StringComparer.Ordinal).ToList(), argument);
         }
         else if (action == "removeRecord")
         {
@@ -420,6 +446,9 @@ public class IndexModel(
         }
 
         HasCollectionBooks = await torrents.AnyAsync(t => t.CollectionTorrentId != null);
+        string[] ebookSide = [.. Enum.GetValues<Core.Metadata.MediaType>().Where(CollectionSplitter.IsEbookSide).Select(m => m.ToString())];
+        OffersSplit = await torrents.AnyAsync(t => (t.MediaType != null && ebookSide.Contains(t.MediaType)) || t.SplitCollection != null);
+        torrents = TorrentListFilters.ApplySplit(torrents, Split);
         if (CollectionBooks != ShowCollectionBooks)
         {
             torrents = torrents.Where(t => t.CollectionTorrentId == null);

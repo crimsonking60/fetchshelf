@@ -8,7 +8,7 @@ namespace Fetchshelf.Web.Pages.Torrents;
 public sealed record TorrentListQuery(
     string? Q, string? Status, string? Library, string? QbCategory, string? Problem, string? Language, string? MediaType, string Sort, string Dir, int PageSize,
     string? Author = null, string? Narrator = null, string? Series = null, string? Seeding = null, string? CollectionBooks = null,
-    string? Genre = null, string? Fiction = null)
+    string? Genre = null, string? Fiction = null, string? Split = null)
 {
     /// <summary>The query as route values for a link, leaving out empty values.</summary>
     public Dictionary<string, string> ToRouteValues()
@@ -29,6 +29,7 @@ public sealed record TorrentListQuery(
             [nameof(CollectionBooks)] = CollectionBooks ?? string.Empty,
             [nameof(Genre)] = Genre ?? string.Empty,
             [nameof(Fiction)] = Fiction ?? string.Empty,
+            [nameof(Split)] = Split ?? string.Empty,
             [nameof(Sort)] = Sort,
             [nameof(Dir)] = Dir,
             [nameof(PageSize)] = PageSize.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -45,7 +46,8 @@ public sealed record TorrentListQuery(
         || !string.IsNullOrEmpty(Language) || !string.IsNullOrEmpty(MediaType)
         || !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Narrator) || !string.IsNullOrEmpty(Series)
         || !string.IsNullOrEmpty(Seeding)
-        || !string.IsNullOrEmpty(Genre) || !string.IsNullOrEmpty(Fiction);
+        || !string.IsNullOrEmpty(Genre) || !string.IsNullOrEmpty(Fiction)
+        || !string.IsNullOrEmpty(Split);
 
     /// <summary>The query with every filter cleared, keeping the search text, sort, page size and <see cref="CollectionBooks"/>.</summary>
     public TorrentListQuery WithoutFilters() =>
@@ -63,6 +65,7 @@ public sealed record TorrentListQuery(
             Seeding = null,
             Genre = null,
             Fiction = null,
+            Split = null,
         };
 
     /// <summary>The sort as a state, for the column headings.</summary>

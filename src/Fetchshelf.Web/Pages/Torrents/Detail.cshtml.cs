@@ -80,6 +80,12 @@ public class DetailModel(
     /// <summary>Whether <b>Split into its books</b> starts ticked: the torrent's own choice, else its library's `split_collections`.</summary>
     public bool Splits { get; private set; }
 
+    /// <summary>Whether its library splits collections (<see cref="SplitChoice.LibrarySplitsAsync"/>).</summary>
+    public bool LibrarySplits { get; private set; }
+
+    /// <summary>Whether <see cref="Splits"/> is this torrent's own choice and not its library's.</summary>
+    public bool OwnSplitChoice { get; private set; }
+
     /// <summary>Whether this is a book of a split collection, whose qBittorrent actions are its collection's.</summary>
     public bool IsBook => Torrent is { } torrent && CollectionBookId.IsBook(torrent.Id);
 
@@ -114,7 +120,9 @@ public class DetailModel(
             && await dbContext.Torrents.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id) is { } record)
         {
             OffersSplit = true;
-            Splits = record.SplitCollection ?? await LibrarySplitsAsync(record);
+            LibrarySplits = await LibrarySplitsAsync(record);
+            Splits = record.SplitCollection ?? LibrarySplits;
+            OwnSplitChoice = record.SplitCollection is not null;
         }
 
         if (CollectionBookId.IsBook(id))
@@ -190,7 +198,7 @@ public class DetailModel(
         if (splitShown && await dbContext.Torrents.FirstOrDefaultAsync(t => t.Id == id) is { } record)
         {
             // Stored only as an exception to the library, so a later change of the library's setting still reaches it.
-            record.SplitCollection = split == await LibrarySplitsAsync(record) ? null : split;
+            record.SplitCollection = SplitChoice.Stored(split, await LibrarySplitsAsync(record));
             await dbContext.SaveChangesAsync();
         }
 
@@ -269,21 +277,7 @@ public class DetailModel(
         return RedirectToPage(new { id });
     }
 
-    /// <summary>
-    /// Whether the torrent's library splits collections (its `split_collections`, the global one unless it sets its own):
-    /// the library that linked it, by name or by its folder or its books', else the library whose category it has. Else
-    /// the global `split_collections`.
-    /// </summary>
-    private async Task<bool> LibrarySplitsAsync(Data.Entities.TorrentEntity record)
-    {
-        var path = record.LibraryPath
-            ?? await dbContext.Torrents.AsNoTracking().Where(t => t.CollectionTorrentId == record.Id && t.LibraryPath != null)
-                .Select(t => t.LibraryPath).FirstOrDefaultAsync();
-        var library = settings.Library.FirstOrDefault(l => l.Name is not null && l.Name == record.LinkerName)
-            ?? (path is not null && LibraryFolders.IndexContaining(settings.Library, path) is { } index ? settings.Library[index] : null)
-            ?? settings.Library.FirstOrDefault(l => l.Category is not null && l.Category == record.QBittorrentCategory);
-        return library?.SplitCollections ?? settings.SplitCollections;
-    }
+    private Task<bool> LibrarySplitsAsync(Data.Entities.TorrentEntity record) => SplitChoice.LibrarySplitsAsync(dbContext, settings, record);
 
     /// <summary>
     /// A book of a split collection is in qBittorrent as its collection, so what is done to the torrent there is done on

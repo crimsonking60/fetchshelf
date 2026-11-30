@@ -105,8 +105,8 @@ public sealed class TorrentEntity
     public int? CollectionBookCount { get; set; }
 
     /// <summary>
-    /// Whether this torrent is split into its books when it is a collection, chosen on its page: true or false overrides
-    /// its library's `split_collections`; null follows it. Either way only with the top-level `split_collections` on.
+    /// Whether this torrent is split into its books when it is a collection, chosen on its page or with the Torrents page's
+    /// <b>Split collections</b>: true or false overrides its library's `split_collections`; null follows it.
     /// </summary>
     public bool? SplitCollection { get; set; }
 }

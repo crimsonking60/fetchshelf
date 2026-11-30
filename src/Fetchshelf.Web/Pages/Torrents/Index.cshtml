@@ -67,6 +67,16 @@
                     }
                 </select>
             }
+            @if (Model.OffersSplit)
+            {
+                <select name="Split" aria-label="Split choice" onchange="this.form.requestSubmit()">
+                    <option value="">Any split choice</option>
+                    @foreach (var (value, label) in TorrentListFilters.SplitOptions)
+                    {
+                        <option value="@value" selected="@(Model.Split == value)">@label</option>
+                    }
+                </select>
+            }
             <select name="MediaType" aria-label="Media type" onchange="this.form.requestSubmit()">
                 <option value="">Any media type</option>
                 @foreach (var mediaType in Model.MediaTypeOptions)

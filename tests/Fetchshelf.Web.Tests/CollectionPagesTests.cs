@@ -199,4 +199,146 @@ public class CollectionPagesTests
 
         Assert.DoesNotContain("CollectionBooks", await fixture.CreateClient().GetStringAsync("/Torrents"));
     }
+
+    private static async Task<string> TokenAsync(HttpClient client) =>
+        System.Text.RegularExpressions.Regex.Match(
+            await client.GetStringAsync("/torrents"), @"name=""__RequestVerificationToken"" type=""hidden"" value=""([^""]+)""").Groups[1].Value;
+
+    private static async Task SetChoiceAsync(FetchshelfWebAppFixture fixture, string id, bool? choice, int? bookCount = null)
+    {
+        using var scope = fixture.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+        var torrent = dbContext.Torrents.Single(t => t.Id == id);
+        (torrent.SplitCollection, torrent.CollectionBookCount) = (choice, bookCount);
+        await dbContext.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task TorrentsList_OfAnEbook_OffersTheSplitFilterAndSplitCollections()
+    {
+        using var fixture = SplittingFixture(librarySplits: false);
+        await SeedEbookAsync(fixture);
+
+        var html = await fixture.CreateClient().GetStringAsync("/Torrents");
+
+        Assert.Contains("name=\"Split\" aria-label=\"Split choice\"", html);
+        Assert.Contains("name=\"splitChoice\"", html);
+        Assert.Contains("value=\"setSplitChoice\"", html);
+    }
+
+    [Fact]
+    public async Task TorrentsList_OfAudiobooksOnly_OffersNoSplitting()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await fixture.CreateClient().GetAsync("/Jobs");
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, Hash, OrganizerTestSupport.BuildMetadata("An audiobook"));
+
+        var html = await fixture.CreateClient().GetStringAsync("/Torrents");
+
+        Assert.DoesNotContain("name=\"Split\"", html);
+        Assert.DoesNotContain("setSplitChoice", html);
+    }
+
+    [Theory]
+    [InlineData("own", new[] { "Chosen split", "Chosen whole" })]
+    [InlineData("split", new[] { "Chosen split" })]
+    [InlineData("whole", new[] { "Chosen whole" })]
+    [InlineData("books", new[] { "As its books" })]
+    public async Task TorrentsList_SplitFilter_LetsThroughWhatItNames(string value, string[] shown)
+    {
+        using var fixture = SplittingFixture(librarySplits: false);
+        await fixture.CreateClient().GetAsync("/Jobs");
+        string[] titles = ["Chosen split", "Chosen whole", "As its books", "Following the library"];
+        for (var i = 0; i < titles.Length; i++)
+        {
+            var metadata = OrganizerTestSupport.BuildMetadata(titles[i]) with { MediaType = Fetchshelf.Core.Metadata.MediaType.ComicBook };
+            await OrganizerTestSupport.SeedTorrentAsync(fixture, $"hash{i}", metadata);
+        }
+
+        await SetChoiceAsync(fixture, "hash0", true);
+        await SetChoiceAsync(fixture, "hash1", false);
+        await SetChoiceAsync(fixture, "hash2", null, bookCount: 3);
+
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync($"/Torrents?Split={value}"));
+
+        foreach (var title in titles)
+        {
+            Assert.Equal(shown.Contains(title), html.Contains($">{title}</a>", StringComparison.Ordinal));
+        }
+
+        Assert.Contains("Split choice", html); // its chip
+    }
+
+    [Fact]
+    public async Task BulkSplitCollections_StoresTheChoiceOnEachTorrent()
+    {
+        using var fixture = SplittingFixture(librarySplits: true);
+        await SeedEbookAsync(fixture);
+        var client = fixture.CreateClient();
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["selectedIds"] = Hash,
+            ["action"] = "setSplitChoice",
+            ["splitChoice"] = "noSplit",
+            ["__RequestVerificationToken"] = await TokenAsync(client),
+        });
+        (await client.PostAsync("/torrents?handler=Bulk", form)).EnsureSuccessStatusCode();
+
+        using var scope = fixture.CreateScope();
+        var queue = scope.ServiceProvider.GetRequiredService<Fetchshelf.Web.Jobs.BulkOperationQueue>();
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (queue.Active().Count > 0 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(20);
+        }
+
+        var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/torrents"));
+        Assert.Contains("Set “Don't split” for", html);
+        Assert.False(scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().Torrents.Single().SplitCollection);
+    }
+
+    [Fact]
+    public async Task BulkSplitCollections_WithoutAChoice_IsRefused()
+    {
+        using var fixture = SplittingFixture(librarySplits: true);
+        await SeedEbookAsync(fixture);
+        var client = fixture.CreateClient();
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["selectedIds"] = Hash,
+            ["action"] = "setSplitChoice",
+            ["splitChoice"] = "sideways",
+            ["__RequestVerificationToken"] = await TokenAsync(client),
+        });
+        var html = await (await client.PostAsync("/torrents?handler=Bulk", form)).Content.ReadAsStringAsync();
+
+        Assert.Contains("Choose how to split first.", html);
+        using var scope = fixture.CreateScope();
+        Assert.Empty(scope.ServiceProvider.GetRequiredService<Fetchshelf.Web.Jobs.BulkOperationQueue>().Shown(Fetchshelf.Web.Jobs.BulkOperationPage.Torrents));
+    }
+
+    [Theory]
+    [InlineData(true, false, "Chosen for this torrent; the library splits.")]
+    [InlineData(false, true, "Chosen for this torrent; the library doesn't split.")]
+    public async Task TorrentPage_SaysWhenTheChoiceIsItsOwn(bool librarySplits, bool choice, string note)
+    {
+        using var fixture = SplittingFixture(librarySplits);
+        await SeedEbookAsync(fixture);
+        await SetChoiceAsync(fixture, Hash, choice);
+
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync($"/torrents/{Hash}"));
+
+        Assert.Contains(note, html);
+    }
+
+    [Fact]
+    public async Task TorrentPage_FollowingTheLibrary_SaysNothingOfAChoice()
+    {
+        using var fixture = SplittingFixture(librarySplits: true);
+        await SeedEbookAsync(fixture);
+
+        Assert.DoesNotContain("Chosen for this torrent", await fixture.CreateClient().GetStringAsync($"/torrents/{Hash}"));
+    }
 }
