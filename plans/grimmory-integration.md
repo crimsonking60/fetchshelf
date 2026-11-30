@@ -9,6 +9,30 @@ ways of feeding it Fetchshelf's books were weighed:
 Findings below are from the Grimmory source (`../grimmory`, at `cc2f82f3`); paths are under
 `backend/src/main/java/org/booklore/`.
 
+## Checked against a running Grimmory (2026-11-30)
+
+A scratch Grimmory (the `grimmory/grimmory:latest` image, v3.5.1, built 2026-11-20) with `DISK_TYPE=NETWORK`, on a
+small library of invented books in Fetchshelf's layout (real EPUB, m4b and mp3 files, `cover.jpg`, `metadata.opf`,
+`metadata.json`), one Grimmory library per Fetchshelf library, `BOOK_PER_FOLDER`, `watch` on:
+
+| Check | Result |
+|---|---|
+| One book per folder | Yes. |
+| `cover.jpg` used | Yes, when the file has no cover of its own; an EPUB's own cover wins over `cover.jpg`. |
+| EPUB and m4b in one folder | One book with two formats. |
+| EPUB and mp3s in one folder | The first scan makes one book, the EPUB plus a folder audiobook. **A rescan turns the audiobook into one format per mp3** (same book id); the "to verify" below is confirmed. A folder of mp3s alone stays a folder audiobook. |
+| Fetchshelf's own files | `metadata.opf`, `metadata.json` and `cover.jpg` are not shown as books or as extra files. |
+| A new book with `watch` on | Picked up within seconds. |
+| A Relink that moves a book, `watch` on | **Not kept.** The watcher's delete and hash check fail (Hibernate `LazyInitializationException` in the log), so a moved EPUB comes in as a new book beside the stale old one, and the next rescan removes the old one with its progress. A moved folder audiobook isn't picked up by the watcher at all ("No audio files found"), and **every later rescan of that library then failed on a database lock timeout**, also after a restart, leaving the stale entry. |
+| A rescan after a move | Matches by path only: the book gets a new id. |
+| `watch` on a new library | Only the library's top folder is watched until Grimmory restarts (`LibraryService.createLibrary` registers the root, not its subfolders; startup walks the tree). |
+| Two libraries created at once | Their first scans raced on a shared author (`Duplicate entry ... unique_name`) and one book was skipped until a rescan. |
+| Files written | None: every book file had the same checksum after the scans, moves and rescans. |
+| Deleting a book, `DISK_TYPE=NETWORK` | **Deletes the book's file** (not the cover or metadata files). Grimmory's README says NETWORK disables deletes; the source and this check say it doesn't. |
+| The library mounted read-only (`:ro`) | Scans, the watcher and covers work; a delete removes the book from Grimmory but leaves the file, reported as `failedFileDeletions`. |
+
+Not checked: how Grimmory's own metadata (series, narrators) compares with Fetchshelf's, which decides step 3.
+
 ## Recommendation
 
 **A, the library, with nothing in Fetchshelf to begin with but documentation (step 1).** Fetchshelf keeps owning the
@@ -51,10 +75,11 @@ Step 2, a `[grimmory]` section that asks Grimmory to rescan, is worth it only fo
   makes a safe setup independent of those settings. It doesn't stop **deleting a book in Grimmory, which deletes its
   files** (a folder audiobook's whole folder, `service/book/BookService.java:359-400`). For a hardlink that loses only
   the library copy, not the torrent; Library check then reports the folder missing, and Relink places it again.
-- **Moves.** With the watcher, a file that vanishes and turns up elsewhere within about a minute is matched by a
-  partial MD5 and keeps its book, with its reading progress and shelves. A rescan matches by path only: a moved file
-  is deleted (progress, shelves, notes cascade away) and comes back as a new book. **A Relink that moves a book keeps
-  its Grimmory progress only with `watch` on.**
+- **Moves.** By the source, with the watcher, a file that vanishes and turns up elsewhere within about a minute is
+  matched by a partial MD5 and keeps its book, with its reading progress and shelves. A rescan matches by path only: a
+  moved file is deleted (progress, shelves, notes cascade away) and comes back as a new book. **In v3.5.1 the
+  watcher's matching fails (see the check above), so a Relink that moves a book loses its Grimmory progress either
+  way.**
 - **To verify in step 1:** the first scan collapses audio files into a folder audiobook even with an EPUB beside them,
   while rescans don't (`service/library/LibraryFileHelper.java:194-218` against
   `service/library/LibraryProcessingService.java:89`). Fetchshelf links a torrent's best audio and best ebook into
@@ -84,17 +109,21 @@ for books Fetchshelf already chose. **Not recommended.**
 
 A user guide section, next to Audiobookshelf and Komga:
 
-- Mount the `library_dir` into Grimmory (read-only where Grimmory allows it), not the downloads.
-- One Grimmory library per Fetchshelf book-layout library, `BOOK_PER_FOLDER`, `watch` on for a local disk.
-- `DISK_TYPE=NETWORK`, and why: Grimmory must never write into the files, which are the seeding torrents' own.
+- Mount the `library_dir` into Grimmory **read-only** (`:ro`), not the downloads. Grimmory works that way (checked),
+  and it is the only setting that stops Grimmory's delete from removing a seeding torrent's library copy.
+- One Grimmory library per Fetchshelf book-layout library, `BOOK_PER_FOLDER`, `watch` on for a local disk; create
+  them one at a time, and **restart Grimmory after creating them**, or only their top folders are watched.
+- `DISK_TYPE=NETWORK` as well, and why: Grimmory must never write into the files, which are the seeding torrents' own.
 - Leave `saveToOriginalFile`, `moveFilesToLibraryPattern`, CBR conversion and sidecars off.
-- Remove books with Fetchshelf's Unlink, not Grimmory's delete; what happens when Grimmory's delete is used.
-- Reading progress survives a Relink with `watch` on, not across a rescan.
+- Remove books with Fetchshelf's Unlink, not Grimmory's delete; with a read-only mount Grimmory's delete only drops
+  the book from Grimmory until its next scan.
+- Reading progress does not survive a Relink that moves a book (v3.5.1), nor a rescan.
+- An audiobook in mp3s that shares its folder with an ebook shows as one format per mp3 after the first rescan.
 - Series-layout libraries (Komga) are not for Grimmory: there a series folder holds every book.
 
-Before writing it, set it up against a scratch Grimmory (`dev.docker-compose.yml`) on a demo library from the fake
-servers, and check: one book per folder; `cover.jpg` used; an EPUB with an m4b, and with mp3s, in one folder; a Relink
-that moves a book keeps it; Fetchshelf's own files (`metadata.opf`, `metadata.json`) don't show as books.
+The check before writing it was done on 2026-11-30 (the table above). Its version-specific findings (the watcher's
+failed moves, the stuck rescan, watching after a restart) are worth reporting to Grimmory, and the section names the
+version it describes.
 
 ### 2. Optional: `[grimmory]`, to rescan after Link
 
