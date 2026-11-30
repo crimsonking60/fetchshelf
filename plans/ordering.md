@@ -1,6 +1,6 @@
 # Recommended order of the open plans
 
-Rewritten 2026-11-29, for the eight plans in `plans/` (not `plans/done/` or `plans/parked/`):
+Rewritten 2026-11-29, for the open plans in `plans/` (not `plans/done/` or `plans/parked/`):
 
 | Plan | What | Size |
 |---|---|---|
@@ -10,7 +10,6 @@ Rewritten 2026-11-29, for the eight plans in `plans/` (not `plans/done/` or `pla
 | `books-list-view.md` | A table layout on the Books page beside the gallery, with sortable columns | Small to medium |
 | `external-metadata.md` | Year, series, description, genres, pages and ISBN from Hardcover and Open Library, in six phases | Medium, then small |
 | `shelves.md` | Shelves chosen by hand and magic shelves filled from rules, in four phases | Medium, large, then small |
-| `grimmory-integration.md` | Using Grimmory on a Fetchshelf library: documentation first, a rescan and metadata push only if needed | Small, then optional |
 | `other-download-clients.md` | Download clients behind an interface, then Transmission | Large |
 
 The order follows four rules:
@@ -26,12 +25,12 @@ points are marked.
 
 ## Step 0: checks that need no code (any time, the sooner the better)
 
-Four plans start with a check whose answer decides how they are built:
+Four plans started with a check whose answer decides how they are built (one of them, Grimmory's, since parked):
 
 | Check | Plan | Decides |
 |---|---|---|
 | ~~One MAM search with `perpage: 1000` and descriptions on, its time and size recorded~~ Done 2026-11-30 | `larger-mam-search-pages.md` | 1000 results per request |
-| ~~A scratch Grimmory on a demo library: one book per folder, `cover.jpg` used, mixed formats in one folder, a Relink that moves a book, Fetchshelf's own files not shown as books~~ Done 2026-11-30 | `grimmory-integration.md` | What the documentation says (a read-only mount; moves lose progress); step 3 still open |
+| ~~A scratch Grimmory on a demo library: one book per folder, `cover.jpg` used, mixed formats in one folder, a Relink that moves a book, Fetchshelf's own files not shown as books~~ Done 2026-11-30 | `parked/grimmory-integration.md` | What the documentation says (a read-only mount; moves lose progress); step 3 still open |
 | ~~The Transmission RPC version that has `labels`~~ Done 2026-11-30 | `other-download-clients.md` | Transmission 4.1.0, JSON-RPC 2.0 only |
 | ~~Hardcover's schema for the book, edition, series and genre fields~~ Done 2026-11-30 | `external-metadata.md` | The lookup's query: one per book |
 
@@ -78,12 +77,9 @@ first, then the data to sort by, then the collections built from both.
 11. **`shelves.md` phase 4** (optional): a shelf mirrored as an Audiobookshelf collection. Only if wanted, as it writes
     to Audiobookshelf.
 
-## Phase 4: other applications
+## Phase 4: other download clients
 
-12. **`grimmory-integration.md` step 1**: the user guide section on using Grimmory on a Fetchshelf library, written
-    from step 0's check. Steps 2 (`[grimmory]`, a rescan after Link) and 3 (matching and metadata) only if the check
-    shows they are needed; step 3 would push what `external-metadata.md` phase 3 writes into the metadata files.
-13. **`other-download-clients.md`**: every qBittorrent user moved behind `IDownloadClient`, then Transmission; Deluge
+12. **`other-download-clients.md`**: every qBittorrent user moved behind `IDownloadClient`, then Transmission; Deluge
     and rTorrent only when asked for.
 
 **Release point.**
@@ -96,6 +92,8 @@ Parked plans are left out of the order until they are taken up again.
 - **`parked/freeleech-awareness.md`**, parked 2026-11-18: MAM's API has no way to tell when a freeleech window is on.
 - **`parked/5-Windows-version.md`** (#5), parked 2026-11-19: not built until someone who wants a Windows version, and
   can test it, turns up.
+- **`parked/grimmory-integration.md`**, parked 2026-11-30, after its check against a running Grimmory (v3.5.1); the
+  findings are in the plan.
 
 ## Dependencies
 
@@ -107,7 +105,6 @@ Parked plans are left out of the order until they are taken up again.
 | `shelves.md` phase 2 | Its phase 1 (the tables; `shelf` rules test plain shelves) | |
 | `shelves.md` phase 3, `published` | `external-metadata.md` phase 1 | |
 | `watch-lists.md` | | `larger-mam-search-pages.md` (a bookmarks list's pages) |
-| `grimmory-integration.md` steps 2 and 3 | Its step 1 | `external-metadata.md` phase 3 (for step 3's metadata) |
 | `other-download-clients.md` | | `bulk-split-choice.md` (one more bulk action on qBittorrent) |
 
 ## Plans that touch the same code
@@ -121,7 +118,7 @@ Done in the order above, each builds on the one before; done in parallel, they c
 - **The OPDS start feed (`OpdsEndpoints`):** `shelves.md` phases 1 and 2, `external-metadata.md` phase 3
   (`<dc:issued>`).
 - **The Link job (`LinkRunner`):** `external-metadata.md` (the lookup after covers, the metadata files rewritten),
-  `grimmory-integration.md` step 2 (a rescan after a run), `other-download-clients.md` (every client call).
+  `other-download-clients.md` (every client call).
 - **The torrent page and its Edit page:** `external-metadata.md` phases 1, 2 and 6, `bulk-split-choice.md` (the split
   choice's wording).
 - **The MAM search pagers (`AutograbberRunner`, `MamBookmarksSource`, `FollowRunner`):** `larger-mam-search-pages.md`,
