@@ -3,8 +3,9 @@ using System.Text;
 namespace Fetchshelf.Web.Login;
 
 /// <summary>
-/// <c>dotnet Fetchshelf.Web.dll --hash-password</c>: asks for a password twice, without showing it, and prints the hash
-/// to put in `password_hash`. From a pipe it reads one line instead, so it can be scripted. It touches no file.
+/// <c>dotnet Fetchshelf.Web.dll --hash-password</c>: asks for a password twice, without showing it, and prints a
+/// complete `password_hash` line for config.toml, with a comment above it saying what to do with it. From a pipe it reads
+/// one line instead, so it can be scripted (<c>... --hash-password &gt;&gt; config.toml</c>). It touches no file.
 /// </summary>
 public static class PasswordHashCommand
 {
@@ -36,10 +37,15 @@ public static class PasswordHashCommand
             return 1;
         }
 
-        output.WriteLine(LoginPassword.Hash(password));
-        prompts.WriteLine("Put that in config.toml as password_hash = \"...\" and restart Fetchshelf.");
+        output.Write(ConfigLines(LoginPassword.Hash(password)));
         return 0;
     }
+
+    /// <summary>What is printed: the comment, then the setting, ready to paste into config.toml at the top level.</summary>
+    public static string ConfigLines(string hash) =>
+        "# The password for Fetchshelf's web pages. Put this line at the top level of config.toml (above the first [section])\n"
+        + "# and restart Fetchshelf. To stop asking for a password, remove it.\n"
+        + $"password_hash = \"{hash}\"\n";
 
     /// <summary>Reads a line from the terminal without echoing it; null when the input ends first.</summary>
     private static string? Ask(string prompt, TextWriter prompts)

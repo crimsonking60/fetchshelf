@@ -285,19 +285,24 @@ mam_id_file = "/run/secrets/mam_id"
 ### Logging in to the web pages
 
 With `password_hash` set, every page asks for a password first. There is one password and no user names. To make
-the hash, run `--hash-password`, type the password twice (at least 8 characters; nothing is shown while typing) and
-copy the line it prints:
+the setting, run `--hash-password` and type the password twice (at least 8 characters; nothing is shown while
+typing):
 
 ```sh
 docker exec -it fetchshelf dotnet /app/Fetchshelf.Web.dll --hash-password
 ```
 
+It prints the complete setting, with a comment saying what to do with it:
+
 ```toml
+# The password for Fetchshelf's web pages. Put this line at the top level of config.toml (above the first [section])
+# and restart Fetchshelf. To stop asking for a password, remove it.
 password_hash = "AQAAAAIAAYagAAAAE..."
 ```
 
-Then restart Fetchshelf. Piped in (`echo "$PASSWORD" | ... --hash-password`), it reads one line and prints only the
-hash, for scripts.
+Copy those lines into `config.toml` above the first `[section]`, and restart Fetchshelf. Piped in
+(`echo "$PASSWORD" | docker exec -i fetchshelf dotnet /app/Fetchshelf.Web.dll --hash-password`), it reads one line
+instead, and prints the same lines with nothing else, for scripts.
 
 - **The hash, not the password.** `password_hash` holds a salted PBKDF2 hash, not the password itself; a value that
   isn't one stops Fetchshelf from starting, with a message saying so. The same password gives a different hash each

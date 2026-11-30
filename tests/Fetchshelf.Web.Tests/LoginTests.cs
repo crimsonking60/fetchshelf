@@ -133,16 +133,21 @@ public sealed partial class LoginTests : IDisposable
     }
 
     [Fact]
-    public void HashPasswordCommand_FromAPipe_PrintsAHashOfTheLine()
+    public void HashPasswordCommand_FromAPipe_PrintsACommentedPasswordHashLineForTheLine()
     {
         var output = new StringWriter();
 
         var exitCode = PasswordHashCommand.Run(new StringReader(Password + "\n"), output, new StringWriter(), interactive: false);
 
         Assert.Equal(0, exitCode);
-        var hash = output.ToString().Trim();
-        Assert.True(LoginPassword.Verify(hash, Password));
-        Assert.True(Load($"mam_id = \"\"\npassword_hash = \"{hash}\"\n").LoginRequired);
+        var lines = output.ToString().TrimEnd('\n').Split('\n');
+        Assert.All(lines[..^1], line => Assert.StartsWith("# ", line, StringComparison.Ordinal));
+        Assert.StartsWith("password_hash = \"", lines[^1], StringComparison.Ordinal);
+
+        // As printed, it is a valid configuration of its own, whose hash is that of the password.
+        var settings = Load("mam_id = \"\"\n" + output);
+        Assert.True(settings.LoginRequired);
+        Assert.True(LoginPassword.Verify(settings.PasswordHash!, Password));
     }
 
     [Fact]

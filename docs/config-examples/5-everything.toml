@@ -22,8 +22,8 @@ web_host = "0.0.0.0"                         # where the web UI listens
 web_port = 3157
 web_url = "https://fetchshelf.example.net"  # the address notifications link to; without it, messages carry no links
 allowed_hosts = ["fetchshelf.example.net", "fetchshelf.lan"]  # names Fetchshelf answers to; empty or left out = any
-# The web pages ask for a password: print the hash of yours with --hash-password and put it here. This one is a
-# placeholder whose password nobody knows. Left out, the pages ask for no password.
+# The web pages ask for a password: --hash-password prints this line for yours. This one is a placeholder whose
+# password nobody knows. Left out, the pages ask for no password.
 password_hash = "AQAAAAIAAYagAAAAEGY5pZi0dTc6NRLWolZlC8rb0XJHdJy4UCrG2SVGy0R92SvHPLKbnOLzmjmWHpJlvA=="
 
 min_ratio = 2        # never download anything that would take the account below this ratio
