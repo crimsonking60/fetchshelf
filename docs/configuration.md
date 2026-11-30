@@ -212,6 +212,7 @@ These go at the top of the file, before any section.
 | `web_port` | `3157` | Port the web UI listens on, 1 to 65535. |
 | `web_url` | unset | The address Fetchshelf's web UI answers at, such as `"https://fetchshelf.example.net"`: the address [`[[notify]]`](#notify) messages link to. It must be a full `http://` or `https://` address. Without it, messages carry no links. |
 | `allowed_hosts` | `[]` | The host names Fetchshelf answers to, without a scheme, port or path, such as `["fetchshelf.lan", "books.example.org"]`. `*.example.org` allows its subdomains. Empty answers to any name. When set, `localhost`, `127.0.0.1`, `[::1]` and the address the container's health check uses are allowed too, and a request for any other name gets HTTP 400. See [Security and privacy](user-guide.md#security-and-privacy). |
+| `password_hash` | unset | The hash of the password the web pages ask for, as `--hash-password` prints it. Unset, the pages ask for no password. See [Logging in to the web pages](#logging-in-to-the-web-pages). |
 | `min_ratio` | `2` | Fetchshelf never starts a download that would take your account below this ratio. Must be above 0. |
 | `unsat_buffer` | `10` | Number of unsatisfied-snatch slots always left free. Can be overridden per block: a named `[[autograb]]`, any list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`), `[follow]` or `[upgrade]`. |
 | `wedge_buffer` | `0` | Fetchshelf never uses a freeleech wedge that would leave fewer than this many, including for **Wedge download** on the Search page. Can be overridden per block, as `unsat_buffer`. |
@@ -281,10 +282,48 @@ mam_id_file = "/run/secrets/mam_id"
   being set happens after environment overrides, wherever each value comes from.
 - **Config page.** The Config page shows the path; the session id itself stays hidden.
 
+### Logging in to the web pages
+
+With `password_hash` set, every page asks for a password first. There is one password and no user names. To make
+the setting, run `--hash-password` and type the password twice (at least 8 characters; nothing is shown while
+typing):
+
+```sh
+docker exec -it fetchshelf dotnet /app/Fetchshelf.Web.dll --hash-password
+```
+
+It prints the complete setting, with a comment saying what to do with it:
+
+```toml
+# The password for Fetchshelf's web pages. Put this line at the top level of config.toml (above the first [section])
+# and restart Fetchshelf. To stop asking for a password, remove it.
+password_hash = "AQAAAAIAAYagAAAAE..."
+```
+
+Copy those lines into `config.toml` above the first `[section]`, and restart Fetchshelf. Piped in
+(`echo "$PASSWORD" | docker exec -i fetchshelf dotnet /app/Fetchshelf.Web.dll --hash-password`), it reads one line
+instead, and prints the same lines with nothing else, for scripts.
+
+- **The hash, not the password.** `password_hash` holds a salted PBKDF2 hash, not the password itself; a value that
+  isn't one stops Fetchshelf from starting, with a message saying so. The same password gives a different hash each
+  time, and any of them works. `FETCHSHELF_CONF_password_hash` sets it too.
+- **Staying logged in.** The login lasts until the browser closes, or, with **Keep me logged in on this device**,
+  30 days from the last visit. **Log out** at the end of the menu bar ends it.
+- **A new password** logs every browser out. To get back in without the password, put a new hash in, or remove
+  `password_hash`, and restart.
+- **Wrong passwords.** Each one is logged with the address it came from, never what was typed. After 5 from one
+  address within 15 minutes, that address is turned away until the first of them is 15 minutes old. Behind a reverse
+  proxy every request comes from the proxy's address, so the limit is shared.
+- **What doesn't ask for the login:** `/health`, for Docker's health check; `/metrics`, as Prometheus can't log
+  in; and the [OPDS catalog](#opds), as e-readers can only log in with its own `username` and `password`. Fetchshelf
+  warns at startup when `password_hash` is set and either of the last two is open.
+- **Over plain HTTP** the password crosses the network as typed, as on any login page. Reach Fetchshelf over HTTPS,
+  through a reverse proxy, when it is used from outside your home network.
+
 ### Prometheus metrics
 
-With `metrics = true`, `/metrics` answers in Prometheus's text format. Like the pages it has no login, and
-`allowed_hosts` applies to it. A scrape reads only what Fetchshelf has stored or last read: it never calls MAM or
+With `metrics = true`, `/metrics` answers in Prometheus's text format. It asks for no login, even with
+[`password_hash`](#logging-in-to-the-web-pages), and `allowed_hosts` applies to it. A scrape reads only what Fetchshelf has stored or last read: it never calls MAM or
 qBittorrent. A value not known yet, such as the account's numbers before the first read since Fetchshelf started, is
 left out rather than reported as 0.
 

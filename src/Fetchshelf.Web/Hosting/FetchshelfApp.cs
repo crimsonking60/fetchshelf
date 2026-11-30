@@ -4,6 +4,7 @@ using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Web.Metrics;
 using Fetchshelf.Web.Catalog;
+using Fetchshelf.Web.Login;
 using Fetchshelf.Web.Opds;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Serilog;
@@ -59,7 +60,8 @@ public static class FetchshelfApp
             .AddOrganizer(settings)
             .AddAutoDownloader(settings)
             .AddFetchshelfJobs(settings)
-            .AddFetchshelfWeb(settings, paths);
+            .AddFetchshelfWeb(settings, paths)
+            .AddFetchshelfLogin(settings, paths);
 
         var app = builder.Build();
         foreach (var warning in settings.Warnings)
@@ -80,18 +82,24 @@ public static class FetchshelfApp
                 && !context.Request.Path.StartsWithSegments("/health"),
             branch => branch.UseStatusCodePagesWithReExecute("/status/{0}"));
         app.UseRouting();
-        app.MapStaticAssets();
+        // With `password_hash`, every endpoint below asks for the login unless it is marked AllowAnonymous.
+        app.UseAuthentication();
+        app.UseAuthorization();
+        // The stylesheets, scripts and icons, which the login page needs too.
+        app.MapStaticAssets().AllowAnonymous();
         app.MapRazorPages()
            .WithStaticAssets();
         // The Queue page was called Selected until 2026.11; old bookmarks and links still reach it.
         app.MapGet("/selected", (HttpContext context) => Results.Redirect("/queue" + context.Request.QueryString, permanent: true));
         app.MapThemeEndpoint();
-        app.MapHealthChecks("/health");
+        // Docker's health check and monitoring can't log in.
+        app.MapHealthChecks("/health").AllowAnonymous();
         if (settings.Metrics)
         {
-            // No login, like the pages; allowed_hosts applies as to every endpoint.
+            // No login even with `password_hash`, as Prometheus can't log in; allowed_hosts applies as to every endpoint.
             app.MapGet("/metrics", async (MetricsCollector collector, CancellationToken ct) =>
-                Results.Text(PrometheusText.Format(await collector.CollectAsync(ct)), PrometheusText.ContentType));
+                Results.Text(PrometheusText.Format(await collector.CollectAsync(ct)), PrometheusText.ContentType))
+                .AllowAnonymous();
         }
 
         app.MapBookEndpoints(settings);
@@ -104,7 +112,7 @@ public static class FetchshelfApp
     }
 
     /// <summary>
-    /// Runs Fetchshelf: <c>--healthcheck</c> and <c>--check-config</c> answer and exit; otherwise it builds the app,
+    /// Runs Fetchshelf: <c>--healthcheck</c>, <c>--hash-password</c> and <c>--check-config</c> answer and exit; otherwise it builds the app,
     /// backs up and upgrades the database, registers the jobs and serves until stopped. Returns the process's exit code.
     /// </summary>
     public static async Task<int> RunAsync(string[] args)
@@ -113,6 +121,11 @@ public static class FetchshelfApp
         if (args.Contains(HealthProbe.Argument))
         {
             return await HealthProbe.RunAsync(paths.ConfigFile, TimeSpan.FromSeconds(5));
+        }
+
+        if (args.Contains(PasswordHashCommand.Argument))
+        {
+            return PasswordHashCommand.Run(Console.In, Console.Out, Console.Error, interactive: !Console.IsInputRedirected);
         }
 
         if (args.Contains(ConfigCheck.Argument))

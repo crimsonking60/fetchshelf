@@ -55,4 +55,10 @@
             }
         </div>
     </details>
+    @if (Settings.LoginRequired)
+    {
+        <form method="post" asp-page="/Login/Index" asp-page-handler="Logout" class="nav-logout">
+            <button type="submit">Log out</button>
+        </form>
+    }
 </nav>

@@ -30,6 +30,9 @@ public static class ConfigSummary
         text.AppendLine(CultureInfo.InvariantCulture,
             $"Safety: min_ratio {settings.MinRatio.ToString(CultureInfo.InvariantCulture)}, unsat_buffer {settings.UnsatBuffer}, wedge_buffer {settings.WedgeBuffer}");
 
+        text.AppendLine(settings.LoginRequired
+            ? "Login: the web pages ask for the password of password_hash"
+            : "Login: none (password_hash not set), so anyone who can reach the pages can use them");
         text.AppendLine(settings.AllowedHosts.Count == 0
             ? "Allowed hosts: any (allowed_hosts not set)"
             : $"Allowed hosts: {string.Join(", ", settings.AllowedHosts)}, and localhost");
