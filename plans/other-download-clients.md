@@ -20,7 +20,7 @@ Libraries pick up torrents by **category** or save path. Not every client has ca
 
 | Client | Category | Tags | Comment (MAM id) | API |
 |---|---|---|---|---|
-| Transmission | none; *labels* (a list) | labels | `comment` field | JSON-RPC over HTTP, `X-Transmission-Session-Id` handshake |
+| Transmission | none; *labels* (a list) | labels | `comment` field | JSON-RPC 2.0 over HTTP (Transmission 4.1.0 and later), `X-Transmission-Session-Id` handshake |
 | Deluge | one *label* (Label plugin) | none | `comment` | JSON-RPC through deluge-web (`/json`), session cookie |
 | rTorrent | `d.custom1` (what ruTorrent shows as label) | none built in | not exposed by default | XML-RPC, usually behind a web server path |
 
@@ -43,15 +43,28 @@ only if asked for.
 
 ### 2. Transmission
 
-- `Fetchshelf.Clients.Transmission`: `TransmissionClient : IDownloadClient` over its RPC (`torrent-get`,
-  `torrent-add` with `metainfo` as base64, `torrent-set` with `labels`, `torrent-start`/`-stop`/`-remove`), handling
-  the 409 session-id handshake and Basic authentication.
+- `Fetchshelf.Clients.Transmission`: `TransmissionClient : IDownloadClient` over its JSON-RPC 2.0 API with snake_case
+  names (`torrent_get`, `torrent_add` with `metainfo` as base64 and `labels`, `torrent_set` with `labels`,
+  `torrent_start`/`_stop`/`_remove`), handling the 409 session-id handshake (update `X-Transmission-Session-Id` and
+  resend) and Basic authentication. Errors come back as JSON-RPC error objects, not the old `result` string.
 - Category and tags as labels: the category is a label of its own and every tag another label; Fetchshelf tells its
   category label apart by matching it against the configured categories (`[[library]]`, `[[tag]]`, the blocks), so
   a label that is a configured category is the category. Two configured categories on one torrent is reported as an
   error for that torrent by the Link job. `on_cleaned`'s category replaces the category label and keeps the others.
-- Needs an RPC version with `labels` (Transmission 3.00 and later; **check first** the exact `rpc-version`), read
-  with `session-get` at startup; an older one is refused with the version found.
+- **Needs Transmission 4.1.0 or later** (`rpc_version_semver` 6.0.0, checked 2026-11-30 against the RPC spec on
+  Transmission's `main`). The version table there gives:
+  - 3.00 (`rpc-version` 16): `labels` on `torrent-get` and `torrent-set` only, so a torrent would be added without
+    its category and labelled by a second call, a gap in which the Link job could see it unlabelled;
+  - 4.0.0 (17): `labels` on `torrent-add`;
+  - 4.1.0 (18, semver 6.0.0): JSON-RPC 2.0 and snake_case for every name. The old protocol, with its mix of
+    kebab-case and camelCase, still works in Transmission 4 but is deprecated and "will be removed in the future".
+
+  Speaking only JSON-RPC 2.0 keeps one protocol with no announced end; 4.0.x is left out rather than speaking both.
+  The version is read from the `X-Transmission-Rpc-Version` header, which 6.0.0 and later send on every answer
+  including the 409 handshake, and otherwise from `session_get`'s `rpc_version_semver`. A major version other than
+  6, or none (older than 4.1.0), is refused with the version found and the minimum. `rpc_version` (deprecated) is
+  not used.
+- `comment` (the MAM id) has been in `torrent_get` since the first listed version, so it sets no minimum.
 - Configuration:
 
   ```toml
@@ -83,24 +96,27 @@ already does for torrents without a comment.
 
 - Per client: request building and answer parsing from recorded examples (session handshake, login, errors), with a
   fake HTTP handler like the qBittorrent client tests.
+- Transmission's version check: 6.x accepted from the header or `session_get`; 5.x, 7.x and a missing version refused
+  with the version found.
 - `DownloadClientCapabilitiesTests` and config tests: tags on a client without tags; a category label clash.
 - The Link, Download, Clean and Unlink tests run once with the qBittorrent fake and once with a Transmission fake
   where they test client behaviour (a test helper picks the client).
 
 ## Documentation
 
-- `docs/configuration.md`: `[[transmission]]` (and later `[[deluge]]`, `[[rtorrent]]`), what each client can and
+- `docs/configuration.md`: `[[transmission]]`, with Transmission 4.1.0 as the minimum (and later `[[deluge]]`, `[[rtorrent]]`), what each client can and
   can't do (the capability table above), how labels stand in for categories.
 - `docs/user-guide.md`: the supported clients.
 - `README.md` and `docs/maintainer-guide.md`: the test setup for each client.
 
 ## Release notes (Transmission step)
 
-- Added: Transmission as a download client, with `[[transmission]]` blocks. Labels stand in for qBittorrent's
-  categories and tags.
+- Added: Transmission 4.1.0 and later as a download client, with `[[transmission]]` blocks. Labels stand in for
+  qBittorrent's categories and tags.
 - Upgrading: nothing to do; `[[qbittorrent]]` blocks work as before.
 
 ## Out of scope
 
 - Moving torrents between clients.
 - Clients without a remote API (Tixati, BiglyBT without its plugin).
+- Transmission before 4.1.0 and its old RPC protocol.

@@ -32,7 +32,7 @@ Four plans start with a check whose answer decides how they are built:
 |---|---|---|
 | ~~One MAM search with `perpage: 1000` and descriptions on, its time and size recorded~~ Done 2026-11-30 | `larger-mam-search-pages.md` | 1000 results per request |
 | A scratch Grimmory on a demo library: one book per folder, `cover.jpg` used, mixed formats in one folder, a Relink that moves a book, Fetchshelf's own files not shown as books | `grimmory-integration.md` | What the documentation says, and whether steps 2 and 3 are needed |
-| The Transmission RPC version that has `labels` | `other-download-clients.md` | The minimum version |
+| ~~The Transmission RPC version that has `labels`~~ Done 2026-11-30 | `other-download-clients.md` | Transmission 4.1.0, JSON-RPC 2.0 only |
 | Hardcover's schema for the book, edition, series and genre fields | `external-metadata.md` | The lookup's query |
 
 ## Phase 1: what is there
@@ -108,7 +108,7 @@ Parked plans are left out of the order until they are taken up again.
 | `shelves.md` phase 3, `published` | `external-metadata.md` phase 1 | |
 | `watch-lists.md` | | `larger-mam-search-pages.md` (a bookmarks list's pages) |
 | `grimmory-integration.md` steps 2 and 3 | Its step 1 and step 0's check | `external-metadata.md` phase 3 (for step 3's metadata) |
-| `other-download-clients.md` | Step 0's check of Transmission's RPC version | `bulk-split-choice.md` (one more bulk action on qBittorrent) |
+| `other-download-clients.md` | | `bulk-split-choice.md` (one more bulk action on qBittorrent) |
 
 ## Plans that touch the same code
 
