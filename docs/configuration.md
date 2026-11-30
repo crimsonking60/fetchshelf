@@ -1222,7 +1222,9 @@ library, in file order, that accepts it is used.
   included. For comics and manga the ebook side is the library's own `comic_types`, else the global one, else the
   library's own `ebook_types`, else the global one; for other ebooks it is the library's own `ebook_types`, else the
   global one.
-- Files in subfolders named like `CD 1`, `Disc 2` or `Disk 3` go to a `Disc N` folder. Other folder
+- Files in subfolders named like `CD 1`, `Disc 2` or `Disk 3` go to a `Disc N` folder. Files of the same type
+  outside those subfolders (bonus tracks, say) go to a `Disc N` folder of their own after the last one, as
+  Audiobookshelf orders the tracks by disc only when every track has one. Other folder
   structure is flattened. Files that would then share a name keep their subfolders in front of the name:
   `Part 1/01.mp3` becomes `Part 1 - 01.mp3`. Anything still clashing gets ` (2)`, ` (3)` before the extension.
 - A `metadata.json` is written next to the files, for every media type, unless the library sets

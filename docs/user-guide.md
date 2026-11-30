@@ -1686,7 +1686,9 @@ next scheduled run after it finishes. It needs the background jobs, so it doesn'
   two books. `language_in_folder = "other"` on the library marks every book not in your first language instead,
   whichever edition came first (see [languages in folder names](configuration.md#languages-in-folder-names)).
 - **Multi-disc audiobooks.** Files in sub-folders named like `CD 1`, `Disc 2` or `Disk 3` go into a
-  `Disc N` folder. Other folder structure is flattened.
+  `Disc N` folder. Tracks outside the disc folders go into one more `Disc N` folder after the last, so that
+  Audiobookshelf plays the discs in order (it sorts by disc only when every track has one, and otherwise puts every
+  disc's first track first). Other folder structure is flattened.
 - **Files with the same name.** When flattening would give two files of one torrent the same name (compared
   ignoring case), their sub-folder names go in front: `Part 1/01.mp3` and `Part 2/01.mp3` become
   `Part 1 - 01.mp3` and `Part 2 - 01.mp3`. When a different file of the same name is already in the book's folder,
