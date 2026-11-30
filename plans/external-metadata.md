@@ -50,8 +50,30 @@ match or there is no token: the broadest coverage, but its series, descriptions 
 1. **Hardcover:** the edition with the book's ISBN or ASIN, then its book; else a search by title and author, matched as
    `HardcoverCoverSource` matches its covers. One query reads the book's `release_year`, `description`, series with
    positions, genre tags and the edition's pages and ISBNs. Spaced a second apart, as the cover source is. Its API is
-   officially beta: the field names are checked against its schema before writing the query, and a changed answer
-   fails that source for the run rather than storing nonsense.
+   officially beta: a changed answer fails that source for the run rather than storing nonsense.
+
+   **Schema checked 2026-11-30** by introspection and one sample lookup of a well-known book, with a user token:
+
+   - By ISBN or ASIN, one query: `editions(where: {_or: [{isbn_13: {_eq}}, {isbn_10: {_eq}}, {asin: {_eq}}]})` (the
+     cover source's condition) reading the edition's `pages`, `isbn_13`, `isbn_10`, `asin` and `reading_format_id`, and
+     its `book { id title release_year description compilation cached_tags book_series { position details featured
+     series { id name } } }`. The **year comes from the book, not the edition**: the edition's `release_year` is
+     often null and its `release_date` is the edition's own (a 2012 paperback of a 1937 book), while the book's
+     `release_year` is the first publication. `book.pages` is a fallback when the edition has none.
+   - Series: `book_series` rows, `position` a float (`1`, `2.5`), `details` the text form (`"1"`, `"0-3"`), `featured`
+     marking the main series. Only `featured` rows are used, or the first when none is; `compilation` on the book (or
+     a range in `details`) marks an omnibus, which is not taken as a series position.
+   - Genres: `cached_tags` is a JSON object keyed by category (`Genre`, `Mood`, `Tag`, ...), each a list
+     of `{ tag, count, ... }` most used first. Only `Genre` is read, its first few by `count`; `Tag` and `Mood` are
+     reader impressions (*Plot driven*, *Adventurous*) and are left out.
+   - By title, the existing `search(query_type: "Book")` already returns, per hit, `title`, `author_names`,
+     `release_year`, `pages`, `isbns`, `description`, `genres` (names only), `series_names` and `featured_series`
+     (`position`, `details`, `collection`), so a title match needs **no second query**. Its top hit can be an omnibus
+     (*The Hobbit & The Lord of the Rings* for *The Hobbit*); the title match rejects it, and `featured_series.collection`
+     is checked as well.
+   - `reading_formats`: 1 *Read*, 2 *Listened*, 3 *Both*, 4 *Ebook*; not needed for the lookup, as the year and series
+     are the book's.
+
 2. **Open Library:** `/isbn/{isbn}.json` names the edition and its work, whose `first_publish_date` gives the year;
    else `/search.json` by title and author, the first result whose title and author match, with `first_publish_year`
    and its edition's pages and ISBN. On `openlibrary.org`, spaced as `OpenLibrarySpacing` (3 seconds), with

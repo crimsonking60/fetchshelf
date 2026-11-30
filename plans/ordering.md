@@ -33,7 +33,7 @@ Four plans start with a check whose answer decides how they are built:
 | ~~One MAM search with `perpage: 1000` and descriptions on, its time and size recorded~~ Done 2026-11-30 | `larger-mam-search-pages.md` | 1000 results per request |
 | A scratch Grimmory on a demo library: one book per folder, `cover.jpg` used, mixed formats in one folder, a Relink that moves a book, Fetchshelf's own files not shown as books | `grimmory-integration.md` | What the documentation says, and whether steps 2 and 3 are needed |
 | ~~The Transmission RPC version that has `labels`~~ Done 2026-11-30 | `other-download-clients.md` | Transmission 4.1.0, JSON-RPC 2.0 only |
-| Hardcover's schema for the book, edition, series and genre fields | `external-metadata.md` | The lookup's query |
+| ~~Hardcover's schema for the book, edition, series and genre fields~~ Done 2026-11-30 | `external-metadata.md` | The lookup's query: one per book |
 
 ## Phase 1: what is there
 
@@ -101,7 +101,7 @@ Parked plans are left out of the order until they are taken up again.
 
 | Plan | Needs first | Better after |
 |---|---|---|
-| `external-metadata.md` phase 1 | Step 0's check of Hardcover's schema | `books-list-view.md` (the shared `Sort` and the *Published* column) |
+| `external-metadata.md` phase 1 | | `books-list-view.md` (the shared `Sort` and the *Published* column) |
 | `external-metadata.md` phases 2 to 6 | Its phase 1 (the lookup record) | |
 | `shelves.md` phase 1 | | `books-list-view.md` (both layouts and the sort for a shelf's books), `external-metadata.md` phase 1 (*First published*) |
 | `shelves.md` phase 2 | Its phase 1 (the tables; `shelf` rules test plain shelves) | |
