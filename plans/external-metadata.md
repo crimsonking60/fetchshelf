@@ -98,6 +98,10 @@ and is rewritten by **Refresh**:
 - `Source` (`Hardcover`, `Open Library`), `MatchedBy` (`isbn`, `asin`, `title`), `ExternalId`;
 - `PublishedYear`, `Pages`, `Isbn`, `Description`, `SeriesJson` (name, position, as Hardcover gives them),
   `GenresJson`;
+- `Compilation`: Hardcover's `compilation` flag on the book (the search hit's `compilation` on a title match), null
+  from Open Library. It marks anthologies and omnibuses alike: checked 2026-11-30, it was set on most multi-author
+  anthologies tried and on a one-author omnibus, and missing on one large anthology. Kept as Hardcover gives it, for
+  telling such books apart (a filter or a shelf rule later), with no attempt to separate anthologies from omnibuses;
 - `CheckedAt`: when looked up, found or not. A row with no `Source` is a book not found.
 
 A torrent with no row is looked up. **Refresh** and **Refresh and relink** delete the row, so the book is looked up again
