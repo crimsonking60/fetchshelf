@@ -26,11 +26,11 @@ points are marked.
 
 ## Step 0: checks that need no code (any time, the sooner the better)
 
-Three plans start with a check whose answer decides how they are built:
+Four plans start with a check whose answer decides how they are built:
 
 | Check | Plan | Decides |
 |---|---|---|
-| One MAM search with `perpage: 1000` and descriptions on, its time and size recorded | `larger-mam-search-pages.md` | 1000 or 500 results per request |
+| ~~One MAM search with `perpage: 1000` and descriptions on, its time and size recorded~~ Done 2026-11-30 | `larger-mam-search-pages.md` | 1000 results per request |
 | A scratch Grimmory on a demo library: one book per folder, `cover.jpg` used, mixed formats in one folder, a Relink that moves a book, Fetchshelf's own files not shown as books | `grimmory-integration.md` | What the documentation says, and whether steps 2 and 3 are needed |
 | The Transmission RPC version that has `labels` | `other-download-clients.md` | The minimum version |
 | Hardcover's schema for the book, edition, series and genre fields | `external-metadata.md` | The lookup's query |

@@ -60,6 +60,11 @@ call with `perpage: 1000` and `description` set, recorded with its time and size
 descriptions is still reasonable (expected: a few MB, a second or two). If it is not, the steps below use 500 instead;
 nothing else changes.
 
+**Done 2026-11-30, by hand from outside Fetchshelf** (so not on the MAM API page): one search of all torrents, newest
+first, `perpage: 1000`, descriptions on. MAM answered HTTP 200 with 1000 rows, every one with its description, in
+5.2 s (nearly all of it waiting for the first byte), 2.7 MB of JSON sent as 0.63 MB compressed. Searches of 100 average
+0.43 s on a running instance, so ten of them with the 400 ms gaps come to about 8 s. **1000 it is.**
+
 ### 1. The client: one constant for the largest page
 
 - `MamSearchQuery.MaxPerPage = 1000`, MAM's documented limit, next to the default `PerPage = 100`.
@@ -118,6 +123,6 @@ Left out unless asked for when the plan is picked up.
 
 ## Open questions
 
-1. **500 or 1000?** Decided by step 0's measurement.
+1. **500 or 1000?** 1000, from step 0's measurement.
 2. **Follow's incremental read:** 100 per request as proposed, or 1000 for simplicity at the cost of more data per run?
 3. **Step 4:** wanted now, later, or not at all?
