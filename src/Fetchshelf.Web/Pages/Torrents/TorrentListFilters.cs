@@ -55,10 +55,10 @@ public static class TorrentListFilters
     /// </summary>
     public static readonly IReadOnlyList<(string Value, string Label)> SplitOptions =
     [
-        (SplitOwnChoice, "Chosen for the torrent"),
-        (SplitChosenSplit, "Chosen: split"),
-        (SplitChosenWhole, "Chosen: don't split"),
-        (SplitLinkedAsBooks, "Linked as its books"),
+        (SplitOwnChoice, "Override in the torrent"),
+        (SplitChosenSplit, "Override: Split"),
+        (SplitChosenWhole, "Override: Don't split"),
+        (SplitLinkedAsBooks, "Linked as split collection"),
     ];
 
     public const string SplitOwnChoice = "own";

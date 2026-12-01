@@ -1963,10 +1963,10 @@ Whether a collection is split is decided, first that applies:
 
   Each torrent whose choice changed is then relinked in the background, as **Relink selected** does, with its progress
   above the list. A book's row acts for its collection, once. Audiobooks are passed over. The **Split choice** filter
-  finds the torrents: *Chosen for the torrent* (either way), *Chosen: split*, *Chosen: don't split*, and *Linked as its
-  books* (split now, whatever decided it).
+  finds the torrents: *Override in the torrent* (either way), *Override: Split*, *Override: Don't split*, and *Linked as
+  split collection* (split now, whatever decided it).
 - **Putting a library back to its `split_collections`:** after torrents of a library were split (or kept whole) one by
-  one, filter the **Torrents** page by that **Library** and *Chosen for the torrent*, tick the box at the top of the
+  one, filter the **Torrents** page by that **Library** and *Override in the torrent*, tick the box at the top of the
   list's first column (it ticks every row on the page; a larger page size takes in more), choose **As the library
   does** and click **Set and relink**.
 - **Collections linked before** stay as one book until you **Relink** them, which splits them when the settings ask for
