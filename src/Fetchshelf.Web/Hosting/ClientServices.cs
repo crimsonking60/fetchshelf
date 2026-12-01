@@ -169,7 +169,8 @@ public static class ClientServices
             new OpenLibraryLookupSource(sp.GetRequiredService<OpenLibraryBooksClient>()),
         ]));
         services.AddScoped<IBookLookupSource>(sp => new ChainedBookLookupSource(
-            sp.GetRequiredService<BookLookupSourceList>().Sources, sp.GetRequiredService<ILogger<ChainedBookLookupSource>>()));
+            sp.GetRequiredService<BookLookupSourceList>().Sources, sp.GetRequiredService<ILogger<ChainedBookLookupSource>>(),
+            sp.GetRequiredService<TimeProvider>()));
         return services;
     }
 }

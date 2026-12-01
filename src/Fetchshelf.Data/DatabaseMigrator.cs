@@ -1,3 +1,4 @@
+using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,7 +31,7 @@ public static class DatabaseMigrator
     /// its own table and leaves <c>user_version</c> alone, so it numbers the changes to stored values that a schema
     /// migration can't make, because they need application code (such as recomputing title keys).
     /// </summary>
-    public const int CurrentDataVersion = 6;
+    public const int CurrentDataVersion = 7;
 
     private static void ApplyDataUpgrades(FetchshelfDbContext dbContext, Action<string> log)
     {
@@ -96,6 +97,19 @@ public static class DatabaseMigrator
             if (done > 0)
             {
                 log($"Marked {done} list books done, as they are had in their list's preferred format");
+            }
+        }
+
+        if (version < 7)
+        {
+            // Version 7: first published years are checked for sense. A book looked up with a year before printing, or
+            // none a book can have, is forgotten, so the next Link run looks it up again under the check.
+            var (printing, nextYear) = (PublishedYears.Printing, DateTimeOffset.UtcNow.Year + 1);
+            var forgotten = dbContext.Database.ExecuteSql(
+                $"DELETE FROM BookLookups WHERE PublishedYear IS NOT NULL AND (PublishedYear < {printing} OR PublishedYear > {nextYear});");
+            if (forgotten > 0)
+            {
+                log($"{forgotten} books with an unlikely first published year are looked up again");
             }
         }
 

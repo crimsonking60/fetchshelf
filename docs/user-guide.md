@@ -984,8 +984,11 @@ details are sent. A title search counts only when the title and one of the autho
 kept apart from MAM's metadata, and changes no library files:
 
 - **The year the book was first published**, not the edition's: a 2012 paperback of *The Hobbit* is 1937. When
-  Hardcover finds the book without a year, Open Library is asked for the year alone. The Books page sorts by it and
-  shows it, and a book's details say *First published 1937*.
+  Hardcover finds the book without a year, Open Library is asked for the year alone. A year is checked for sense: one
+  after next year is no year, and one before printing (1450) is kept only when Open Library finds the book that old
+  too, as it is more often a slip (*19* for a novel of 1889) than an old text. Open Library's year is used instead
+  when it is a likely one; otherwise the book has no year. The Books page sorts by it and shows it, and a book's
+  details say *First published 1937*.
 - **Its series and number, pages, genres and ISBN**, from Hardcover; the pages and ISBN only from Open Library. A
   torrent's page shows them under **Looked up**, with where the book was found and how, and a link to it there.
 

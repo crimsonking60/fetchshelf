@@ -189,13 +189,17 @@ public sealed class OpenLibraryLookupSource(OpenLibraryBooksClient client) : IBo
 
 /// <summary>
 /// The lookup sources in order (Hardcover, then Open Library), the first that finds the book winning. When the one that
-/// finds it has no year, the later ones are asked for the year alone. A source that refuses is left out for the rest of the
-/// run (one instance per Link run); a book only a refused source could look for waits, and when every source has refused,
-/// the run's lookups end.
+/// finds it has no year, or one that fails the sanity check (<see cref="PublishedYears"/>), the later ones are asked for
+/// the year alone: an impossible year is replaced by theirs, and a doubtful one (before printing) is kept only when a
+/// later source finds the book that old too. A year no source backs is left out. A source that refuses is left out for
+/// the rest of the run (one instance per Link run); a book only a refused source could look for waits, and when every
+/// source has refused, the run's lookups end.
 /// </summary>
-public sealed class ChainedBookLookupSource(IReadOnlyList<IBookLookupSource> sources, ILogger<ChainedBookLookupSource>? logger = null) : IBookLookupSource
+public sealed class ChainedBookLookupSource(
+    IReadOnlyList<IBookLookupSource> sources, ILogger<ChainedBookLookupSource>? logger = null, TimeProvider? timeProvider = null) : IBookLookupSource
 {
     private readonly ILogger<ChainedBookLookupSource> _logger = logger ?? NullLogger<ChainedBookLookupSource>.Instance;
+    private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private readonly HashSet<IBookLookupSource> _refused = [];
 
     public bool CanFind(CoverQuery book) => sources.Any(source => source.CanFind(book));
@@ -216,18 +220,38 @@ public sealed class ChainedBookLookupSource(IReadOnlyList<IBookLookupSource> sou
                 continue;
             }
 
-            if (found.PublishedYear is null)
+            var currentYear = _time.GetUtcNow().Year;
+            var check = found.PublishedYear is { } foundYear ? PublishedYears.Check(foundYear, currentYear) : PublishedYearCheck.Impossible;
+            if (check == PublishedYearCheck.Plausible)
             {
-                foreach (var later in sources.Skip(i + 1))
+                return found;
+            }
+
+            foreach (var later in sources.Skip(i + 1))
+            {
+                if (await TryAsync(later, book, cancellationToken) is ({ PublishedYear: { } year } other, _))
                 {
-                    if (await TryAsync(later, book, cancellationToken) is ({ PublishedYear: { } year } other, _))
+                    var otherCheck = PublishedYears.Check(year, currentYear);
+                    if (otherCheck == PublishedYearCheck.Plausible)
                     {
                         return found with { PublishedYear = year, YearSource = other.Source };
+                    }
+
+                    if (otherCheck == PublishedYearCheck.Doubtful && check == PublishedYearCheck.Doubtful)
+                    {
+                        // Both find the book that old: an old text, not a slip.
+                        return found;
                     }
                 }
             }
 
-            return found;
+            if (found.PublishedYear is { } setAside)
+            {
+                _logger.LogInformation(
+                    "{Source} gave {Title} the first published year {Year}, which no other source backs; it is left out", found.Source, book.Title, setAside);
+            }
+
+            return found with { PublishedYear = null, YearSource = null };
         }
 
         if (_refused.Count == sources.Count)
