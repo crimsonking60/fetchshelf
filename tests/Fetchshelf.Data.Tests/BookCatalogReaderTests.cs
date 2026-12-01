@@ -7,6 +7,7 @@ using Fetchshelf.Data.Catalog;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Entities;
 using Fetchshelf.Data.Organizer;
+using Microsoft.EntityFrameworkCore;
 
 namespace Fetchshelf.Data.Tests;
 
@@ -81,6 +82,29 @@ public sealed class BookCatalogReaderTests : IDisposable
 
         Assert.Equal(["collection-1", "collection-2"], catalog.Books.Select(book => book.Id).Order());
         Assert.Equal("First.epub", Assert.Single(catalog.Find("collection-1")!.EbookFiles).RelativePath);
+    }
+
+    [Fact]
+    public async Task ReadAsync_SaysWhatGrabbedEachBook_ByItsLatestGrabbedEvent_ACollectionsBooksByTheCollections()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await SeedAsync(context, "auto", "/library/ebooks/Author/Auto");
+        await SeedAsync(context, "mine", "/library/ebooks/Author/Mine");
+        await SeedAsync(context, "collection", libraryPath: null, ebookExtension: null);
+        await SeedAsync(context, "collection-1", "/library/ebooks/Author/First", files: "First.epub");
+        (await context.Torrents.SingleAsync(t => t.Id == "collection-1")).CollectionTorrentId = "collection";
+        var at = DateTimeOffset.UtcNow;
+        context.Events.AddRange(
+            new EventEntity { Kind = EventKind.Grabbed, TorrentId = "auto", GrabberName = "Manual search", OccurredAt = at },
+            new EventEntity { Kind = EventKind.Grabbed, TorrentId = "auto", GrabberName = "New fantasy", OccurredAt = at },
+            new EventEntity { Kind = EventKind.Grabbed, TorrentId = "collection", GrabberName = "Follow: Ann Leckie", OccurredAt = at });
+        await context.SaveChangesAsync();
+
+        var catalog = await ReadAsync(context);
+
+        Assert.Equal("New fantasy", catalog.Find("auto")!.GrabbedBy);
+        Assert.Null(catalog.Find("mine")!.GrabbedBy);
+        Assert.Equal("Follow: Ann Leckie", catalog.Find("collection-1")!.GrabbedBy);
     }
 
     [Fact]

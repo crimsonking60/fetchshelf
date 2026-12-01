@@ -65,6 +65,13 @@ public static class ShelfRuleFields
     public const string Size = "size";
     public const string Added = "added";
     public const string Shelf = "shelf";
+    public const string List = "list";
+    public const string CameFrom = "came_from";
+    public const string SeriesGaps = "series_gaps";
+    public const string Published = "published";
+
+    /// <summary>The <see cref="CameFrom"/> value of a book Fetchshelf didn't grab.</summary>
+    public const string NotGrabbed = "-";
 
     public const string Contains = "contains";
     public const string DoesNotContain = "does_not_contain";
@@ -153,7 +160,23 @@ public static class ShelfRuleFields
             Op(OlderThan, "longer ago than", ShelfRuleShape.Duration),
             Op(InBetween, "between", ShelfRuleShape.Range),
         ]),
+        new(Published, "First published", ShelfRuleInput.Number,
+        [
+            Op(EqualsOp, "in", ShelfRuleShape.One),
+            Op(LessThan, "before", ShelfRuleShape.One),
+            Op(GreaterThan, "after", ShelfRuleShape.One),
+            Op(InBetween, "between", ShelfRuleShape.Range),
+            Op(IsEmpty, "is unknown", ShelfRuleShape.None),
+            Op(IsNotEmpty, "is known", ShelfRuleShape.None),
+        ]),
+        new(SeriesGaps, "Its series", ShelfRuleInput.Pick,
+        [
+            Op(IsNotEmpty, "has books missing", ShelfRuleShape.None),
+            Op(IsEmpty, "has none missing", ShelfRuleShape.None),
+        ]),
         new(Shelf, "On the shelf", ShelfRuleInput.Pick, PickOperators),
+        new(List, "On the list", ShelfRuleInput.Pick, PickOperators),
+        new(CameFrom, "Grabbed by", ShelfRuleInput.Pick, PickOperators),
         new(Description, "Description", ShelfRuleInput.Text, [Op(Contains, "contains", ShelfRuleShape.One), Op(DoesNotContain, "doesn't contain", ShelfRuleShape.One)]),
     ];
 
