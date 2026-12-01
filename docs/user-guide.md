@@ -937,6 +937,8 @@ kept apart from MAM's metadata, and changes no library files:
   torrent's page shows them under **Looked up**, with where the book was found and how, and a link to it there.
 
 Ebooks, audiobooks, comics and manga are looked up, each book of a split collection by its own title and author. A
+comic is looked up by its ISBN only: the sources list collected volumes and graphic novels, not single issues, which
+seldom have one. A
 collection torrent and an omnibus entry (*1-3*) aren't, as the answer would be one of their books', nor are
 periodicals. A book not found is looked up again after 90 days, one found after a year, and one refreshed from MAM
 (**Refresh**, **Refresh and relink**) on the next run. **Look up again** on its page forgets what was found, so the

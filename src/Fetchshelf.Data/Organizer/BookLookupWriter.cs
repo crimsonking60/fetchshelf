@@ -23,7 +23,8 @@ public sealed record BookLookupOptions(int MaxPerRun);
 /// apart from MAM's metadata. A book is looked up when it has no row, again 90 days after it wasn't found, and a year after
 /// it was, as the sources improve. Ebooks, audiobooks, comics and manga are looked up, each book of a split collection by
 /// its own title and author; a torrent that is itself a collection, or an omnibus entry (<c>1-3</c>), isn't, as the answer
-/// would be one of its books'; nor are periodicals, musicology and radio. Writes no library files.
+/// would be one of its books'; nor are periodicals, musicology and radio. A comic book is looked up by its ISBN only:
+/// the sources list collected volumes, not single issues, which seldom have one. Writes no library files.
 /// </summary>
 public sealed class BookLookupWriter(
     FetchshelfDbContext dbContext,
@@ -86,7 +87,14 @@ public sealed class BookLookupWriter(
 
             var metadata = TorrentMetadataSerializer.Deserialize(torrent.MetadataJson);
             var query = CoverQuery.For(torrent.MamId, metadata);
-            if (IsOmnibus(metadata) || !source.CanFind(query))
+            if (metadata.MediaType == MediaType.ComicBook)
+            {
+                // The sources list collected volumes and graphic novels, not single issues: a comic is found by its ISBN
+                // only, which an issue seldom has, never by a title search that would find another book.
+                query = query with { Title = string.Empty, Authors = [] };
+            }
+
+            if (IsOmnibus(metadata) || (metadata.MediaType == MediaType.ComicBook && query.Isbn is null) || !source.CanFind(query))
             {
                 // Settled without a request: nothing a source can find it by, or the answer would be one of its books'.
                 await StoreAsync(id, null, now, cancellationToken);

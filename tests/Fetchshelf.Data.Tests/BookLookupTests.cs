@@ -256,6 +256,25 @@ public sealed class BookLookupTests : IDisposable
     }
 
     [Fact]
+    public async Task Run_AComicIsLookedUpByItsIsbnOnly_AndOneWithoutIsSettledWithoutAsking()
+    {
+        using var context = Context();
+        await LinkedAsync(context, "issue", "Saga #12", 1, MediaType.ComicBook);
+        var volume = await LinkedAsync(context, "volume", "Saga, Volume 1", 2, MediaType.ComicBook);
+        volume.MetadataJson = TorrentMetadataSerializer.Serialize(
+            TorrentMetadataSerializer.Deserialize(volume.MetadataJson) with { Isbn = "9781607066019" });
+        await context.SaveChangesAsync();
+        var queries = new List<CoverQuery>();
+        var source = new FakeSource(book => { queries.Add(book); return null; });
+
+        await Writer(context, source, 10, new Clock(Now)).RunAsync();
+
+        var query = Assert.Single(queries);
+        Assert.Equal(("9781607066019", "", 0), (query.Isbn, query.Title, query.Authors.Count));
+        Assert.Equal(["issue", "volume"], await context.BookLookups.Select(l => l.TorrentId).OrderBy(id => id).ToListAsync());
+    }
+
+    [Fact]
     public async Task Run_ABookNotFound_IsLookedUpAgainAfter90Days_AndOneFoundAfterAYear()
     {
         using var context = Context();
