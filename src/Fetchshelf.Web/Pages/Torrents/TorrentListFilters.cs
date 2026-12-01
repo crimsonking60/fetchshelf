@@ -38,6 +38,7 @@ public static class TorrentListFilters
         ("not-in-client", "Not in qBittorrent"),
         ("removed-from-mam", "Removed from MAM"),
         (Upgradable, "Could be upgraded"),
+        (SeriesSuggestion, "Series suggestions"),
     ];
 
     /// <summary>The Seeding filter: "looks unsatisfied" (seeding or not), or one state as the Seeding job stores it.</summary>
@@ -89,6 +90,12 @@ public static class TorrentListFilters
     public const string Upgradable = "upgradable";
 
     /// <summary>
+    /// The Problems choice for linked books whose lookup suggests a series MAM's metadata lacks or numbers otherwise
+    /// (<see cref="Core.Metadata.SeriesSuggestions"/>), to look through together. Not a problem as such either.
+    /// </summary>
+    public const string SeriesSuggestion = "series-suggestion";
+
+    /// <summary>
     /// A torrent with a library folder counts as linked whatever its markers say, since its files are in the library.
     /// One without is a metadata-only record, unlinked by the user, replaced by a better copy, or still waiting.
     /// </summary>
@@ -124,6 +131,7 @@ public static class TorrentListFilters
     public static bool MatchesProblem(TorrentEntity torrent, string? problem, FormatPreferenceLists preferenceLists) => problem switch
     {
         Upgradable => LibraryCopyRank.CouldBeUpgraded(torrent, preferenceLists),
+        SeriesSuggestion => true, // narrowed on the page, which reads the lookups
         "any" => HasMismatch(torrent) || IsNotInClient(torrent) || IsRemovedFromMam(torrent),
         "mismatch" => HasMismatch(torrent),
         "not-in-client" => IsNotInClient(torrent),

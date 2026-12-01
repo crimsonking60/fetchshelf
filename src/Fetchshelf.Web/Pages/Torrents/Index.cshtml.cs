@@ -508,6 +508,21 @@ public class IndexModel(
             torrents = torrents.Where(t => ids.Contains(t.Id));
         }
 
+        if (Problem == TorrentListFilters.SeriesSuggestion)
+        {
+            // The linked books whose lookup found a series: few enough to read and compare with their metadata here.
+            var lookups = await dbContext.BookLookups.AsNoTracking()
+                .Where(l => l.Source != null && l.SeriesJson != null)
+                .Select(l => new { l.TorrentId, l.SeriesJson })
+                .ToDictionaryAsync(l => l.TorrentId, l => l.SeriesJson);
+            var lookedUpIds = lookups.Keys.ToList();
+            var withSuggestion = (await torrents.Where(t => lookedUpIds.Contains(t.Id) && t.LibraryPath != null).Select(t => new { t.Id, t.MetadataJson }).ToListAsync())
+                .Where(t => SeriesSuggestions.Find(TorrentMetadataSerializer.Deserialize(t.MetadataJson).Series, SeriesSuggestions.Read(lookups[t.Id])).Count > 0)
+                .Select(t => t.Id)
+                .ToList();
+            torrents = torrents.Where(t => withSuggestion.Contains(t.Id));
+        }
+
         // The metadata read for the search is kept for the rows shown, so no row's JSON is read twice.
         var metadataById = new Dictionary<string, TorrentMetadata>();
         var matched = (await torrents.ToListAsync())
