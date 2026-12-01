@@ -6,18 +6,28 @@
 
 <h2>@Model.ListName</h2>
 @await Html.PartialAsync("_PageExplanation", Model.IsBookmarks
-    ? "This page shows the torrents bookmarked on MAM and what happened to each. A bookmark not yet selected or in the library is looked at again on every run of the list, so one that turns freeleech is taken. Mark a bookmark done to leave it alone."
-    : $"This page shows the books {(Model.IsFile ? "in this list file" : "on this Hardcover shelf or list")} and what Fetchshelf found on MAM for each format. A book still missing a format is searched for again once a day for its first week on the list, then once a week. Mark a book done to stop searching for it.")
+    ? "This page shows the torrents bookmarked on MAM and what happened to each. A bookmark not yet selected or in the library is looked at again on every run of the list, so one that turns freeleech is taken. Stop searching for a bookmark to leave it alone."
+    : $"This page shows the books {(Model.IsFile ? "in this list file" : "on this Hardcover shelf or list")} and what Fetchshelf found on MAM for each format. A book still missing a format is searched for again once a day for its first week on the list, then once a week. Stop searching for a book with its Stop searching button.")
 @if (Model.FilePath is not null)
 {
     <p class="muted">File: <code>@Model.FilePath</code></p>
 }
 <p class="muted">Last read from @(Model.IsFile ? "the file" : Model.IsBookmarks ? "MAM" : "Hardcover"): <local-time value="Model.UpdatedAt" empty="never" /></p>
+@if (Model.IsFollowed)
+{
+    <p id="list-followed" class="muted">Followed: what the list finds is listed here to download or dismiss, and nothing is selected by itself.</p>
+}
+@if (Model.Message is { } message)
+{
+    <p id="list-message" class="notice@(Model.MessageIsError ? " error" : "")" role="@(Model.MessageIsError ? "alert" : "status")">@message</p>
+}
+@await Html.PartialAsync("_BulkOperationsPartial", Model.BulkOperations)
 
 <form method="get" class="toolbar">
     <input type="hidden" name="PageSize" value="@Model.PageSize" />
     <select name="Show" aria-label="Show" onchange="this.form.requestSubmit()">
         <option value="" selected="@(string.IsNullOrEmpty(Model.Show))">All books</option>
+        <option value="@Fetchshelf.Web.Pages.Lists.DetailModel.ShowFound" selected="@(Model.Show == Fetchshelf.Web.Pages.Lists.DetailModel.ShowFound)">To look at</option>
         <option value="any" selected="@(Model.Show == "any")">Missing a format</option>
         <option value="audio" selected="@(Model.Show == "audio")">Missing the audiobook</option>
         <option value="ebook" selected="@(Model.Show == "ebook")">Missing the ebook</option>
@@ -34,6 +44,10 @@
 }
 else
 {
+    @if (Model.AnyTickable)
+    {
+        <p class="toolbar"><label><input id="list-tick-all" type="checkbox" onclick="document.querySelectorAll('.list-select').forEach(c => c.checked = this.checked)" /> Select all on this page</label></p>
+    }
     @foreach (var item in Model.Items)
     {
         <div class="list_item">
@@ -54,7 +68,7 @@ else
                     }
                     @if (item.MarkedDone)
                     {
-                        <span class="muted">(done)</span>
+                        <span class="muted">(not searched for)</span>
                     }
                 </h3>
                 <p class="author">by @string.Join(", ", item.Authors)</p>
@@ -62,13 +76,61 @@ else
                 {
                     <p>@item.SeriesText</p>
                 }
-                @if (item.Audio is { } audio)
+                @foreach (var (label, side) in new[] { ("Audiobook", item.Audio), ("Ebook", item.Ebook) })
                 {
-                    <p>Audiobook: @if (audio.Link is not null) { <a href="@audio.Link">@audio.Text</a> } else { @audio.Text }</p>
-                }
-                @if (item.Ebook is { } ebook)
-                {
-                    <p>Ebook: @if (ebook.Link is not null) { <a href="@ebook.Link">@ebook.Text</a> } else { @ebook.Text }</p>
+                    @if (side is null)
+                    {
+                        continue;
+                    }
+                    <div class="list-side toolbar" data-side="@side.Side">
+                        @if (side.CanDownload || side.CanUndoDismiss)
+                        {
+                            @* Joins the bulk form below through its form attribute: each format's buttons are forms too, and forms can't nest. *@
+                            <input class="list-select" type="checkbox" form="bulk-list" name="selectedIds" value="@side.ItemId" aria-label="Tick the @label.ToLowerInvariant() of @item.Title" />
+                        }
+                        <span>@label: @if (side.Link is not null) { <a href="@side.Link">@side.Text</a> } else { @side.Text }@if (side.DetailsLink is not null)
+                        {
+                            <text> (</text><a href="@side.DetailsLink">details</a><text>)</text>
+                        }</span>
+                        @if (side.CanDownload)
+                        {
+                            <form method="post" asp-page-handler="Download" asp-all-route-data="Model.RouteValues()" class="inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="externalId" value="@item.ExternalId" />
+                                <input type="hidden" name="side" value="@side.Side" />
+                                <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
+                                <button type="submit">Download</button>
+                            </form>
+                            <form method="post" asp-page-handler="Download" asp-all-route-data="Model.RouteValues()" class="inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="externalId" value="@item.ExternalId" />
+                                <input type="hidden" name="side" value="@side.Side" />
+                                <input type="hidden" name="wedge" value="true" />
+                                <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
+                                <button type="submit">Wedge&nbsp;download</button>
+                            </form>
+                        }
+                        @if (side.CanDismiss)
+                        {
+                            <form method="post" asp-page-handler="Dismiss" asp-all-route-data="Model.RouteValues()" class="inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="externalId" value="@item.ExternalId" />
+                                <input type="hidden" name="side" value="@side.Side" />
+                                <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
+                                <button type="submit">Dismiss</button>
+                            </form>
+                        }
+                        @if (side.CanUndoDismiss)
+                        {
+                            <form method="post" asp-page-handler="UndoDismiss" asp-all-route-data="Model.RouteValues()" class="inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="externalId" value="@item.ExternalId" />
+                                <input type="hidden" name="side" value="@side.Side" />
+                                <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
+                                <button type="submit">Undo dismiss</button>
+                            </form>
+                        }
+                    </div>
                 }
                 <p>
                     @if (item.TorrentDetailsUrl is not null)
@@ -106,7 +168,7 @@ else
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="externalId" value="@item.ExternalId" />
                         <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
-                        <button type="submit">@(item.MarkedDone ? "Undo done" : "Mark done")</button>
+                        <button type="submit">@(item.MarkedDone ? "Enable search again" : "Stop searching")</button>
                     </form>
                     @if (item.CanSearchAgain)
                     {
@@ -121,6 +183,35 @@ else
                 </div>
             </div>
         </div>
+    }
+
+    @* The ticked formats' action runs in the background; the page shows how it goes. The bar is fixed to the bottom of
+       the window while formats are ticked (bulk-bar.js). *@
+    @if (Model.AnyTickable)
+    {
+        var anyToDownload = Model.Items.Any(i => i.Audio is { CanDownload: true } || i.Ebook is { CanDownload: true });
+        var anyFound = Model.Items.Any(i => i.Audio is { CanDismiss: true } || i.Ebook is { CanDismiss: true });
+        var anyDismissed = Model.Items.Any(i => i.Audio is { CanUndoDismiss: true } || i.Ebook is { CanUndoDismiss: true });
+        <form id="bulk-list" method="post" asp-page-handler="Bulk" asp-all-route-data="Model.RouteValues()">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
+            <div class="bulk-bar" data-bulk-bar>
+                <span class="bulk-count" data-bulk-count>Nothing selected</span>
+                @if (anyToDownload)
+                {
+                    <button type="submit" name="bulkAction" value="download">Download</button>
+                    <button type="submit" name="bulkAction" value="wedge" data-confirm="Spend one freeleech wedge per book on the {n}?" data-confirm-noun="book" data-confirm-label="Spend wedges">Wedge&nbsp;download</button>
+                }
+                @if (anyFound)
+                {
+                    <button type="submit" name="bulkAction" value="dismiss">Dismiss</button>
+                }
+                @if (anyDismissed)
+                {
+                    <button type="submit" name="bulkAction" value="undo-dismiss">Undo dismiss</button>
+                }
+            </div>
+        </form>
     }
 
     @await Html.PartialAsync("_Pager", Model.Pager)

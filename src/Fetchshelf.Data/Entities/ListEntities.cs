@@ -38,8 +38,28 @@ public static class ListItemSideStatus
     /// <summary>A known torrent, such as a bookmark, that none of the list's grab blocks' filters takes.</summary>
     public const string NoGrabBlock = "NoGrabBlock";
 
+    /// <summary>
+    /// A followed list's match, waiting to be downloaded or dismissed on the list's page. Not resolved: a later search may
+    /// replace it with a better torrent, and a list switched to `mode = "auto"` selects it on its next run.
+    /// </summary>
+    public const string Found = "Found";
+
+    /// <summary>Put aside on the list's page: never searched for again, unless the dismissal is undone.</summary>
+    public const string Dismissed = "Dismissed";
+
     /// <summary>Statuses after which the format is never searched for again.</summary>
-    public static bool IsResolved(string? status) => status is Selected or Existing or NotWanted;
+    public static bool IsResolved(string? status) => status is Selected or Existing or NotWanted or Dismissed;
+
+    /// <summary>
+    /// Whether a format with <paramref name="status"/> is the book had in its preferred format (<paramref name="preferFormat"/>,
+    /// as <see cref="ListItemEntity.PreferFormat"/> holds it): selected, in the library, or found by a followed list.
+    /// Such a book is marked done, as nothing more is searched for it.
+    /// </summary>
+    public static bool IsHadInPreferredFormat(string? preferFormat, string side, string? status) =>
+        preferFormat is not null && preferFormat == side && status is Selected or Existing or Found;
+
+    /// <summary>Statuses whose torrent can be downloaded by hand on the list's page: a match found, or one too dear for the grab blocks.</summary>
+    public static bool CanDownload(string? status) => status is Found or Wanted;
 }
 
 /// <summary>

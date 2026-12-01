@@ -177,6 +177,13 @@ public static class JobOutcomes
             ["selected"] = summary.Selected,
             ["failed"] = summary.Failed,
         };
+        if (summary.Followed)
+        {
+            counts["found"] = summary.Found;
+        }
+
+        // A followed list finds; the others select.
+        var (taken, verb) = summary.Followed ? (summary.Found, "found") : (summary.Selected, "selected");
         var unreadable = string.Empty;
         if (summary.UnreadableLines > 0)
         {
@@ -189,9 +196,9 @@ public static class JobOutcomes
             DryRun(
                 summary.DryRun,
                 (summary.Bookmarks
-                    ? $"{Count(summary.Books, "bookmark", "bookmarks")}, {summary.Searched} looked at, {summary.Selected} "
-                    : $"{Count(summary.Books, "book", "books")}, {summary.Searched} searched on MAM, {summary.Selected} ")
-                    + (summary.DryRun ? "would have been selected" : "selected") + unreadable),
+                    ? $"{Count(summary.Books, "bookmark", "bookmarks")}, {summary.Searched} looked at, {taken} "
+                    : $"{Count(summary.Books, "book", "books")}, {summary.Searched} searched on MAM, {taken} ")
+                    + (summary.DryRun ? $"would have been {verb}" : verb) + unreadable),
             summary.Failed,
             summary.Bookmarks ? "could not be handled; see the Errors page" : "could not be searched for; see the Errors page",
             counts);

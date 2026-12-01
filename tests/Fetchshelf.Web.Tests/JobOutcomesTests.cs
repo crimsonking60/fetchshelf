@@ -174,6 +174,15 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void List_Followed_SaysHowManyWereFound()
+    {
+        var outcome = JobOutcomes.List(new ListRunSummary(0, 0, Books: 20, Searched: 12, Found: 3, Followed: true));
+
+        Assert.Equal("20 books, 12 searched on MAM, 3 found", outcome.Summary);
+        Assert.Equal((3, 0), (outcome.Counts!["found"], outcome.Counts["selected"]));
+    }
+
+    [Fact]
     public void List_OfBookmarks_CountsBookmarksLookedAt() =>
         Assert.Equal(
             "Dry run: 40 bookmarks, 12 looked at, 2 would have been selected",

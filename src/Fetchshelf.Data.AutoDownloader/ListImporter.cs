@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Fetchshelf.Data.AutoDownloader;
 
 /// <summary>What one run of a list did.</summary>
-/// <param name="Selected">Torrents selected; in a dry run, those that would have been.</param>
+/// <param name="Selected">Torrents selected; in a dry run, those that would have been. None for a followed list.</param>
 /// <param name="Failed">Books whose search failed.</param>
 /// <param name="Books">Books on the list.</param>
 /// <param name="Searched">Books searched for on MAM.</param>
@@ -23,8 +23,11 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// Whether the list is the MAM bookmarks: its books are bookmarks, and <paramref name="Searched"/> counts those looked at,
 /// as none is searched for.
 /// </param>
+/// <param name="Found">For a followed list, the torrents found and listed to be looked at; in a dry run, those that would have been.</param>
+/// <param name="Followed">Whether the list is followed, so it finds rather than selects.</param>
 public sealed record ListRunSummary(
-    int Selected, int Failed, int Books = 0, int Searched = 0, bool DryRun = false, int UnreadableLines = 0, bool Bookmarks = false)
+    int Selected, int Failed, int Books = 0, int Searched = 0, bool DryRun = false, int UnreadableLines = 0, bool Bookmarks = false,
+    int Found = 0, bool Followed = false)
 {
     /// <summary>The selections now waiting to be downloaded: none in a dry run.</summary>
     public int SelectedForDownload => DryRun ? 0 : Selected;
@@ -33,7 +36,8 @@ public sealed record ListRunSummary(
 /// <summary>
 /// Runs one list of wanted books, such as a `[[hardcover_list]]`: reads its books from its source, keeps one
 /// <see cref="ListItemEntity"/> per book, and searches MAM for the formats still missing, passing the best match through
-/// the usual selection rules.
+/// the usual selection rules. A followed list (`mode = "follow"`) records the best match as found instead, to be downloaded
+/// or dismissed on the list's page, and selects nothing, so no budget limits it.
 /// </summary>
 /// <remarks>
 /// The source is read before the MAM gate is taken, so a slow or failing source never holds up other MAM jobs. A
@@ -92,26 +96,34 @@ public sealed class ListImporter(
 
         using var _ = await accessGate.AcquireAsync($"List {name}", cancellationToken);
 
-        var account = await mamClient.GetAccountStateAsync(cancellationToken);
-        unsatBuffer = list.UnsatBuffer ?? unsatBuffer;
-        var currentActive = list.MaxActiveDownloads is null
-            ? 0
-            : await SelectionQueue.ActiveForGrabberAsync(dbContext, grabberName, cancellationToken: cancellationToken);
-        var budget = SelectionBudget.Compute(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
-        if (budget <= 0)
+        // A followed list selects nothing, so neither the account's unsatisfied slots nor `max_active_downloads` limit it.
+        var followed = list.Followed;
+        long budget = int.MaxValue;
+        if (!followed)
         {
-            var explanation = SelectionBudget.Explain(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
-            _logger.LogInformation(
-                "{Books}, nothing searched, this run's limit is 0 selections ({BudgetExplanation})",
-                Books(books.Count, bookmarks), explanation);
-            return new ListRunSummary(0, 0, books.Count, 0, _dryRun, unreadableLines, bookmarks);
+            var account = await mamClient.GetAccountStateAsync(cancellationToken);
+            unsatBuffer = list.UnsatBuffer ?? unsatBuffer;
+            var currentActive = list.MaxActiveDownloads is null
+                ? 0
+                : await SelectionQueue.ActiveForGrabberAsync(dbContext, grabberName, cancellationToken: cancellationToken);
+            budget = SelectionBudget.Compute(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
+            if (budget <= 0)
+            {
+                var explanation = SelectionBudget.Explain(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
+                _logger.LogInformation(
+                    "{Books}, nothing searched, this run's limit is 0 selections ({BudgetExplanation})",
+                    Books(books.Count, bookmarks), explanation);
+                return new ListRunSummary(0, 0, books.Count, 0, _dryRun, unreadableLines, bookmarks);
+            }
         }
 
         var selected = 0;
         var failed = 0;
         var searched = 0;
         var errors = await ItemErrors.LoadAsync(dbContext, list.ErrorStage, _dryRun, cancellationToken);
-        foreach (var item in items.Where(i => i.RemovedAt is null && i.MarkedDoneAt is null).OrderBy(i => i.Position))
+        // A book done because its preferred format was found while the list was followed is still selected once the
+        // list is auto.
+        foreach (var item in items.Where(i => i.RemovedAt is null && (i.MarkedDoneAt is null || (!list.Followed && HasFound(i)))).OrderBy(i => i.Position))
         {
             if (selected >= budget)
             {
@@ -128,6 +140,7 @@ public sealed class ListImporter(
                         : await ProcessItemAsync(list, name, grabberName, grabFilters, item, ignoreTorrents, (int)(budget - selected), cancellationToken);
                     selected += outcome.Selected;
                     searched += outcome.Searched ? 1 : 0;
+                    LeaveOutTheOtherFormat(list, item);
                 },
                 markFailed: null,
                 cancellationToken);
@@ -138,11 +151,21 @@ public sealed class ListImporter(
             }
         }
 
+        // A followed list's count is of the torrents found.
+        var verb = (followed, _dryRun) switch
+        {
+            (true, true) => "would have been found (dry run)",
+            (true, false) => "found",
+            (false, true) => "would have been selected (dry run)",
+            _ => "selected",
+        };
         _logger.LogInformation(
             "{Books}, {Searched} {SearchedVerb}, {Selected} {Verb}{Failures}",
-            Books(books.Count, bookmarks), searched, bookmarks ? "looked at" : "searched on MAM", selected, _dryRun ? "would have been selected (dry run)" : "selected",
+            Books(books.Count, bookmarks), searched, bookmarks ? "looked at" : "searched on MAM", selected, verb,
             failed == 0 ? string.Empty : $", {failed} failed");
-        return new ListRunSummary(selected, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks);
+        return followed
+            ? new ListRunSummary(0, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks, Found: selected, Followed: true)
+            : new ListRunSummary(selected, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks);
     }
 
     private static string ErrorKey(ListItemEntity item) => ErrorLog.ListItemKey(item.ListId, item.ExternalId);
@@ -249,7 +272,8 @@ public sealed class ListImporter(
     /// </summary>
     private async Task ReopenLostSidesAsync(ListDefinition list, string name, List<ListItemEntity> items, CancellationToken cancellationToken)
     {
-        var active = items.Where(i => i.RemovedAt is null && i.MarkedDoneAt is null).ToList();
+        // A book done because its preferred format was had is looked at too: with that format gone, it is no longer done.
+        var active = items.Where(i => i.RemovedAt is null).ToList();
         var mamIds = active
             .SelectMany(i => new[] { (i.AudioStatus, i.AudioMamId), (i.EbookStatus, i.EbookMamId) })
             .Where(side => side.Item1 is ListItemSideStatus.Selected or ListItemSideStatus.Existing && side.Item2 is not null)
@@ -316,6 +340,11 @@ public sealed class ListImporter(
                 }
 
                 (item.LastSearchedAt, item.MissingSince) = (null, null);
+                if (list.PreferFormat == side)
+                {
+                    item.MarkedDoneAt = null;
+                }
+
                 _logger.LogInformation(
                     "\"{Title}\": the {Format} {What} MAM torrent {MamId} is gone; searching for it again",
                     item.BookTitle, side == FilterMainType.Audio ? "audiobook" : "ebook",
@@ -376,7 +405,11 @@ public sealed class ListImporter(
         }
 
         var now = _time.GetUtcNow();
-        if ((!needAudio && !needEbook) || !ListSearchSchedule.IsDue(item.LastSearchedAt, item.MissingSince, now))
+        // A side found while the list was followed is selected on the first run after it is switched to auto, whenever it
+        // was last searched.
+        var foundToSelect = !list.Followed
+            && ((needAudio && item.AudioStatus == ListItemSideStatus.Found) || (needEbook && item.EbookStatus == ListItemSideStatus.Found));
+        if ((!needAudio && !needEbook) || (!foundToSelect && !ListSearchSchedule.IsDue(item.LastSearchedAt, item.MissingSince, now)))
         {
             return (0, false);
         }
@@ -584,6 +617,16 @@ public sealed class ListImporter(
             return 0;
         }
 
+        if (list.Followed)
+        {
+            // Listed to be looked at; the Download button selects it, at the cost it has then.
+            SetSide(item, side, ListItemSideStatus.Found, winner.Payload.MamId);
+            _logger.Log(
+                Detail(), "\"{Title}\": {Format} MAM torrent {MamId} found, to be looked at on the list's page",
+                item.BookTitle, format, winner.Payload.MamId);
+            return 1;
+        }
+
         var outcome = await selectionRunner.ProcessCandidateAsync(
             winner.Payload, winner.Metadata, ignoreTorrents, grab!.Cost, placement: list.Placement, grabberName: grabberName,
             dryRun: _dryRun, cancellationToken: cancellationToken);
@@ -706,7 +749,20 @@ public sealed class ListImporter(
 
     private void SetSide(ListItemEntity item, FilterMainType side, string status, long? mamId)
     {
+        var (oldStatus, oldMamId) = side == FilterMainType.Audio ? (item.AudioStatus, item.AudioMamId) : (item.EbookStatus, item.EbookMamId);
+        if (status == ListItemSideStatus.Found && oldStatus == status && oldMamId == mamId)
+        {
+            return; // found again: it keeps the time it was first found
+        }
+
         var now = _time.GetUtcNow();
+        // Had in the preferred format, the book needs no more searching: it is marked done, as by hand. Only when the
+        // format comes to be had, so a book done and then undone by hand stays undone.
+        if (ListItemSideStatus.IsHadInPreferredFormat(item.PreferFormat, side.ToString(), status) && oldStatus != status)
+        {
+            (item.MarkedDoneAt, item.MissingSince) = (item.MarkedDoneAt ?? now, null);
+        }
+
         if (side == FilterMainType.Audio)
         {
             (item.AudioStatus, item.AudioMamId, item.AudioAt) = (status, mamId, now);
@@ -716,6 +772,31 @@ public sealed class ListImporter(
             (item.EbookStatus, item.EbookMamId, item.EbookAt) = (status, mamId, now);
         }
     }
+
+    /// <summary>
+    /// With the book had in its preferred format, the other format is never wanted: set so at once, as the book is then
+    /// done and not looked at again.
+    /// </summary>
+    private void LeaveOutTheOtherFormat(ListDefinition list, ListItemEntity item)
+    {
+        if (list.PreferFormat is not { } preferred
+            || !ListItemSideStatus.IsHadInPreferredFormat(item.PreferFormat, preferred.ToString(), preferred == FilterMainType.Audio ? item.AudioStatus : item.EbookStatus))
+        {
+            return;
+        }
+
+        var other = preferred == FilterMainType.Audio ? FilterMainType.Ebook : FilterMainType.Audio;
+        var (allowed, status, mamId) = other == FilterMainType.Audio
+            ? (item.AllowAudio, item.AudioStatus, item.AudioMamId)
+            : (item.AllowEbook, item.EbookStatus, item.EbookMamId);
+        if (allowed && !ListItemSideStatus.IsResolved(status) && status != ListItemSideStatus.Found)
+        {
+            SetSide(item, other, ListItemSideStatus.NotWanted, mamId);
+        }
+    }
+
+    private static bool HasFound(ListItemEntity item) =>
+        item.AudioStatus == ListItemSideStatus.Found || item.EbookStatus == ListItemSideStatus.Found;
 
     private static bool AllowsSide(CategoryFilter categories, FilterMainType side)
     {

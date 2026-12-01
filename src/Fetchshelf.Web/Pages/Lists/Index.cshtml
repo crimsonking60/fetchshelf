@@ -14,15 +14,24 @@
 else
 {
     <table id="configured-lists">
-        <thead><tr><th>List</th><th>Source</th><th>Books</th><th>Missing a format</th><th>Last read</th></tr></thead>
+        <thead><tr><th>List</th><th>Source</th><th>Mode</th><th>Books</th><th>Missing a format</th><th>To look at</th><th>Last read</th></tr></thead>
         <tbody>
             @foreach (var list in Model.ConfiguredLists)
             {
                 <tr>
                     <td><a asp-page="/Lists/Detail" asp-route-id="@list.Id">@list.Name</a></td>
                     <td>@list.Source</td>
+                    <td class="list-mode">@(list.Followed ? "Followed" : "Auto")</td>
                     <td>@list.Books</td>
                     <td>@list.Missing</td>
+                    <td class="list-to-look-at">@if (list.ToLookAt > 0)
+                    {
+                        <a asp-page="/Lists/Detail" asp-route-id="@list.Id" asp-route-Show="@Fetchshelf.Web.Pages.Lists.DetailModel.ShowFound">@list.ToLookAt</a>
+                    }
+                    else
+                    {
+                        @list.ToLookAt
+                    }</td>
                     <td><local-time value="list.UpdatedAt" empty="never" /></td>
                 </tr>
             }

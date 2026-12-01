@@ -30,6 +30,10 @@ public sealed class BulkOperationWorker(BulkOperationQueue queue, IServiceScopeF
                     {
                         await scope.ServiceProvider.GetRequiredService<FindsBulkRunner>().RunAsync(operation, stop.Token);
                     }
+                    else if (operation.Page == BulkOperationPage.ListItems)
+                    {
+                        await scope.ServiceProvider.GetRequiredService<ListItemsBulkRunner>().RunAsync(operation, stop.Token);
+                    }
                     else
                     {
                         await scope.ServiceProvider.GetRequiredService<BulkActionRunner>().RunAsync(operation, stop.Token);

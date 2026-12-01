@@ -1,13 +1,16 @@
 using System.Globalization;
 using System.Text.Json;
+using Fetchshelf.Clients.Mam;
 using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Catalog;
+using Fetchshelf.Core.Jobs;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data;
 using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Entities;
 using Fetchshelf.Web.Catalog;
+using Fetchshelf.Web.Jobs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -16,11 +19,32 @@ namespace Fetchshelf.Web.Pages.Lists;
 
 /// <summary>
 /// One list's books in the list's own order, with what was found for each format, a filter for books still missing
-/// a format, and Mark done / Undo. A format in the library links to the book on the Books page.
+/// a format, and Stop searching / Enable search again (marking the book done, or not). A format in the library links to the book on the Books page. A format found by a
+/// followed list, or too dear for its grab blocks, has <b>Download</b> and <b>Wedge download</b>, a found one
+/// <b>Dismiss</b>, and the ticked formats get the same in the background (<see cref="ListItemsBulkRunner"/>).
 /// </summary>
-public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings settings, BookCatalogCache catalogCache) : PageModel
+public class DetailModel(
+    FetchshelfDbContext dbContext,
+    FetchshelfSettings settings,
+    BookCatalogCache catalogCache,
+    IJobRegistry jobRegistry,
+    FormatPreferenceLists formatPreferenceLists,
+    MamClientOptions mamOptions,
+    ILogger<DetailModel> logger) : PageModel
 {
-    /// <summary>"any", "audio" or "ebook" to show only books still missing that format; empty for all.</summary>
+    /// <summary><see cref="Show"/>'s value for the books with a format found, waiting to be downloaded or dismissed.</summary>
+    public const string ShowFound = "found";
+
+    [TempData]
+    public string? Message { get; set; }
+
+    [TempData]
+    public bool MessageIsError { get; set; }
+
+    /// <summary>
+    /// "any", "audio" or "ebook" to show only books still missing that format, <see cref="ShowFound"/> for those with a
+    /// format to look at; empty for all.
+    /// </summary>
     [BindProperty(SupportsGet = true)]
     public string? Show { get; set; }
 
@@ -49,6 +73,19 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
     /// <summary>A configured file list's `path`.</summary>
     public string? FilePath { get; private set; }
 
+    /// <summary>Whether the list is configured with `mode = "follow"`: what it finds is listed here, not selected.</summary>
+    public bool IsFollowed { get; private set; }
+
+    /// <summary>Whether a book shown has a format that can be ticked: one to download, or a dismissed one.</summary>
+    public bool AnyTickable => Items.Any(i => new[] { i.Audio, i.Ebook }.Any(side => side is { CanDownload: true } or { CanUndoDismiss: true }));
+
+    /// <summary>The bulk operations this list's page queued, shown above the books while they run and until dismissed.</summary>
+    public BulkOperationsViewModel BulkOperations => new(BulkQueue.ShownForList(ListId), "/Lists/Detail", ListId);
+
+    private BulkOperationQueue BulkQueue => HttpContext.RequestServices.GetRequiredService<BulkOperationQueue>();
+
+    private ListService? ListService => HttpContext.RequestServices.GetService<ListService>();
+
     public IReadOnlyList<ListItemViewModel> Items { get; private set; } = [];
 
     public int TotalCount { get; private set; }
@@ -76,6 +113,7 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
         IsFile = listType == "File";
         IsBookmarks = listType == ListDefinition.BookmarksListType;
         FilePath = configured?.FilePath;
+        IsFollowed = configured?.Followed == true;
         PageSize = PageSizeCookie.Apply(HttpContext, "lists", PageSize);
 
         var entities = await dbContext.ListItems.AsNoTracking().Where(i => i.ListId == id).ToListAsync();
@@ -86,6 +124,7 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
                 "any" => Missing(i.AllowAudio, i.AudioStatus, i) || Missing(i.AllowEbook, i.EbookStatus, i),
                 "audio" => Missing(i.AllowAudio, i.AudioStatus, i),
                 "ebook" => Missing(i.AllowEbook, i.EbookStatus, i),
+                ShowFound => HasFound(i),
                 _ => true,
             })
             .OrderBy(i => i.RemovedAt is not null)
@@ -103,6 +142,157 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
     public Task<IActionResult> OnPostMarkDoneAsync(string id, string externalId) => SetDoneAsync(id, externalId, DateTimeOffset.UtcNow);
 
     public Task<IActionResult> OnPostUndoDoneAsync(string id, string externalId) => SetDoneAsync(id, externalId, null);
+
+    /// <summary>
+    /// Selects the torrent found for one format of the book (<paramref name="side"/>: "audio" or "ebook"), as a find's
+    /// Download does, and starts the Download job when `download_after_selection` is on.
+    /// </summary>
+    public async Task<IActionResult> OnPostDownloadAsync(string id, string externalId, string side, bool wedge)
+    {
+        if (ListService is not { } listService || SideOf(side) is not { } format)
+        {
+            return NotFound();
+        }
+
+        id = ListIdOf(id);
+        try
+        {
+            var result = await listService.DownloadAsync(id, externalId, format, wedge, HttpContext.RequestAborted);
+            if (result.Outcome is { } outcome && result.Metadata is { } metadata)
+            {
+                var started = outcome.IsSelected() && StartDownload();
+                Message = SelectionOutcomeMessages.Describe(outcome, metadata, formatPreferenceLists, started);
+                MessageIsError = !outcome.IsSelected();
+            }
+            else
+            {
+                (Message, MessageIsError) = (result.Problem, true);
+            }
+        }
+        catch (Exception ex) when (!(ex is OperationCanceledException && HttpContext.RequestAborted.IsCancellationRequested))
+        {
+            logger.LogWarning(ex, "Downloading list {ListId} book {ExternalId} failed", id, externalId);
+            (Message, MessageIsError) = ($"Download failed: {MamErrorDescriber.Describe(ex, mamOptions.Timeout)}", true);
+        }
+
+        return Back(id);
+    }
+
+    /// <summary>Puts a found format aside: the list's runs no longer search for it.</summary>
+    public async Task<IActionResult> OnPostDismissAsync(string id, string externalId, string side)
+    {
+        if (ListService is not { } listService || SideOf(side) is not { } format)
+        {
+            return NotFound();
+        }
+
+        id = ListIdOf(id);
+        await listService.DismissAsync(id, externalId, format);
+        return Back(id);
+    }
+
+    /// <summary>Puts a dismissed format back, found again or to be searched for.</summary>
+    public async Task<IActionResult> OnPostUndoDismissAsync(string id, string externalId, string side)
+    {
+        if (ListService is not { } listService || SideOf(side) is not { } format)
+        {
+            return NotFound();
+        }
+
+        id = ListIdOf(id);
+        await listService.UndoDismissAsync(id, externalId, format);
+        return Back(id);
+    }
+
+    /// <summary>
+    /// <b>Download</b>, <b>Wedge download</b>, <b>Dismiss</b> or <b>Undo dismiss</b> for the ticked formats
+    /// (<see cref="ListItemsBulkRunner.ItemId"/>), queued for <see cref="BulkOperationWorker"/>; the page comes back at
+    /// once and shows how it goes.
+    /// </summary>
+    public IActionResult OnPostBulk(string id, string bulkAction, List<string> selectedIds)
+    {
+        if (ListService is null)
+        {
+            return NotFound();
+        }
+
+        BulkAction? action = bulkAction switch
+        {
+            "download" => BulkAction.DownloadListItems,
+            "wedge" => BulkAction.WedgeDownloadListItems,
+            "dismiss" => BulkAction.DismissListItems,
+            "undo-dismiss" => BulkAction.UndoDismissListItems,
+            _ => null,
+        };
+        if (action is not { } queued)
+        {
+            return BadRequest();
+        }
+
+        id = ListIdOf(id);
+        var ids = selectedIds.Where(i => ListItemsBulkRunner.ParseItemId(i) is not null).Distinct(StringComparer.Ordinal).ToList();
+        if (ids.Count == 0)
+        {
+            (Message, MessageIsError) = ("Tick one or more books first.", true);
+        }
+        else
+        {
+            BulkQueue.Enqueue(queued, ids, origin: id);
+        }
+
+        return Back(id);
+    }
+
+    /// <summary>The panel of bulk operations, which polls itself here while one runs or waits.</summary>
+    public PartialViewResult OnGetBulkOperations(string id)
+    {
+        ListId = ListIdOf(id);
+        return Partial("_BulkOperationsPartial", BulkOperations);
+    }
+
+    /// <summary>Cancels a bulk operation: it stops after the book it is on.</summary>
+    public IActionResult OnPostCancelBulk(string id, int operationId)
+    {
+        BulkQueue.Cancel(operationId);
+        return BulkPanelOrPage(id);
+    }
+
+    /// <summary>Hides an ended bulk operation.</summary>
+    public IActionResult OnPostDismissBulk(string id, int operationId)
+    {
+        BulkQueue.Dismiss(operationId);
+        return BulkPanelOrPage(id);
+    }
+
+    private IActionResult BulkPanelOrPage(string id) => Request.Headers.ContainsKey("HX-Request") ? OnGetBulkOperations(id) : Back(ListIdOf(id));
+
+    /// <summary>"audio" or "ebook" as the format; null for anything else.</summary>
+    private static FilterMainType? SideOf(string? side) => side switch
+    {
+        "audio" => FilterMainType.Audio,
+        "ebook" => FilterMainType.Ebook,
+        _ => null,
+    };
+
+    /// <summary>Back to the list's page, with its filters and page.</summary>
+    private RedirectToPageResult Back(string id)
+    {
+        var values = RouteValues();
+        values["id"] = id;
+        values[nameof(PageNumber)] = PageNumber.ToString(CultureInfo.InvariantCulture);
+        return RedirectToPage(values.ToDictionary(v => v.Key, v => (object?)v.Value));
+    }
+
+    private bool StartDownload()
+    {
+        if (!settings.DownloadAfterSelection || jobRegistry.Get(JobNames.Download) is null)
+        {
+            return false;
+        }
+
+        _ = jobRegistry.TriggerOrQueueAsync(JobNames.Download, JobTrigger.Manual, CancellationToken.None);
+        return true;
+    }
 
     /// <summary>Has the list's next run search MAM for the book, whenever it was last searched.</summary>
     public Task<IActionResult> OnPostSearchAgainAsync(string id, string externalId) => ChangeAsync(id, externalId, item => item.LastSearchedAt = null);
@@ -158,6 +348,11 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
     private static bool Missing(bool allowed, string? status, ListItemEntity item) =>
         allowed && item.MarkedDoneAt is null && !ListItemSideStatus.IsResolved(status);
 
+    /// <summary>Whether a format of the book was found and waits to be downloaded or dismissed.</summary>
+    internal static bool HasFound(ListItemEntity item) =>
+        item.RemovedAt is null
+        && ((item.AllowAudio && item.AudioStatus == ListItemSideStatus.Found) || (item.AllowEbook && item.EbookStatus == ListItemSideStatus.Found));
+
     private async Task<Dictionary<long, string>> TorrentIdsByMamIdAsync(IEnumerable<ListItemEntity> items)
     {
         var mamIds = items.SelectMany(i => new[] { i.AudioMamId, i.EbookMamId }).OfType<long>().Distinct().ToList();
@@ -200,8 +395,8 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
             BookUrl = entity.BookUrl,
             MamSearchUrl = $"/?Q={Uri.EscapeDataString(ListMamQueryBuilder.Build(entity.BookTitle, authors))}",
             TorrentDetailsUrl = isBookmark ? $"/search/{Uri.EscapeDataString(entity.ExternalId)}" : null,
-            Audio = entity.AllowAudio ? Side(entity.AudioStatus, entity.AudioMamId, "audiobook", torrentIds, BookLink(FilterMainType.Audio)) : null,
-            Ebook = entity.AllowEbook ? Side(entity.EbookStatus, entity.EbookMamId, "ebook", torrentIds, BookLink(FilterMainType.Ebook)) : null,
+            Audio = entity.AllowAudio ? Side(entity, FilterMainType.Audio, entity.AudioStatus, entity.AudioMamId, torrentIds, BookLink(FilterMainType.Audio)) : null,
+            Ebook = entity.AllowEbook ? Side(entity, FilterMainType.Ebook, entity.EbookStatus, entity.EbookMamId, torrentIds, BookLink(FilterMainType.Ebook)) : null,
             MarkedDone = entity.MarkedDoneAt is not null,
             Removed = entity.RemovedAt is not null,
             CanSearchAgain = !isBookmark && entity.LastSearchedAt is not null && entity.RemovedAt is null
@@ -213,17 +408,39 @@ public class DetailModel(FetchshelfDbContext dbContext, FetchshelfSettings setti
         };
     }
 
+    /// <param name="entity">The book.</param>
+    /// <param name="side">The format.</param>
+    /// <param name="status">The format's status.</param>
+    /// <param name="mamId">The torrent last seen for the format.</param>
+    /// <param name="torrentIds">Recorded torrents' ids by MAM id.</param>
     /// <param name="bookLink">The book's page on the Books page, when the format is in the library; else its torrent's page is linked.</param>
-    private static ListItemSideViewModel Side(string? status, long? mamId, string format, Dictionary<long, string> torrentIds, string? bookLink)
+    private static ListItemSideViewModel Side(
+        ListItemEntity entity, FilterMainType side, string? status, long? mamId, Dictionary<long, string> torrentIds, string? bookLink)
     {
+        var format = side == FilterMainType.Audio ? "audiobook" : "ebook";
         var torrentLink = bookLink
             ?? (mamId is { } id && torrentIds.TryGetValue(id, out var torrentId) ? $"/torrents/{Uri.EscapeDataString(torrentId)}" : null);
+        // Download, Dismiss and Undo dismiss for a book still on the list, done or not: one done as it was found in its
+        // preferred format is still to be downloaded.
+        var open = entity.RemovedAt is null;
+        var actions = new ListItemSideViewModel(string.Empty, null)
+        {
+            Side = side == FilterMainType.Audio ? "audio" : "ebook",
+            ItemId = ListItemsBulkRunner.ItemId(side, entity.ExternalId),
+            CanDownload = open && ListItemSideStatus.CanDownload(status) && mamId is not null,
+            CanDismiss = open && status == ListItemSideStatus.Found,
+            CanUndoDismiss = open && status == ListItemSideStatus.Dismissed,
+            // The torrent's details on the Search page, for one to look at before downloading it.
+            DetailsLink = ListItemSideStatus.CanDownload(status) && mamId is { } found ? $"/search/{found.ToString(CultureInfo.InvariantCulture)}" : null,
+        };
         return status switch
         {
+            ListItemSideStatus.Found => actions with { Text = "Found on MAM" },
+            ListItemSideStatus.Dismissed => actions with { Text = "Dismissed" },
+            ListItemSideStatus.Wanted => actions with { Text = "On MAM, but it costs more than the list's grab blocks allow" },
             null => new("Not searched for yet", null),
             ListItemSideStatus.Existing => new("In the library", torrentLink),
             ListItemSideStatus.Selected => torrentLink is null ? new("Selected for download", "/Queue") : new("In the library", torrentLink),
-            ListItemSideStatus.Wanted => new("On MAM, but it costs more than the list's grab blocks allow", null),
             ListItemSideStatus.NotWanted => new($"Not wanted: the list prefers the other format to the {format}", null),
             ListItemSideStatus.NotFound => new("Not found on MAM", null),
             ListItemSideStatus.NoGrabBlock => new("On MAM, but none of the list's grab blocks' filters takes it", null),

@@ -162,6 +162,42 @@ public sealed class DataUpgradeTests : IDisposable
     }
 
     [Fact]
+    public void Migrate_DatabaseAtDataVersion5_MarksListBooksHadInTheirPreferredFormatDone()
+    {
+        using (var old = CreateContext())
+        {
+            DatabaseMigrator.Migrate(old);
+            ListItemEntity Item(string id, string? prefer, string? audio, string? ebook) => new()
+            {
+                ListId = "hardcover:status:want_to_read",
+                ExternalId = id,
+                BookTitle = $"Book {id}",
+                AuthorsJson = "[]",
+                PreferFormat = prefer,
+                AudioStatus = audio,
+                EbookStatus = ebook,
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
+            old.ListItems.AddRange(
+                Item("selected", "Audio", ListItemSideStatus.Selected, ListItemSideStatus.NotWanted),
+                Item("found", "Ebook", null, ListItemSideStatus.Found),
+                Item("other-format", "Audio", ListItemSideStatus.NotFound, ListItemSideStatus.Selected),
+                Item("no-preference", null, ListItemSideStatus.Selected, ListItemSideStatus.Selected));
+            old.SaveChanges();
+            old.Database.ExecuteSqlRaw("PRAGMA user_version = 5;");
+        }
+
+        var messages = new List<string>();
+        using var context = CreateContext();
+        DatabaseMigrator.Migrate(context, log: messages.Add);
+
+        var done = context.ListItems.AsNoTracking().Where(i => i.MarkedDoneAt != null).Select(i => i.ExternalId).OrderBy(id => id).ToList();
+        Assert.Equal(["found", "selected"], done);
+        Assert.Contains("Marked 2 list books done, as they are had in their list's preferred format", messages);
+        Assert.Equal(DatabaseMigrator.CurrentDataVersion, DatabaseMigrator.ReadDataVersion(context));
+    }
+
+    [Fact]
     public void Migrate_DatabaseAtDataVersion1_ReadsTheMetadataJson_WithoutWritingItBack()
     {
         SeedVersion1Database();

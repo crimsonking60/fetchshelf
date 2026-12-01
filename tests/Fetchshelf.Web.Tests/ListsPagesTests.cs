@@ -92,7 +92,7 @@ public class ListsPagesTests
         var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/Lists"));
 
         var configured = html[html.IndexOf("id=\"configured-lists\"", StringComparison.Ordinal)..html.IndexOf("id=\"inactive-lists\"", StringComparison.Ordinal)];
-        Assert.Matches(@"Wishlist</a></td>\s*<td>Hardcover</td>\s*<td>2</td>\s*<td>1</td>", configured);
+        Assert.Matches(@"Wishlist</a></td>\s*<td>Hardcover</td>\s*<td class=""list-mode"">Auto</td>\s*<td>2</td>\s*<td>1</td>", configured);
         Assert.Contains("Old list", html[html.IndexOf("id=\"inactive-lists\"", StringComparison.Ordinal)..]);
     }
 
@@ -301,7 +301,7 @@ public class ListsPagesTests
         var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Lists"));
 
         Assert.Contains(">Lists</a>", home);
-        Assert.Matches(@"Goodreads</a></td>\s*<td>File lists/export.csv</td>\s*<td>0</td>", html);
+        Assert.Matches(@"Goodreads</a></td>\s*<td>File lists/export.csv</td>\s*<td class=""list-mode"">Auto</td>\s*<td>0</td>", html);
     }
 
     [Fact]
@@ -384,7 +384,7 @@ public class ListsPagesTests
         var index = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Lists"));
         var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync($"/Lists/Detail/{Uri.EscapeDataString("mam:bookmarks")}"));
 
-        Assert.Matches(@"Bookmarks</a></td>\s*<td>MAM bookmarks</td>\s*<td>1</td>", index);
+        Assert.Matches(@"Bookmarks</a></td>\s*<td>MAM bookmarks</td>\s*<td class=""list-mode"">Auto</td>\s*<td>1</td>", index);
         Assert.Contains("the torrents bookmarked on MAM", html);
         Assert.Contains("Last read from MAM", html);
         Assert.Contains("<a href=\"/search/11\">Torrent details</a>", html);
@@ -393,5 +393,205 @@ public class ListsPagesTests
         Assert.DoesNotContain("Search again", html);
         Assert.Contains("none of the list's grab blocks' filters takes it", html);
         Assert.DoesNotContain("Ebook:", html);
+    }
+
+    private const string FollowedConfigToml = """
+        mam_id = ""
+
+        [hardcover]
+        token = "hc-token"
+
+        [[hardcover_list]]
+        name = "Wishlist"
+        status = "want_to_read"
+        mode = "follow"
+
+        [[hardcover_list.grab]]
+        """;
+
+    private static string DetailUrl => $"/Lists/Detail/{Uri.EscapeDataString(ListId)}";
+
+    /// <summary>A book with its audiobook found (MAM id 11) and its ebook dismissed (MAM id 12).</summary>
+    private static ListItemEntity FoundItem(string externalId, string title, int position = 0)
+    {
+        var item = Item(externalId, title, position);
+        (item.AudioStatus, item.AudioMamId) = (ListItemSideStatus.Found, 11);
+        (item.EbookStatus, item.EbookMamId) = (ListItemSideStatus.Dismissed, 12);
+        return item;
+    }
+
+    private static string Token(string html) =>
+        System.Text.RegularExpressions.Regex.Match(html, @"name=""__RequestVerificationToken"" type=""hidden"" value=""([^""]+)""").Groups[1].Value;
+
+    [Fact]
+    public async Task Index_ShowsAFollowedListsMode_AndItsBooksToLookAt()
+    {
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
+        await SeedAsync(fixture, FoundItem("1", "Dune"), Item("2", "Dune Messiah"));
+
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/Lists"));
+
+        Assert.Contains("<td class=\"list-mode\">Followed</td>", html);
+        Assert.Matches(@"<td class=""list-to-look-at"">\s*<a href=""[^""]*Show=found"">1</a>", html);
+    }
+
+    [Fact]
+    public async Task Detail_AFoundFormat_HasItsButtonsAndTickBox_AndADismissedOneUndo()
+    {
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
+        await SeedAsync(fixture, FoundItem("1", "Dune"));
+
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync(DetailUrl));
+
+        Assert.Contains("id=\"list-followed\"", html);
+        var audio = html[html.IndexOf("data-side=\"audio\"", StringComparison.Ordinal)..html.IndexOf("data-side=\"ebook\"", StringComparison.Ordinal)];
+        Assert.Contains("Found on MAM", audio);
+        Assert.Contains("href=\"/search/11\"", audio);
+        Assert.Contains("form=\"bulk-list\" name=\"selectedIds\" value=\"audio:1\"", audio);
+        Assert.Contains(">Download</button>", audio);
+        Assert.Contains(">Wedge\u00a0download</button>", audio);
+        Assert.Contains(">Dismiss</button>", audio);
+        var ebook = html[html.IndexOf("data-side=\"ebook\"", StringComparison.Ordinal)..];
+        Assert.Contains("Dismissed", ebook);
+        Assert.Contains("value=\"ebook:1\"", ebook);
+        Assert.Contains(">Undo dismiss</button>", ebook);
+        Assert.DoesNotContain(">Download</button>", ebook[..ebook.IndexOf("</div>", StringComparison.Ordinal)]);
+        Assert.Contains("<form id=\"bulk-list\"", html);
+    }
+
+    [Fact]
+    public async Task Detail_ABookDoneAsItWasFoundInItsPreferredFormat_StillHasDownload_AndIsToLookAt()
+    {
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
+        var item = FoundItem("1", "Dune");
+        (item.PreferFormat, item.MarkedDoneAt) = ("Audio", DateTimeOffset.UtcNow);
+        await SeedAsync(fixture, item);
+        var client = fixture.CreateClient();
+
+        var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync($"{DetailUrl}?Show=found"));
+        var lists = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Lists"));
+
+        Assert.Contains("(not searched for)", html);
+        var audio = html[html.IndexOf("data-side=\"audio\"", StringComparison.Ordinal)..html.IndexOf("data-side=\"ebook\"", StringComparison.Ordinal)];
+        Assert.Contains(">Download</button>", audio);
+        Assert.Matches(@"<td class=""list-to-look-at"">\s*<a href=""[^""]*Show=found"">1</a>", lists);
+    }
+
+    [Fact]
+    public async Task Detail_ToLookAt_ShowsOnlyBooksWithAFoundFormat()
+    {
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
+        await SeedAsync(fixture, FoundItem("1", "Dune"), Item("2", "Dune Messiah", position: 1));
+
+        var html = await fixture.CreateClient().GetStringAsync($"{DetailUrl}?Show=found");
+
+        Assert.Contains("Dune", html);
+        Assert.DoesNotContain("Dune Messiah", html);
+    }
+
+    [Fact]
+    public async Task Dismiss_AndUndoDismiss_ChangeTheFormat_AndComeBack()
+    {
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
+        await SeedAsync(fixture, FoundItem("1", "Dune"));
+        var client = fixture.CreateNoRedirectClient();
+        var token = Token(await client.GetStringAsync($"{DetailUrl}?Show=found"));
+        var form = new Dictionary<string, string> { ["externalId"] = "1", ["side"] = "audio", ["__RequestVerificationToken"] = token };
+
+        using var dismissed = await client.PostAsync($"{DetailUrl}?handler=Dismiss&Show=found", new FormUrlEncodedContent(form));
+        Assert.Equal(HttpStatusCode.Redirect, dismissed.StatusCode);
+        Assert.Contains("Show=found", dismissed.Headers.Location!.ToString());
+        Assert.Equal(ListItemSideStatus.Dismissed, (await ReadItemAsync(fixture, "1")).AudioStatus);
+
+        using var undone = await client.PostAsync($"{DetailUrl}?handler=UndoDismiss", new FormUrlEncodedContent(form));
+        Assert.Equal(ListItemSideStatus.Found, (await ReadItemAsync(fixture, "1")).AudioStatus);
+    }
+
+    [Fact]
+    public async Task Bulk_DismissesTheTickedFormats_InTheBackground()
+    {
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
+        await SeedAsync(fixture, FoundItem("1", "Dune"), FoundItem("2", "Dune Messiah", position: 1));
+        using var client = fixture.CreateClient();
+        var token = Token(await client.GetStringAsync(DetailUrl));
+        using var content = new FormUrlEncodedContent(
+        [
+            new("__RequestVerificationToken", token),
+            new("bulkAction", "dismiss"),
+            new("selectedIds", "audio:1"),
+            new("selectedIds", "audio:2"),
+        ]);
+
+        var response = await client.PostAsync($"{DetailUrl}?handler=Bulk", content);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var after = await WhenBulkEndedAsync(client, DetailUrl);
+
+        Assert.Contains("Dismissed 2 books.", after);
+        Assert.Equal(ListItemSideStatus.Dismissed, (await ReadItemAsync(fixture, "1")).AudioStatus);
+        Assert.Equal(ListItemSideStatus.Dismissed, (await ReadItemAsync(fixture, "2")).AudioStatus);
+    }
+
+    [Fact]
+    public async Task Bulk_UndoDismiss_CountsOnlyTheFormatsThatWereDismissed()
+    {
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
+        await SeedAsync(fixture, FoundItem("1", "Dune"));
+        using var client = fixture.CreateClient();
+        var token = Token(await client.GetStringAsync(DetailUrl));
+        using var content = new FormUrlEncodedContent(
+        [
+            new("__RequestVerificationToken", token),
+            new("bulkAction", "undo-dismiss"),
+            new("selectedIds", "audio:1"),
+            new("selectedIds", "ebook:1"),
+        ]);
+
+        await client.PostAsync($"{DetailUrl}?handler=Bulk", content);
+        var after = await WhenBulkEndedAsync(client, DetailUrl);
+
+        Assert.Contains("Put back 1 of 2 books.", after);
+        Assert.Contains("Dune (audiobook): it was not dismissed.", after);
+        Assert.Equal(ListItemSideStatus.Found, (await ReadItemAsync(fixture, "1")).EbookStatus);
+    }
+
+    [Theory]
+    [InlineData(false, "Searches MAM for the books on a Hardcover shelf or list and queues them for download.")]
+    [InlineData(true, "Searches MAM for the books on a Hardcover shelf or list and lists them on the list's page, to download by hand.")]
+    public async Task TheListsJob_IsDescribedByItsMode(bool followed, string description)
+    {
+        // Jobs are registered only with a MAM id; none runs on its own with search_interval = 0.
+        var config = (followed ? FollowedConfigToml : ConfigToml).Replace("mam_id = \"\"", "mam_id = \"test-mam-id\"\nsearch_interval = 0", StringComparison.Ordinal);
+        using var fixture = new FetchshelfWebAppFixture(config);
+        await fixture.CreateClient().GetStringAsync("/Jobs");
+
+        Assert.Equal(description, fixture.JobRegistry.Get("Wishlist")!.Description);
+    }
+
+    [Fact]
+    public async Task Bulk_WithNothingTicked_SaysSo()
+    {
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
+        await SeedAsync(fixture, FoundItem("1", "Dune"));
+        using var client = fixture.CreateClient();
+        var token = Token(await client.GetStringAsync(DetailUrl));
+
+        var response = await client.PostAsync($"{DetailUrl}?handler=Bulk",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["bulkAction"] = "download" }));
+
+        Assert.Contains("Tick one or more books first.", System.Net.WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()));
+    }
+
+    private static async Task<string> WhenBulkEndedAsync(HttpClient client, string page)
+    {
+        var html = await client.GetStringAsync(page);
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while ((html.Contains("data-state=\"waiting\"", StringComparison.Ordinal) || html.Contains("data-state=\"running\"", StringComparison.Ordinal))
+            && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(100);
+            html = await client.GetStringAsync(page);
+        }
+
+        return System.Net.WebUtility.HtmlDecode(html);
     }
 }

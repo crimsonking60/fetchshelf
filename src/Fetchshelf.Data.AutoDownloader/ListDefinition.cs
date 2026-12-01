@@ -36,6 +36,12 @@ public sealed record ListDefinition(string ListId, string DisplayName, string Li
     /// <summary>Restricted to <see cref="FilterMainType.Audio"/>/<see cref="FilterMainType.Ebook"/>.</summary>
     public FilterMainType? PreferFormat { get; init; }
 
+    /// <summary>Whether what is found is selected, or listed on the list's page to be downloaded or dismissed by hand.</summary>
+    public ListMode Mode { get; init; }
+
+    /// <summary>Whether the list is followed: found books are listed, not selected.</summary>
+    public bool Followed => Mode == ListMode.Follow;
+
     /// <summary>qBittorrent category for everything this list downloads.</summary>
     public string? Category { get; init; }
 
@@ -86,6 +92,7 @@ public sealed record ListDefinition(string ListId, string DisplayName, string Li
             MaxActiveDownloads = entry.MaxActiveDownloads,
             SearchInterval = entry.SearchInterval,
             DryRun = entry.DryRun,
+            Mode = entry.Mode,
         };
 
     /// <summary>
@@ -107,6 +114,7 @@ public sealed record ListDefinition(string ListId, string DisplayName, string Li
             MaxActiveDownloads = entry.MaxActiveDownloads,
             SearchInterval = entry.SearchInterval,
             DryRun = entry.DryRun,
+            Mode = entry.Mode,
             FilePath = entry.Path,
         };
     }
@@ -126,6 +134,7 @@ public sealed record ListDefinition(string ListId, string DisplayName, string Li
             MaxActiveDownloads = entry.MaxActiveDownloads,
             SearchInterval = entry.SearchInterval,
             DryRun = entry.DryRun,
+            Mode = entry.Mode,
         };
     }
 

@@ -275,7 +275,7 @@ Shows the lists Fetchshelf has read (Hardcover lists, list files and the MAM boo
 books each has. Sorted by name.
 
 Columns: `list_id`, `name`, `type`, `books`, `done`, `removed`, `added`, `updated`. `books` counts the books
-on the list now, `done` those marked done on the **Lists** page, `removed` those no longer on the list.
+on the list now, `done` those no longer searched for (**Stop searching** on the **Lists** page, or had in the list's preferred format), `removed` those no longer on the list.
 
 ### list-items
 
