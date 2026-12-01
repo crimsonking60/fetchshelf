@@ -41,5 +41,52 @@ public enum HardcoverReadingStatus
     DidNotFinish = 5,
 }
 
-/// <summary>One hit of Hardcover's book search: its title, authors and cover address, if any.</summary>
-public sealed record HardcoverSearchHit(string Title, IReadOnlyList<string> Authors, string? ImageUrl);
+/// <summary>
+/// One hit of Hardcover's book search: its title, authors and cover address, if any, and what a book lookup reads from it
+/// (<see cref="Lookup"/>), when the hit has it.
+/// </summary>
+public sealed record HardcoverSearchHit(string Title, IReadOnlyList<string> Authors, string? ImageUrl)
+{
+    /// <summary>The hit as a lookup result; null when it lacks its book id.</summary>
+    public HardcoverLookup? Lookup { get; init; }
+}
+
+/// <summary>One of a book's series as Hardcover gives it: the position a number (2.5), the details its text form ("0-3").</summary>
+public sealed record HardcoverLookupSeries(string Name, double? Position, string? Details);
+
+/// <summary>
+/// What Hardcover has about one book, for a book lookup: the book's (the work's) first publication year, description,
+/// series and genres, and the matched edition's pages and ISBN.
+/// </summary>
+public sealed record HardcoverLookup
+{
+    public required long Id { get; init; }
+
+    public required string Title { get; init; }
+
+    public string? Slug { get; init; }
+
+    public IReadOnlyList<string> Authors { get; init; } = [];
+
+    /// <summary>The book's <c>release_year</c>: its first publication, not the edition's.</summary>
+    public int? ReleaseYear { get; init; }
+
+    public string? Description { get; init; }
+
+    /// <summary>An anthology or an omnibus, as Hardcover marks it.</summary>
+    public bool? Compilation { get; init; }
+
+    /// <summary>The featured series, or the first when none is featured.</summary>
+    public IReadOnlyList<HardcoverLookupSeries> Series { get; init; } = [];
+
+    /// <summary>Hardcover's genres, the most used first.</summary>
+    public IReadOnlyList<string> Genres { get; init; } = [];
+
+    /// <summary>The matched edition's pages, else the book's.</summary>
+    public int? Pages { get; init; }
+
+    /// <summary>The matched edition's ISBN-13, else its ISBN-10.</summary>
+    public string? Isbn { get; init; }
+
+    public string? Url => Slug is null ? null : $"https://hardcover.app/books/{Uri.EscapeDataString(Slug)}";
+}

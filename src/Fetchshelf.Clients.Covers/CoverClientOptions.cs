@@ -10,6 +10,9 @@ public sealed class CoverClientOptions
 
     public Uri AudnexusBaseUrl { get; init; } = new("https://api.audnex.us/");
 
+    /// <summary>Open Library's book API, for book lookups (<see cref="OpenLibraryBooksClient"/>), apart from its cover host.</summary>
+    public Uri OpenLibraryApiBaseUrl { get; init; } = new("https://openlibrary.org/");
+
     /// <summary>
     /// Open Library allows about 100 cover lookups by ISBN per 5 minutes from one address, so one every 3 seconds.
     /// </summary>

@@ -48,6 +48,8 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
 
     public DbSet<StoppedSeriesEntity> StoppedSeries => Set<StoppedSeriesEntity>();
 
+    public DbSet<BookLookupEntity> BookLookups => Set<BookLookupEntity>();
+
     /// <summary>The people, series and genre rows the last save added for its torrents, dropped again if that save failed.</summary>
     internal List<object> PendingProjectionRows { get; } = [];
 
@@ -145,6 +147,12 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
             entity.HasOne<FollowEntity>().WithMany().HasForeignKey(f => f.FollowId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(f => new { f.FollowId, f.MamId }).IsUnique();
             entity.HasIndex(f => f.Status);
+        });
+
+        modelBuilder.Entity<BookLookupEntity>(entity =>
+        {
+            entity.HasKey(l => l.TorrentId);
+            entity.HasOne<TorrentEntity>().WithOne().HasForeignKey<BookLookupEntity>(l => l.TorrentId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<StoppedSeriesEntity>(entity =>

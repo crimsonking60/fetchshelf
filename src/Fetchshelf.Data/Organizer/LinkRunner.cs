@@ -956,6 +956,8 @@ public sealed class LinkRunner(
 
         var changed = await ApplyRefreshedMetadataAsync(existing, KeepLoneIssueNumber(existing, looked), cancellationToken);
         existing.CoverCheckedAt = null; // MAM's cover may have changed or come since: the next Link run tries again
+        // Looked up again with the new metadata, as it may now find another book, or one it didn't.
+        await BookLookupWriter.ForgetAsync(dbContext, torrentId, cancellationToken);
         if (changed && absClient is not null && existing.AbsId is not null)
         {
             await absClient.UpdateItemMetadataAsync(existing.AbsId, looked, cancellationToken);
@@ -1038,6 +1040,8 @@ public sealed class LinkRunner(
             }
 
             metadata = looked is null ? stored : HandEdits.KeepOver(stored, looked);
+            // Looked up again with the new metadata, as Refresh does.
+            await BookLookupWriter.ForgetAsync(dbContext, torrentId, cancellationToken);
         }
 
         // By the metadata it is linked with, refreshed or not: its genres pick among the libraries.

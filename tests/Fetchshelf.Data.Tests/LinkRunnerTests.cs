@@ -634,6 +634,8 @@ public sealed class LinkRunnerTests : IDisposable
             [torrent], new Dictionary<string, List<QBittorrentFile>> { ["hash1"] = [new() { Name = "book.m4b", Size = 4 }] });
         await runner.RunAsync(new QBittorrentConnection(), client);
 
+        context.BookLookups.Add(new BookLookupEntity { TorrentId = "hash1", Source = "Hardcover", CheckedAt = DateTimeOffset.UtcNow });
+        await context.SaveChangesAsync();
         var refreshLookup = new FakeMetadataLookup(originalMetadata with { Title = "Refreshed Title" });
         var refreshRunner = CreateRunner(context, refreshLookup, libraries);
 
@@ -642,6 +644,8 @@ public sealed class LinkRunnerTests : IDisposable
         Assert.Equal(RefreshOutcome.Changed, outcome);
         var updatedEvent = await context.Events.SingleAsync(e => e.Kind == EventKind.Updated);
         Assert.Contains("Refreshed Title", updatedEvent.FieldChangesJson);
+        // Looked up again with the new title.
+        Assert.Empty(context.BookLookups);
     }
 
     [Theory]

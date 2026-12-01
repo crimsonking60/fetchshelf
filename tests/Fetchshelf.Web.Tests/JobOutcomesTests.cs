@@ -183,6 +183,15 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void Link_WithLookups_SaysHowManyWereLookedUpAndFound()
+    {
+        var outcome = JobOutcomes.Link(new LinkRunSummary(2, 0), lookups: new Data.Organizer.BookLookupRunSummary(Found: 7, NotFound: 3, Waiting: 40));
+
+        Assert.Equal("2 torrents linked; 10 books looked up, 7 found, 40 more in the next runs", outcome.Summary);
+        Assert.Equal((7, 3, 40), (outcome.Counts!["lookups_found"], outcome.Counts["lookups_not_found"], outcome.Counts["lookups_waiting"]));
+    }
+
+    [Fact]
     public void List_WithNoRoom_SaysNothingWasSearched_AndWhy()
     {
         var outcome = JobOutcomes.List(new ListRunSummary(0, 0, Books: 93, Note: "this run's limit is 0 selections (unsatisfied-snatch slots: 200 allowed - 162 in use - unsat_buffer 40)"));

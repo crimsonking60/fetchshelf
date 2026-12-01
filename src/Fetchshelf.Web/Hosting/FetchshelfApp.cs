@@ -57,6 +57,7 @@ public static class FetchshelfApp
             .AddAudiobookshelf(settings)
             .AddHardcover(settings)
             .AddCoverSources(settings)
+            .AddBookLookupSources(settings)
             .AddOrganizer(settings)
             .AddAutoDownloader(settings)
             .AddFetchshelfJobs(settings)

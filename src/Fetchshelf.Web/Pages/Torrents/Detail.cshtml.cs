@@ -107,6 +107,29 @@ public class DetailModel(
     [TempData]
     public bool ActionFailed { get; set; }
 
+    /// <summary>What a lookup at Hardcover or Open Library found about the book; null when it hasn't been looked up.</summary>
+    public Data.Entities.BookLookupEntity? Lookup { get; private set; }
+
+    /// <summary>Whether the Link job looks books up (`metadata_lookups` above 0), or this one has been.</summary>
+    public bool ShowsLookup => settings.MetadataLookups > 0 || Lookup is not null;
+
+    /// <summary>The lookup's series, "Discworld #4"; empty for none.</summary>
+    public IReadOnlyList<string> LookupSeries =>
+        Lookup?.SeriesJson is { } json
+            ? (System.Text.Json.JsonSerializer.Deserialize<List<LookupSeriesRow>>(json) ?? [])
+                .Select(s => s.Details is { } details ? $"{s.Name} #{details}" : s.Position is { } position ? $"{s.Name} #{position.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : s.Name)
+                .ToList()
+            : [];
+
+    /// <summary>The lookup's genres, the most used first.</summary>
+    public IReadOnlyList<string> LookupGenres =>
+        Lookup?.GenresJson is { } json ? System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? [] : [];
+
+    private sealed record LookupSeriesRow(
+        [property: System.Text.Json.Serialization.JsonPropertyName("name")] string Name,
+        [property: System.Text.Json.Serialization.JsonPropertyName("position")] double? Position,
+        [property: System.Text.Json.Serialization.JsonPropertyName("details")] string? Details);
+
     public async Task<IActionResult> OnGetAsync(string id)
     {
         var loaded = await LoadAsync(id);
@@ -116,6 +139,7 @@ public class DetailModel(
         }
 
         Torrent = loaded;
+        Lookup = await dbContext.BookLookups.AsNoTracking().FirstOrDefaultAsync(l => l.TorrentId == id);
         if (!CollectionBookId.IsBook(id) && CollectionSplitter.IsEbookSide(loaded.Metadata.MediaType)
             && await dbContext.Torrents.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id) is { } record)
         {
@@ -262,6 +286,16 @@ public class DetailModel(
         }
 
         return RedirectToPage("/Torrents/Index");
+    }
+
+    /// <summary>Forgets what the lookup found, so the Link job's next run looks the book up again.</summary>
+    public async Task<IActionResult> OnPostLookUpAgainAsync(string id)
+    {
+        await dbContext.BookLookups.Where(l => l.TorrentId == id).ExecuteDeleteAsync();
+        ActionMessage = settings.MetadataLookups > 0
+            ? "The book is looked up again on the Link job's next run."
+            : "What was found is forgotten; with metadata_lookups at 0, the book isn't looked up again.";
+        return RedirectToPage(new { id });
     }
 
     public async Task<IActionResult> OnPostClearReplacedAsync(string id)

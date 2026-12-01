@@ -81,6 +81,22 @@ public sealed class HardcoverClient
         }
         """;
 
+    /// <summary>How many of a book's genres a lookup keeps, the most used first.</summary>
+    public const int LookupGenres = 5;
+
+    private const string EditionLookupQuery = """
+        query EditionLookup($where: editions_bool_exp!) {
+          editions(where: $where, limit: 5) {
+            pages isbn_13 isbn_10 asin
+            book {
+              id title slug release_year description compilation pages cached_tags
+              contributions { contribution author { name } }
+              book_series { position details featured series { id name } }
+            }
+          }
+        }
+        """;
+
     private const string SearchBooksQuery = """
         query SearchBooks($query: String!, $perPage: Int!) {
           search(query: $query, query_type: "Book", per_page: $perPage, page: 1) { results }
@@ -178,32 +194,186 @@ public sealed class HardcoverClient
     /// </summary>
     public async Task<string?> GetEditionCoverAsync(string? isbn13, string? isbn10, string? asin, CancellationToken cancellationToken = default)
     {
-        var conditions = new List<object>();
-        if (isbn13 is not null)
-        {
-            conditions.Add(new Dictionary<string, object> { ["isbn_13"] = new Dictionary<string, string> { ["_eq"] = isbn13 } });
-        }
-
-        if (isbn10 is not null)
-        {
-            conditions.Add(new Dictionary<string, object> { ["isbn_10"] = new Dictionary<string, string> { ["_eq"] = isbn10 } });
-        }
-
-        if (asin is not null)
-        {
-            conditions.Add(new Dictionary<string, object> { ["asin"] = new Dictionary<string, string> { ["_eq"] = asin } });
-        }
-
-        if (conditions.Count == 0)
-        {
-            throw new ArgumentException("No identifier to look an edition up by.");
-        }
-
-        var data = await QueryAsync(EditionCoverQuery, new { where = new Dictionary<string, object> { ["_or"] = conditions } }, cancellationToken);
+        var data = await QueryAsync(EditionCoverQuery, new { where = IdentifierCondition(isbn13, isbn10, asin) }, cancellationToken);
         return Array(data, "editions")
             .Select(edition => ImageUrl(edition) ?? (edition.TryGetProperty("book", out var book) ? ImageUrl(book) : null))
             .FirstOrDefault(url => url is not null);
     }
+
+    /// <summary>
+    /// The book of the first edition with one of these identifiers, for a book lookup, with that edition's pages and ISBN;
+    /// null when Hardcover has no such edition. At least one identifier must be given. Throws
+    /// <see cref="HardcoverException"/> for an answer without the book's id or title, as Hardcover's API may change.
+    /// </summary>
+    public async Task<HardcoverLookup?> LookUpEditionAsync(string? isbn13, string? isbn10, string? asin, CancellationToken cancellationToken = default)
+    {
+        var data = await QueryAsync(EditionLookupQuery, new { where = IdentifierCondition(isbn13, isbn10, asin) }, cancellationToken);
+        foreach (var edition in Array(data, "editions"))
+        {
+            if (!edition.TryGetProperty("book", out var book) || book.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (Number(book, "id") is not { } id || StringOrNull(book, "title") is not { } title)
+            {
+                throw new HardcoverException("Hardcover's answer to a book lookup lacked the book's id or title.");
+            }
+
+            return new HardcoverLookup
+            {
+                Id = (long)id,
+                Title = title,
+                Slug = StringOrNull(book, "slug"),
+                Authors = Array(book, "contributions")
+                    .Where(c => StringOrNull(c, "contribution") is null or "Author")
+                    .Select(c => c.TryGetProperty("author", out var author) ? StringOrNull(author, "name") : null)
+                    .OfType<string>()
+                    .Where(name => name.Length > 0)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList(),
+                ReleaseYear = Year(Number(book, "release_year")),
+                Description = Text(StringOrNull(book, "description")),
+                Compilation = book.TryGetProperty("compilation", out var compilation) && compilation.ValueKind is JsonValueKind.True or JsonValueKind.False
+                    ? compilation.GetBoolean()
+                    : null,
+                Series = ReadBookSeries(book),
+                Genres = ReadCachedGenres(book),
+                Pages = Positive(Number(edition, "pages")) ?? Positive(Number(book, "pages")),
+                Isbn = StringOrNull(edition, "isbn_13") ?? StringOrNull(edition, "isbn_10"),
+            };
+        }
+
+        return null;
+    }
+
+    /// <summary>The book's featured series, or its first when none is featured; series without a name are left out.</summary>
+    private static List<HardcoverLookupSeries> ReadBookSeries(JsonElement book)
+    {
+        var rows = Array(book, "book_series")
+            .Select(row => (Row: row, Name: row.TryGetProperty("series", out var series) ? StringOrNull(series, "name") : null))
+            .Where(row => !string.IsNullOrWhiteSpace(row.Name))
+            .ToList();
+        var featured = rows.Where(row => row.Row.TryGetProperty("featured", out var f) && f.ValueKind == JsonValueKind.True).ToList();
+        return (featured.Count > 0 ? featured : rows.Take(1))
+            .Select(row => new HardcoverLookupSeries(row.Name!.Trim(), Number(row.Row, "position"), Text(StringOrNull(row.Row, "details"))))
+            .ToList();
+    }
+
+    /// <summary>
+    /// The book's genres from <c>cached_tags</c>, a JSON object of tag lists by category, each most used first: only its
+    /// <c>Genre</c> list is read, as <c>Mood</c> and <c>Tag</c> are readers' impressions. The object may come as a string.
+    /// </summary>
+    private static List<string> ReadCachedGenres(JsonElement book)
+    {
+        if (!book.TryGetProperty("cached_tags", out var tags))
+        {
+            return [];
+        }
+
+        if (tags.ValueKind == JsonValueKind.String)
+        {
+            try
+            {
+                using var parsed = JsonDocument.Parse(tags.GetString()!);
+                return ReadGenreList(parsed.RootElement);
+            }
+            catch (JsonException)
+            {
+                return [];
+            }
+        }
+
+        return ReadGenreList(tags);
+    }
+
+    private static List<string> ReadGenreList(JsonElement tags) =>
+        tags.ValueKind == JsonValueKind.Object
+            ? Array(tags, "Genre")
+                .Select(tag => (Name: StringOrNull(tag, "tag"), Count: Number(tag, "count") ?? 0))
+                .Where(tag => !string.IsNullOrWhiteSpace(tag.Name))
+                .OrderByDescending(tag => tag.Count)
+                .Select(tag => tag.Name!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(LookupGenres)
+                .ToList()
+            : [];
+
+    private static Dictionary<string, object> IdentifierCondition(string? isbn13, string? isbn10, string? asin)
+    {
+        var conditions = new List<object>();
+        foreach (var (field, value) in new[] { ("isbn_13", isbn13), ("isbn_10", isbn10), ("asin", asin) })
+        {
+            if (value is not null)
+            {
+                conditions.Add(new Dictionary<string, object> { [field] = new Dictionary<string, string> { ["_eq"] = value } });
+            }
+        }
+
+        return conditions.Count == 0
+            ? throw new ArgumentException("No identifier to look an edition up by.")
+            : new Dictionary<string, object> { ["_or"] = conditions };
+    }
+
+    /// <summary>
+    /// A search hit as a lookup result, from the fields the search returns with each hit; null without its book id.
+    /// Its first featured series' position and details, and whether it is a collection, are read when there.
+    /// </summary>
+    private static HardcoverLookup? ReadSearchLookup(JsonElement document, string title, IReadOnlyList<string> authors)
+    {
+        if ((Number(document, "id") ?? (long.TryParse(StringOrNull(document, "id"), System.Globalization.NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : null)) is not { } id)
+        {
+            return null;
+        }
+
+        List<HardcoverLookupSeries> series = [];
+        bool? collection = null;
+        if (document.TryGetProperty("featured_series", out var featured) && featured.ValueKind == JsonValueKind.Object)
+        {
+            var name = featured.TryGetProperty("series", out var inner) && inner.ValueKind == JsonValueKind.Object ? StringOrNull(inner, "name") : StringOrNull(featured, "name");
+            name ??= Array(document, "series_names").Where(n => n.ValueKind == JsonValueKind.String).Select(n => n.GetString()).FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                series.Add(new HardcoverLookupSeries(name.Trim(), Number(featured, "position"), Text(StringOrNull(featured, "details"))));
+            }
+
+            if (featured.TryGetProperty("collection", out var isCollection) && isCollection.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                collection = isCollection.GetBoolean();
+            }
+        }
+
+        if (document.TryGetProperty("compilation", out var compilation) && compilation.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            collection = compilation.GetBoolean() || collection == true;
+        }
+
+        var isbns = Array(document, "isbns").Where(i => i.ValueKind == JsonValueKind.String).Select(i => i.GetString()!.Trim()).ToList();
+        return new HardcoverLookup
+        {
+            Id = (long)id,
+            Title = title,
+            Slug = StringOrNull(document, "slug"),
+            Authors = authors,
+            ReleaseYear = Year(Number(document, "release_year")),
+            Description = Text(StringOrNull(document, "description")),
+            Compilation = collection,
+            Series = series,
+            Genres = Array(document, "genres").Where(g => g.ValueKind == JsonValueKind.String).Select(g => g.GetString()!.Trim())
+                .Where(g => g.Length > 0).Take(LookupGenres).ToList(),
+            Pages = Positive(Number(document, "pages")),
+            Isbn = isbns.FirstOrDefault(i => i.Length == 13) ?? isbns.FirstOrDefault(i => i.Length == 10),
+        };
+    }
+
+    private static double? Number(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : null;
+
+    private static int? Year(double? value) => value is >= 1 and <= 9999 ? (int)value : null;
+
+    private static int? Positive(double? value) => value is > 0 and < int.MaxValue ? (int)value : null;
+
+    private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>Hardcover's search for books, in its order: each hit's title, authors and cover address.</summary>
     public async Task<IReadOnlyList<HardcoverSearchHit>> SearchBooksAsync(string query, int perPage = 10, CancellationToken cancellationToken = default)
@@ -218,10 +388,12 @@ public sealed class HardcoverClient
         return Array(results, "hits")
             .Select(hit => hit.TryGetProperty("document", out var document) ? document : default)
             .Where(document => document.ValueKind == JsonValueKind.Object)
-            .Select(document => new HardcoverSearchHit(
-                StringOrNull(document, "title") ?? string.Empty,
-                Array(document, "author_names").Where(name => name.ValueKind == JsonValueKind.String).Select(name => name.GetString()!).ToList(),
-                ImageUrl(document)))
+            .Select(document =>
+            {
+                var title = StringOrNull(document, "title") ?? string.Empty;
+                var authors = Array(document, "author_names").Where(name => name.ValueKind == JsonValueKind.String).Select(name => name.GetString()!).ToList();
+                return new HardcoverSearchHit(title, authors, ImageUrl(document)) { Lookup = ReadSearchLookup(document, title, authors) };
+            })
             .ToList();
     }
 

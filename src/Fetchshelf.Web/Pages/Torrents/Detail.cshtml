@@ -173,6 +173,67 @@
         </details>
     }
 
+    @if (Model.ShowsLookup)
+    {
+        <h3>Looked up</h3>
+        <div id="book-lookup">
+        @if (Model.Lookup is not { } lookup)
+        {
+            <p class="muted">Not looked up yet: the Link job looks books up at Hardcover and Open Library, newest first, <code>metadata_lookups</code> a run.</p>
+        }
+        else if (lookup.Source is null)
+        {
+            <p>Looked up <local-time value="lookup.CheckedAt" />: found at neither Hardcover nor Open Library. Looked up again 90 days after.</p>
+        }
+        else
+        {
+            var url = lookup.Url;
+            var matchedBy = lookup.MatchedBy switch { "isbn" => "its ISBN", "asin" => "its ASIN", _ => "its title and author" };
+            @if (url is not null)
+            {
+                <p>Found at <a href="@url" target="_blank" rel="noreferrer">@lookup.Source</a> by @matchedBy, <local-time value="lookup.CheckedAt" />.</p>
+            }
+            else
+            {
+                <p>Found at @lookup.Source by @matchedBy, <local-time value="lookup.CheckedAt" />.</p>
+            }
+            <ul>
+                @if (lookup.PublishedYear is { } year)
+                {
+                    <li id="lookup-year">First published @year@(lookup.PublishedYearSource is { } yearSource && yearSource != lookup.Source ? $" (from {yearSource})" : "")</li>
+                }
+                @if (Model.LookupSeries.Count > 0)
+                {
+                    <li>Series: @string.Join(", ", Model.LookupSeries)</li>
+                }
+                @if (lookup.Pages is { } pages)
+                {
+                    <li>@pages pages</li>
+                }
+                @if (Model.LookupGenres.Count > 0)
+                {
+                    <li>Genres: @string.Join(", ", Model.LookupGenres)</li>
+                }
+                @if (lookup.Isbn is { } isbn)
+                {
+                    <li>ISBN @isbn</li>
+                }
+                @if (lookup.Compilation == true)
+                {
+                    <li>An anthology or omnibus, as @lookup.Source marks it</li>
+                }
+            </ul>
+        }
+        @if (Model.Lookup is not null)
+        {
+            <form method="post" asp-page-handler="LookUpAgain" asp-route-id="@torrent.Id">
+                @Html.AntiForgeryToken()
+                <button type="submit">Look up again</button>
+            </form>
+        }
+        </div>
+    }
+
     @if (torrent.ClientState is { } state)
     {
         <h3>qBittorrent state</h3>

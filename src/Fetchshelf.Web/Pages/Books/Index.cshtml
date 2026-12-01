@@ -35,11 +35,11 @@
     @if (Model.ShowsBooks)
     {
         <div class="toolbar" id="books-filters">
-            @* A choice here is in its natural direction: the column headings' direction is dropped with it. *@
-            <select name="Sort" aria-label="Sort" onchange="this.form.elements.Dir.value = ''; this.form.requestSubmit()">
-                @foreach (var (value, label, selected) in Model.SortOptions)
+            @* A choice sets its own direction, its natural one unless it says otherwise; a column heading's is dropped with it. *@
+            <select name="Sort" aria-label="Sort" onchange="this.form.elements.Dir.value = this.selectedOptions[0].dataset.dir || ''; this.form.requestSubmit()">
+                @foreach (var (value, label, dir, selected) in Model.SortOptions)
                 {
-                    <option value="@value" selected="@selected">@label</option>
+                    <option value="@value" data-dir="@dir" selected="@selected">@label</option>
                 }
             </select>
             <input type="hidden" name="Dir" value="@Model.Dir" />
@@ -185,7 +185,8 @@ else if (Model.Books is { } books)
                     {
                         <th class="col-wide">Narrators</th>
                     }
-                    <th sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Type" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Type</th>
+                    <th class="col-fit" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Published" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Published</th>
+                    <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Type" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Type</th>
                     <th>Formats</th>
                     <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Language" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Language</th>
                     @if (Model.GenresOn)
@@ -230,7 +231,8 @@ else if (Model.Books is { } books)
                         {
                             <td class="col-wide book-row-narrators">@string.Join(", ", row.Narrators)</td>
                         }
-                        <td class="book-row-type">@row.MediaType</td>
+                        <td class="book-row-published">@row.PublishedYear</td>
+                        <td class="col-wide book-row-type">@row.MediaType</td>
                         <td class="book-row-formats">@foreach (var format in row.Formats)
                         {
                             <span class="status-badge">@format</span>

@@ -83,6 +83,16 @@ public sealed class FetchshelfSettings
     [YamlIgnore]
     public string CoversSettingName => CoversFromMam is not null && Covers is null ? "covers_from_mam" : "covers";
 
+    /// <summary>
+    /// `metadata_lookups`: how many linked books each Link run looks up at Hardcover (with `[hardcover]`) and Open Library,
+    /// for their first publication year and more; 0, the default, looks up none, so nothing is sent until it is set. At
+    /// most <see cref="MaxMetadataLookups"/>.
+    /// </summary>
+    public int MetadataLookups { get; set; }
+
+    /// <summary>The highest `metadata_lookups`: the sources' limits are requests per minute.</summary>
+    public const int MaxMetadataLookups = 100;
+
     /// <summary>What the configuration should change but still works with, such as an old setting name. Logged at start-up and shown by --check-config.</summary>
     [YamlIgnore]
     public List<string> Warnings { get; } = [];

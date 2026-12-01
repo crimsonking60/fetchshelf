@@ -209,26 +209,32 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// The Sort choices for the books shown: first the view's own order, the default, then the others. Every book's own
     /// order is the newest first, so it isn't offered twice.
     /// </summary>
-    public IReadOnlyList<(string Value, string Label, bool Selected)> SortOptions
+    public IReadOnlyList<(string Value, string Label, string Dir, bool Selected)> SortOptions
     {
         get
         {
             var own = !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Narrator) || !string.IsNullOrEmpty(Series) ? "Series order"
                 : !string.IsNullOrEmpty(List) ? "List order"
                 : null;
-            List<(string Value, string Label)> options = own is null
-                ? [("", "Recent"), (CatalogSort.Title, "Title")]
-                : [("", own), (CatalogSort.Recent, "Recent"), (CatalogSort.Title, "Title")];
+            // Each choice with the direction it sets (empty for the sort's natural one); the list's column headings set the
+            // others.
+            List<(string Value, string Label, string Dir)> options = own is null
+                ? [("", "Recent", ""), (CatalogSort.Title, "Title", "")]
+                : [("", own, ""), (CatalogSort.Recent, "Recent", ""), (CatalogSort.Title, "Title", "")];
+            options.Add((CatalogSort.Published, "Published, oldest first", ""));
+            options.Add((CatalogSort.Published, "Published, newest first", SortState.DescendingValue));
+
             // The choice in use: the view's own order (also a newest-first sort on a view whose own order it is), or the
-            // sort, in its natural direction.
+            // sort in the direction asked for.
             var selected = !CatalogSort.IsKnown(Sort) || (Sort == CatalogSort.Recent && OwnOrderIsRecent && !Reversed) ? string.Empty : Sort!;
-            var listed = !Reversed && options.Any(option => option.Value == selected);
-            var shown = options.Select(option => (option.Value, option.Label, listed && option.Value == selected)).ToList();
+            var selectedDir = selected.Length > 0 && Reversed ? Dir ?? string.Empty : string.Empty;
+            var listed = options.Any(option => option.Value == selected && option.Dir == selectedDir);
+            var shown = options.Select(option => (option.Value, option.Label, option.Dir, listed && option.Value == selected && option.Dir == selectedDir)).ToList();
             // A column heading's sort the dropdown doesn't list, or one reversed, is shown as a choice of its own, so the
-            // dropdown always says what the books are sorted by. Its value is the sort; the form's Dir keeps the direction.
+            // dropdown always says what the books are sorted by.
             if (!listed)
             {
-                shown.Add((selected, SortLabel(Sort!) + (Reversed ? ", reversed" : string.Empty), true));
+                shown.Add((selected, SortLabel(Sort!) + (Reversed ? ", reversed" : string.Empty), Dir ?? string.Empty, true));
             }
 
             return shown;
@@ -247,6 +253,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         CatalogSort.Type => "Type",
         CatalogSort.Language => "Language",
         CatalogSort.Library => "Library",
+        CatalogSort.Published => "Published",
         _ => "Size",
     };
 

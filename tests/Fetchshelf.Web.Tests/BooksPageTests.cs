@@ -233,7 +233,7 @@ public sealed class BooksPageTests : IDisposable
         Assert.DoesNotContain("<span class=\"book-title\">Dune</span>", oneNarrator);
         Assert.Contains("<h3 id=\"books-heading\">Adjoa Andoh</h3>", oneNarrator);
         Assert.Contains("id=\"view-narrators\" class=\"book-view current\"", oneNarrator);
-        Assert.Contains("<option value=\"\" selected=\"selected\">Series order</option>", oneNarrator);
+        Assert.Contains("<option value=\"\" data-dir=\"\" selected=\"selected\">Series order</option>", oneNarrator);
         Assert.Contains("<input type=\"hidden\" name=\"Narrator\" value=\"Adjoa Andoh\" />", oneNarrator);
         Assert.DoesNotContain("id=\"view-narrators\"", none);
     }
@@ -372,9 +372,9 @@ public sealed class BooksPageTests : IDisposable
             return System.Text.RegularExpressions.Regex.Matches(select, "<option[^>]*>([^<]+)</option>").Select(m => m.Groups[1].Value);
         }
 
-        Assert.Equal(["Recent", "Title"], Options(recent));
-        Assert.Equal(["Series order", "Recent", "Title"], Options(series));
-        Assert.Contains("<option value=\"title\" selected=\"selected\">Title</option>", byTitle);
+        Assert.Equal(["Recent", "Title", "Published, oldest first", "Published, newest first"], Options(recent));
+        Assert.Equal(["Series order", "Recent", "Title", "Published, oldest first", "Published, newest first"], Options(series));
+        Assert.Contains("<option value=\"title\" data-dir=\"\" selected=\"selected\">Title</option>", byTitle);
         // The pager keeps the sort, and page 2 goes on from page 1.
         var pageOne = await client.GetStringAsync("/books?Sort=title&PageSize=2");
         var pageTwo = await client.GetStringAsync("/books?Sort=title&PageSize=2&PageNumber=2");
@@ -743,16 +743,16 @@ public sealed class BooksPageTests : IDisposable
         Assert.True(RowAt(bySize, "Ancillary Sword") < RowAt(bySize, "Dune"));
         Assert.True(RowAt(byAuthor, "Ancillary Sword") < RowAt(byAuthor, "Dune"));
 
-        Assert.Contains("<option value=\"title\" selected=\"selected\">Title</option>", byTitle);
-        Assert.Contains("<option value=\"title\" selected=\"selected\">Title, reversed</option>", byTitleReversed);
-        Assert.Contains("<option value=\"size\" selected=\"selected\">Size</option>", bySize);
+        Assert.Contains("<option value=\"title\" data-dir=\"\" selected=\"selected\">Title</option>", byTitle);
+        Assert.Contains("<option value=\"title\" data-dir=\"desc\" selected=\"selected\">Title, reversed</option>", byTitleReversed);
+        Assert.Contains("<option value=\"size\" data-dir=\"\" selected=\"selected\">Size</option>", bySize);
         Assert.Contains("<input type=\"hidden\" name=\"Dir\" value=\"desc\" />", byTitleReversed);
-        Assert.Contains("onchange=\"this.form.elements.Dir.value = ''; this.form.requestSubmit()\"", byTitle);
+        Assert.Contains("onchange=\"this.form.elements.Dir.value = this.selectedOptions[0].dataset.dir || ''; this.form.requestSubmit()\"", byTitle);
         // The heading sorted by is marked, and leads to the other direction; with no sort, Added is newest first.
         Assert.Contains("aria-sort=\"descending\"><a class=\"sort\" href=\"/Books?Sort=title&Dir=asc", byTitleReversed);
         var unsorted = WebUtility.HtmlDecode(await client.GetStringAsync("/books"));
         Assert.Matches("aria-sort=\"descending\"><a class=\"sort\" href=\"/Books\\?[^\"]*Sort=recent&Dir=asc", unsorted);
-        Assert.Contains("<option value=\"\" selected=\"selected\">Recent</option>", unsorted);
+        Assert.Contains("<option value=\"\" data-dir=\"\" selected=\"selected\">Recent</option>", unsorted);
     }
 
     [Fact]

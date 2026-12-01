@@ -45,7 +45,7 @@ public static class JobOutcomes
         };
     }
 
-    public static JobOutcome Link(LinkRunSummary summary, CoverRunSummary? covers = null)
+    public static JobOutcome Link(LinkRunSummary summary, CoverRunSummary? covers = null, BookLookupRunSummary? lookups = null)
     {
         var backlog = summary.WaitingForLookup > 0 || summary.WaitingForMam > 0;
         var line = summary.Linked > 0 || summary.Failed > 0 ? Count(summary.Linked, "torrent", "torrents") + " linked"
@@ -67,6 +67,12 @@ public static class JobOutcomes
             line += covers.Waiting > 0 ? $", up to {covers.Waiting} more in the next runs" : "";
         }
 
+        if (lookups is { LookedUp: > 0 } or { Waiting: > 0 })
+        {
+            line += $"; {Count(lookups.LookedUp, "book", "books")} looked up, {lookups.Found} found"
+                + (lookups.Waiting > 0 ? $", {lookups.Waiting} more in the next runs" : "");
+        }
+
         var counts = new Dictionary<string, long>
         {
             ["linked"] = summary.Linked,
@@ -80,6 +86,13 @@ public static class JobOutcomes
             counts["covers_from_files"] = covers.FromFiles;
             counts["covers_fetched"] = covers.Fetched;
             counts["covers_waiting"] = covers.Waiting;
+        }
+
+        if (lookups is not null)
+        {
+            counts["lookups_found"] = lookups.Found;
+            counts["lookups_not_found"] = lookups.NotFound;
+            counts["lookups_waiting"] = lookups.Waiting;
         }
 
         return Finish(

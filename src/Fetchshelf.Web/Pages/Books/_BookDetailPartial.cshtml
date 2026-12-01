@@ -37,6 +37,10 @@
                     <text>@(i > 0 ? ", " : "")<a asp-page="/Books/Index" asp-route-Series="@series.Name">@BookCardViewModel.SeriesText(series)</a></text>
                 }</span></p>
         }
+        @if (book.PublishedYear is { } year)
+        {
+            <p id="book-published"><span class="label">First published</span><span class="value">@year</span></p>
+        }
         <p><span class="label">Media type</span><span class="value">@BookCardViewModel.MediaTypeLabel(book.MediaType)</span></p>
         <p><span class="label">Language</span><span class="value">@Model.LanguageName</span></p>
         @if (book.Genres.Count > 0)
