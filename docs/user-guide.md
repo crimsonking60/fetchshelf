@@ -2551,7 +2551,7 @@ the **Search** page and **Download** and **Wedge download**; a found one also **
 background, one format at a time, with its progress above the books. A book still missing a format says when it is next searched, and since when
 MAM has had nothing for it: such a book is searched daily for a week, then weekly. Every book has a **Search MAM**
 link, for a Hardcover list a link to the book on Hardcover, and **Stop searching**, which marks it *(not searched for)*;
-**Search for it again** takes that back. A list with `prefer_format` stops searching for a book by itself once it is
+**Enable search again** takes that back. A list with `prefer_format` stops searching for a book by itself once it is
 selected, in the library or found in that format; a found one keeps its **Download** buttons. A book still missing a format also has **Search again**, which has the list's next run search MAM for it
 whenever it was last searched. Show only the books missing a format, or *To look at* for those with a format
 found, with the dropdown, and tick **Include books no longer on the list** to see those too.

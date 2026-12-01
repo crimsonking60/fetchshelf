@@ -168,7 +168,7 @@ else
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="externalId" value="@item.ExternalId" />
                         <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
-                        <button type="submit">@(item.MarkedDone ? "Search for it again" : "Stop searching")</button>
+                        <button type="submit">@(item.MarkedDone ? "Enable search again" : "Stop searching")</button>
                     </form>
                     @if (item.CanSearchAgain)
                     {
