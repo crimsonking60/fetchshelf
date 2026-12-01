@@ -42,7 +42,7 @@ public sealed class ListModeConfigTests : IDisposable
             _ => Assert.Single(settings.BookmarksList).Mode,
         };
 
-        Assert.Equal(ListMode.Watch, ModeOf(Load(Config(section, "watch", extra))));
+        Assert.Equal(ListMode.Follow, ModeOf(Load(Config(section, "follow", extra))));
         Assert.Equal(ListMode.Auto, ModeOf(Load(Config(section, "auto", extra))));
         Assert.Equal(ListMode.Auto, ModeOf(Load(Config(section, null, extra))));
     }
@@ -50,10 +50,10 @@ public sealed class ListModeConfigTests : IDisposable
     [Fact]
     public void Load_UnknownMode_IsRefused()
     {
-        File.WriteAllText(ConfigPath, Config("hardcover_list", "follow", "status = \"want_to_read\""));
+        File.WriteAllText(ConfigPath, Config("hardcover_list", "watch", "status = \"want_to_read\""));
 
         var exception = Assert.Throws<ConfigurationException>(() => ConfigLoader.Load(ConfigPath));
 
-        Assert.Contains("'follow' is not one of", exception.Message);
+        Assert.Contains("'watch' is not one of", exception.Message);
     }
 }

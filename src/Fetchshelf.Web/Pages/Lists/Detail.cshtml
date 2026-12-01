@@ -13,9 +13,9 @@
     <p class="muted">File: <code>@Model.FilePath</code></p>
 }
 <p class="muted">Last read from @(Model.IsFile ? "the file" : Model.IsBookmarks ? "MAM" : "Hardcover"): <local-time value="Model.UpdatedAt" empty="never" /></p>
-@if (Model.IsWatched)
+@if (Model.IsFollowed)
 {
-    <p id="list-watched" class="muted">Watched: what the list finds is listed here to download or dismiss, and nothing is selected by itself.</p>
+    <p id="list-followed" class="muted">Followed: what the list finds is listed here to download or dismiss, and nothing is selected by itself.</p>
 }
 @if (Model.Message is { } message)
 {

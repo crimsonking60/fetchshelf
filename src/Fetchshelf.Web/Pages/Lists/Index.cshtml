@@ -21,7 +21,7 @@ else
                 <tr>
                     <td><a asp-page="/Lists/Detail" asp-route-id="@list.Id">@list.Name</a></td>
                     <td>@list.Source</td>
-                    <td class="list-mode">@(list.Watched ? "Watched" : "Auto")</td>
+                    <td class="list-mode">@(list.Followed ? "Followed" : "Auto")</td>
                     <td>@list.Books</td>
                     <td>@list.Missing</td>
                     <td class="list-to-look-at">@if (list.ToLookAt > 0)

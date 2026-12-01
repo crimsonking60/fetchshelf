@@ -395,7 +395,7 @@ public class ListsPagesTests
         Assert.DoesNotContain("Ebook:", html);
     }
 
-    private const string WatchedConfigToml = """
+    private const string FollowedConfigToml = """
         mam_id = ""
 
         [hardcover]
@@ -404,7 +404,7 @@ public class ListsPagesTests
         [[hardcover_list]]
         name = "Wishlist"
         status = "want_to_read"
-        mode = "watch"
+        mode = "follow"
 
         [[hardcover_list.grab]]
         """;
@@ -424,26 +424,26 @@ public class ListsPagesTests
         System.Text.RegularExpressions.Regex.Match(html, @"name=""__RequestVerificationToken"" type=""hidden"" value=""([^""]+)""").Groups[1].Value;
 
     [Fact]
-    public async Task Index_ShowsAWatchedListsMode_AndItsBooksToLookAt()
+    public async Task Index_ShowsAFollowedListsMode_AndItsBooksToLookAt()
     {
-        using var fixture = new FetchshelfWebAppFixture(WatchedConfigToml);
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
         await SeedAsync(fixture, FoundItem("1", "Dune"), Item("2", "Dune Messiah"));
 
         var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/Lists"));
 
-        Assert.Contains("<td class=\"list-mode\">Watched</td>", html);
+        Assert.Contains("<td class=\"list-mode\">Followed</td>", html);
         Assert.Matches(@"<td class=""list-to-look-at"">\s*<a href=""[^""]*Show=found"">1</a>", html);
     }
 
     [Fact]
     public async Task Detail_AFoundFormat_HasItsButtonsAndTickBox_AndADismissedOneUndo()
     {
-        using var fixture = new FetchshelfWebAppFixture(WatchedConfigToml);
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
         await SeedAsync(fixture, FoundItem("1", "Dune"));
 
         var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync(DetailUrl));
 
-        Assert.Contains("id=\"list-watched\"", html);
+        Assert.Contains("id=\"list-followed\"", html);
         var audio = html[html.IndexOf("data-side=\"audio\"", StringComparison.Ordinal)..html.IndexOf("data-side=\"ebook\"", StringComparison.Ordinal)];
         Assert.Contains("Found on MAM", audio);
         Assert.Contains("href=\"/search/11\"", audio);
@@ -462,7 +462,7 @@ public class ListsPagesTests
     [Fact]
     public async Task Detail_ToLookAt_ShowsOnlyBooksWithAFoundFormat()
     {
-        using var fixture = new FetchshelfWebAppFixture(WatchedConfigToml);
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
         await SeedAsync(fixture, FoundItem("1", "Dune"), Item("2", "Dune Messiah", position: 1));
 
         var html = await fixture.CreateClient().GetStringAsync($"{DetailUrl}?Show=found");
@@ -474,7 +474,7 @@ public class ListsPagesTests
     [Fact]
     public async Task Dismiss_AndUndoDismiss_ChangeTheFormat_AndComeBack()
     {
-        using var fixture = new FetchshelfWebAppFixture(WatchedConfigToml);
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
         await SeedAsync(fixture, FoundItem("1", "Dune"));
         var client = fixture.CreateNoRedirectClient();
         var token = Token(await client.GetStringAsync($"{DetailUrl}?Show=found"));
@@ -492,7 +492,7 @@ public class ListsPagesTests
     [Fact]
     public async Task Bulk_DismissesTheTickedFormats_InTheBackground()
     {
-        using var fixture = new FetchshelfWebAppFixture(WatchedConfigToml);
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
         await SeedAsync(fixture, FoundItem("1", "Dune"), FoundItem("2", "Dune Messiah", position: 1));
         using var client = fixture.CreateClient();
         var token = Token(await client.GetStringAsync(DetailUrl));
@@ -516,7 +516,7 @@ public class ListsPagesTests
     [Fact]
     public async Task Bulk_UndoDismiss_CountsOnlyTheFormatsThatWereDismissed()
     {
-        using var fixture = new FetchshelfWebAppFixture(WatchedConfigToml);
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
         await SeedAsync(fixture, FoundItem("1", "Dune"));
         using var client = fixture.CreateClient();
         var token = Token(await client.GetStringAsync(DetailUrl));
@@ -539,7 +539,7 @@ public class ListsPagesTests
     [Fact]
     public async Task Bulk_WithNothingTicked_SaysSo()
     {
-        using var fixture = new FetchshelfWebAppFixture(WatchedConfigToml);
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
         await SeedAsync(fixture, FoundItem("1", "Dune"));
         using var client = fixture.CreateClient();
         var token = Token(await client.GetStringAsync(DetailUrl));

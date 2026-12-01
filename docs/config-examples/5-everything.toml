@@ -260,7 +260,7 @@ password = "change-me"   # or password_file = "/run/secrets/opds_password", read
 [[hardcover_list]]
 name = "Want to Read"
 status = "want_to_read"  # want_to_read, currently_reading, read, paused, did_not_finish
-mode = "auto"            # "auto": select what is found; "watch": only list it on the list's page, to
+mode = "auto"            # "auto": select what is found; "follow": only list it on the list's page, to
                          # download or dismiss by hand
 prefer_format = "audio"  # when both formats are found, download only this one; unset = both
 category = "audiobooks"  # qBittorrent category for everything this list downloads; overrides [[tag]] rules
@@ -286,7 +286,7 @@ categories = { audio = true, ebook = false }
 [[hardcover_list]]
 name = "Books to fetch"
 list = "books-to-fetch"  # instead of status: the slug of one of your lists, from its address
-mode = "watch"           # look through what is found rather than download it all
+mode = "follow"          # look through what is found rather than download it all
 
 [[hardcover_list.grab]]
 cost = "free"

@@ -20,7 +20,7 @@ namespace Fetchshelf.Web.Pages.Lists;
 /// <summary>
 /// One list's books in the list's own order, with what was found for each format, a filter for books still missing
 /// a format, and Mark done / Undo. A format in the library links to the book on the Books page. A format found by a
-/// watched list, or too dear for its grab blocks, has <b>Download</b> and <b>Wedge download</b>, a found one
+/// followed list, or too dear for its grab blocks, has <b>Download</b> and <b>Wedge download</b>, a found one
 /// <b>Dismiss</b>, and the ticked formats get the same in the background (<see cref="ListItemsBulkRunner"/>).
 /// </summary>
 public class DetailModel(
@@ -73,8 +73,8 @@ public class DetailModel(
     /// <summary>A configured file list's `path`.</summary>
     public string? FilePath { get; private set; }
 
-    /// <summary>Whether the list is configured with `mode = "watch"`: what it finds is listed here, not selected.</summary>
-    public bool IsWatched { get; private set; }
+    /// <summary>Whether the list is configured with `mode = "follow"`: what it finds is listed here, not selected.</summary>
+    public bool IsFollowed { get; private set; }
 
     /// <summary>Whether a book shown has a format that can be ticked: one to download, or a dismissed one.</summary>
     public bool AnyTickable => Items.Any(i => new[] { i.Audio, i.Ebook }.Any(side => side is { CanDownload: true } or { CanUndoDismiss: true }));
@@ -113,7 +113,7 @@ public class DetailModel(
         IsFile = listType == "File";
         IsBookmarks = listType == ListDefinition.BookmarksListType;
         FilePath = configured?.FilePath;
-        IsWatched = configured?.Watched == true;
+        IsFollowed = configured?.Followed == true;
         PageSize = PageSizeCookie.Apply(HttpContext, "lists", PageSize);
 
         var entities = await dbContext.ListItems.AsNoTracking().Where(i => i.ListId == id).ToListAsync();

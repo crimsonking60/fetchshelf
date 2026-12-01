@@ -39,7 +39,7 @@ public static class ListItemSideStatus
     public const string NoGrabBlock = "NoGrabBlock";
 
     /// <summary>
-    /// A watched list's match, waiting to be downloaded or dismissed on the list's page. Not resolved: a later search may
+    /// A followed list's match, waiting to be downloaded or dismissed on the list's page. Not resolved: a later search may
     /// replace it with a better torrent, and a list switched to `mode = "auto"` selects it on its next run.
     /// </summary>
     public const string Found = "Found";

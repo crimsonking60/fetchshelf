@@ -1312,13 +1312,13 @@ Use `dry_run = true` first to see in the log what a list would select. See
 ### Looking through a list instead of downloading it all
 
 A list kept by someone else, such as an award's winners, is often more useful to look through than to download
-in full. Set `mode = "watch"` on the `[[hardcover_list]]`, `[[file_list]]` or `[[bookmarks_list]]`:
+in full. Set `mode = "follow"` on the `[[hardcover_list]]`, `[[file_list]]` or `[[bookmarks_list]]`:
 
 ```toml
 [[hardcover_list]]
 name = "Award winners"
 list = "@someone/award-winners"
-mode = "watch"
+mode = "follow"
 
 [[hardcover_list.grab]]
 cost = "ratio"
@@ -1329,7 +1329,7 @@ The list is read and searched as before, but nothing is selected: each match is 
 the cost is today's, and selects it as the list would, with its category and buffers; **Dismiss** puts the format
 aside for good, and **Undo dismiss** brings it back. The `grab` blocks still decide which torrents count as the
 book: a match no block's `cost` accepts is still *On MAM, but it costs more than the list's grab blocks allow*, and
-has **Download** and **Wedge download** too, on a watched list or not. A found book is searched again on the
+has **Download** and **Wedge download** too, on a followed list or not. A found book is searched again on the
 usual schedule, so a better upload can take its place.
 
 As nothing is selected, the run isn't limited by the account's unsatisfied slots or by `max_active_downloads`.
@@ -2537,14 +2537,14 @@ longer need and use **Remove selected**, which asks for confirmation first.
 ### Lists
 
 One row per `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]`: where its books come from, its `mode`
-(*Auto* or *Watched*), how many books it has, how many still miss a format, how many have a format found and
+(*Auto* or *Followed*), how many books it has, how many still miss a format, how many have a format found and
 waiting to be looked at (linked to them), and when it was last read. Lists removed from the configuration are shown below, with what was found for them.
 
 A list's page shows its books in the order of the list. For each format the list looks for, it says what
 Fetchshelf found: *In the library* (linked to the book on the [**Books** page](#browsing-your-books), or to the torrent
 when the book isn't there), *Selected for download*, *Not found on MAM*,
 *On MAM, but it costs more than the list's grab blocks allow*, *Not wanted* (the list prefers the other
-format), *Found on MAM* and *Dismissed* (on a [watched list](#looking-through-a-list-instead-of-downloading-it-all))
+format), *Found on MAM* and *Dismissed* (on a [followed list](#looking-through-a-list-instead-of-downloading-it-all))
 or *Not searched for yet*. A format found, or too dear for the grab blocks, has a **details** link to the torrent on
 the **Search** page and **Download** and **Wedge download**; a found one also **Dismiss**, and a dismissed one
 **Undo dismiss**. Tick formats to do the same to several at once: the bar at the bottom of the window does it in the
@@ -2586,7 +2586,7 @@ Fetchshelf does its work in jobs, listed on the **Jobs** page.
 | Job | What it does | Runs |
 |---|---|---|
 | Autograb (one per `[[autograb]]`) | Searches MAM and selects what qualifies. | Every `search_interval` minutes, or the block's own interval. |
-| Hardcover list (one per `[[hardcover_list]]`) | Reads the list from Hardcover, searches MAM for the books still missing a format and selects what qualifies, or, with `mode = "watch"`, lists it on the list's page. | Same. |
+| Hardcover list (one per `[[hardcover_list]]`) | Reads the list from Hardcover, searches MAM for the books still missing a format and selects what qualifies, or, with `mode = "follow"`, lists it on the list's page. | Same. |
 | File list (one per `[[file_list]]`) | Reads the list file, then does what a Hardcover list does. | Same. |
 | Bookmarks list (`[[bookmarks_list]]`) | Reads the MAM bookmarks and selects those its `grab` blocks take. | Same. |
 | Follow | Searches MAM for the followed series and authors, and selects what qualifies (see [Completing series and following authors](#completing-series-and-following-authors)). | Every [`[follow]`](configuration.md#follow) `search_interval` minutes, or the top-level one. |

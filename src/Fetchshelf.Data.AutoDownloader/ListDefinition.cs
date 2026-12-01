@@ -39,8 +39,8 @@ public sealed record ListDefinition(string ListId, string DisplayName, string Li
     /// <summary>Whether what is found is selected, or listed on the list's page to be downloaded or dismissed by hand.</summary>
     public ListMode Mode { get; init; }
 
-    /// <summary>Whether the list is watched: found books are listed, not selected.</summary>
-    public bool Watched => Mode == ListMode.Watch;
+    /// <summary>Whether the list is followed: found books are listed, not selected.</summary>
+    public bool Followed => Mode == ListMode.Follow;
 
     /// <summary>qBittorrent category for everything this list downloads.</summary>
     public string? Category { get; init; }

@@ -9,7 +9,7 @@ namespace Fetchshelf.Data.AutoDownloader;
 
 /// <summary>
 /// A list's books as its page changes them, one format at a time: a found (or too dear) torrent downloaded by hand, a
-/// found one dismissed, or a dismissed one put back. Mostly for watched lists (`mode = "watch"`), whose runs find but
+/// found one dismissed, or a dismissed one put back. Mostly for followed lists (`mode = "follow"`), whose runs find but
 /// don't select; a wanted torrent of any list can be downloaded the same way, a wedge spent on it by hand.
 /// </summary>
 public sealed class ListService(

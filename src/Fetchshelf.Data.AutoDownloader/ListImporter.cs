@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Fetchshelf.Data.AutoDownloader;
 
 /// <summary>What one run of a list did.</summary>
-/// <param name="Selected">Torrents selected; in a dry run, those that would have been. None for a watched list.</param>
+/// <param name="Selected">Torrents selected; in a dry run, those that would have been. None for a followed list.</param>
 /// <param name="Failed">Books whose search failed.</param>
 /// <param name="Books">Books on the list.</param>
 /// <param name="Searched">Books searched for on MAM.</param>
@@ -23,11 +23,11 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// Whether the list is the MAM bookmarks: its books are bookmarks, and <paramref name="Searched"/> counts those looked at,
 /// as none is searched for.
 /// </param>
-/// <param name="Found">For a watched list, the torrents found and listed to be looked at; in a dry run, those that would have been.</param>
-/// <param name="Watched">Whether the list is watched, so it finds rather than selects.</param>
+/// <param name="Found">For a followed list, the torrents found and listed to be looked at; in a dry run, those that would have been.</param>
+/// <param name="Followed">Whether the list is followed, so it finds rather than selects.</param>
 public sealed record ListRunSummary(
     int Selected, int Failed, int Books = 0, int Searched = 0, bool DryRun = false, int UnreadableLines = 0, bool Bookmarks = false,
-    int Found = 0, bool Watched = false)
+    int Found = 0, bool Followed = false)
 {
     /// <summary>The selections now waiting to be downloaded: none in a dry run.</summary>
     public int SelectedForDownload => DryRun ? 0 : Selected;
@@ -36,7 +36,7 @@ public sealed record ListRunSummary(
 /// <summary>
 /// Runs one list of wanted books, such as a `[[hardcover_list]]`: reads its books from its source, keeps one
 /// <see cref="ListItemEntity"/> per book, and searches MAM for the formats still missing, passing the best match through
-/// the usual selection rules. A watched list (`mode = "watch"`) records the best match as found instead, to be downloaded
+/// the usual selection rules. A followed list (`mode = "follow"`) records the best match as found instead, to be downloaded
 /// or dismissed on the list's page, and selects nothing, so no budget limits it.
 /// </summary>
 /// <remarks>
@@ -96,10 +96,10 @@ public sealed class ListImporter(
 
         using var _ = await accessGate.AcquireAsync($"List {name}", cancellationToken);
 
-        // A watched list selects nothing, so neither the account's unsatisfied slots nor `max_active_downloads` limit it.
-        var watched = list.Watched;
+        // A followed list selects nothing, so neither the account's unsatisfied slots nor `max_active_downloads` limit it.
+        var followed = list.Followed;
         long budget = int.MaxValue;
-        if (!watched)
+        if (!followed)
         {
             var account = await mamClient.GetAccountStateAsync(cancellationToken);
             unsatBuffer = list.UnsatBuffer ?? unsatBuffer;
@@ -148,8 +148,8 @@ public sealed class ListImporter(
             }
         }
 
-        // A watched list's count is of the torrents found.
-        var verb = (watched, _dryRun) switch
+        // A followed list's count is of the torrents found.
+        var verb = (followed, _dryRun) switch
         {
             (true, true) => "would have been found (dry run)",
             (true, false) => "found",
@@ -160,8 +160,8 @@ public sealed class ListImporter(
             "{Books}, {Searched} {SearchedVerb}, {Selected} {Verb}{Failures}",
             Books(books.Count, bookmarks), searched, bookmarks ? "looked at" : "searched on MAM", selected, verb,
             failed == 0 ? string.Empty : $", {failed} failed");
-        return watched
-            ? new ListRunSummary(0, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks, Found: selected, Watched: true)
+        return followed
+            ? new ListRunSummary(0, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks, Found: selected, Followed: true)
             : new ListRunSummary(selected, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks);
     }
 
@@ -396,9 +396,9 @@ public sealed class ListImporter(
         }
 
         var now = _time.GetUtcNow();
-        // A side found while the list was watched is selected on the first run after it is switched to auto, whenever it
+        // A side found while the list was followed is selected on the first run after it is switched to auto, whenever it
         // was last searched.
-        var foundToSelect = !list.Watched
+        var foundToSelect = !list.Followed
             && ((needAudio && item.AudioStatus == ListItemSideStatus.Found) || (needEbook && item.EbookStatus == ListItemSideStatus.Found));
         if ((!needAudio && !needEbook) || (!foundToSelect && !ListSearchSchedule.IsDue(item.LastSearchedAt, item.MissingSince, now)))
         {
@@ -608,7 +608,7 @@ public sealed class ListImporter(
             return 0;
         }
 
-        if (list.Watched)
+        if (list.Followed)
         {
             // Listed to be looked at; the Download button selects it, at the cost it has then.
             SetSide(item, side, ListItemSideStatus.Found, winner.Payload.MamId);

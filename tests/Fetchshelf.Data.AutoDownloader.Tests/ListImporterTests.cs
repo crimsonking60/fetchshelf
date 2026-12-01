@@ -973,33 +973,33 @@ public sealed class ListImporterTests : IDisposable
         Assert.NotNull(Item(harness, 11).RemovedAt);
     }
 
-    private static HardcoverListEntry Watched(FilterMainType? preferFormat = null, params GrabEntry[] grab)
+    private static HardcoverListEntry Followed(FilterMainType? preferFormat = null, params GrabEntry[] grab)
     {
         var entry = Entry(preferFormat, grab: grab);
-        entry.Mode = ListMode.Watch;
+        entry.Mode = ListMode.Follow;
         return entry;
     }
 
     [Fact]
-    public async Task Watched_AMatch_IsFound_AndNothingIsSelected()
+    public async Task Followed_AMatch_IsFound_AndNothingIsSelected()
     {
         var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
         harness.Books.Books = [Book(1, "Dune")];
 
-        var summary = await harness.RunAsync(Watched(grab: AudioOnly()));
+        var summary = await harness.RunAsync(Followed(grab: AudioOnly()));
 
-        Assert.Equal((0, 1, true, 0), (summary.Selected, summary.Found, summary.Watched, summary.SelectedForDownload));
+        Assert.Equal((0, 1, true, 0), (summary.Selected, summary.Found, summary.Followed, summary.SelectedForDownload));
         Assert.Empty(harness.Context.SelectedTorrents);
         var item = Item(harness, 1);
         Assert.Equal((ListItemSideStatus.Found, 11L, harness.Clock.Now), (item.AudioStatus, item.AudioMamId, item.AudioAt));
     }
 
     [Fact]
-    public async Task Watched_NoBudget_StillSearchesAndFinds()
+    public async Task Followed_NoBudget_StillSearchesAndFinds()
     {
         var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
         harness.Books.Books = [Book(1, "Dune")];
-        var entry = Watched(grab: AudioOnly());
+        var entry = Followed(grab: AudioOnly());
         entry.UnsatBuffer = 20; // the account has 20 slots, none in use: an auto list would search nothing
 
         var summary = await harness.RunAsync(entry);
@@ -1009,48 +1009,48 @@ public sealed class ListImporterTests : IDisposable
     }
 
     [Fact]
-    public async Task Watched_AFoundBook_IsSearchedAgainLater_KeepingWhenItWasFound_OrTakingABetterMatch()
+    public async Task Followed_AFoundBook_IsSearchedAgainLater_KeepingWhenItWasFound_OrTakingABetterMatch()
     {
         var mamId = 11;
         var harness = CreateHarness(_ => Results(Record(mamId, "Dune", "Frank Herbert")));
         harness.Books.Books = [Book(1, "Dune")];
-        await harness.RunAsync(Watched(grab: AudioOnly()));
+        await harness.RunAsync(Followed(grab: AudioOnly()));
         var foundAt = harness.Clock.Now;
 
         harness.Clock.Now += TimeSpan.FromDays(1);
-        await harness.RunAsync(Watched(grab: AudioOnly()));
+        await harness.RunAsync(Followed(grab: AudioOnly()));
         Assert.Equal(2, harness.Searches.Count);
         Assert.Equal((11L, foundAt), (Item(harness, 1).AudioMamId!.Value, Item(harness, 1).AudioAt!.Value));
 
         mamId = 12;
         harness.Clock.Now += TimeSpan.FromDays(1);
-        await harness.RunAsync(Watched(grab: AudioOnly()));
+        await harness.RunAsync(Followed(grab: AudioOnly()));
         Assert.Equal((ListItemSideStatus.Found, 12L, harness.Clock.Now), (Item(harness, 1).AudioStatus, Item(harness, 1).AudioMamId!.Value, Item(harness, 1).AudioAt!.Value));
     }
 
     [Fact]
-    public async Task Watched_ADismissedFormat_IsNeverSearchedAgain()
+    public async Task Followed_ADismissedFormat_IsNeverSearchedAgain()
     {
         var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
         harness.Books.Books = [Book(1, "Dune")];
-        await harness.RunAsync(Watched(grab: AudioOnly()));
+        await harness.RunAsync(Followed(grab: AudioOnly()));
         var item = harness.Context.ListItems.Single();
         item.AudioStatus = ListItemSideStatus.Dismissed;
         await harness.Context.SaveChangesAsync();
 
         harness.Clock.Now += TimeSpan.FromDays(8);
-        await harness.RunAsync(Watched(grab: AudioOnly()));
+        await harness.RunAsync(Followed(grab: AudioOnly()));
 
         Assert.Single(harness.Searches);
         Assert.Equal(ListItemSideStatus.Dismissed, Item(harness, 1).AudioStatus);
     }
 
     [Fact]
-    public async Task Watched_ThenAuto_SelectsWhatWasFound_OnTheNextRun()
+    public async Task Followed_ThenAuto_SelectsWhatWasFound_OnTheNextRun()
     {
         var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
         harness.Books.Books = [Book(1, "Dune")];
-        await harness.RunAsync(Watched(grab: AudioOnly()));
+        await harness.RunAsync(Followed(grab: AudioOnly()));
 
         // The same day: a found book doesn't wait for its next search.
         var summary = await harness.RunAsync(Entry(grab: AudioOnly()));
@@ -1061,12 +1061,12 @@ public sealed class ListImporterTests : IDisposable
     }
 
     [Fact]
-    public async Task Watched_BothFormatsFound_UnderPreferFormat_FindsOnlyThePreferredOne()
+    public async Task Followed_BothFormatsFound_UnderPreferFormat_FindsOnlyThePreferredOne()
     {
         var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert"), Record(12, "Dune", "Frank Herbert", ebook: true)));
         harness.Books.Books = [Book(1, "Dune")];
 
-        var summary = await harness.RunAsync(Watched(FilterMainType.Audio));
+        var summary = await harness.RunAsync(Followed(FilterMainType.Audio));
 
         Assert.Equal(1, summary.Found);
         var item = Item(harness, 1);
@@ -1074,12 +1074,12 @@ public sealed class ListImporterTests : IDisposable
     }
 
     [Fact]
-    public async Task Watched_AKnownTorrent_IsFound()
+    public async Task Followed_AKnownTorrent_IsFound()
     {
         var harness = CreateHarness(body => body.Contains("\"searchIn\":\"bookmarks\"", StringComparison.Ordinal)
             ? Results(Record(11, "Dune", "Frank Herbert"))
             : EmptyResultJson);
-        var list = ListDefinition.ForBookmarks(new BookmarksListEntry { Mode = ListMode.Watch, Grab = [new GrabEntry { Cost = ConfiguredCost.Free }] });
+        var list = ListDefinition.ForBookmarks(new BookmarksListEntry { Mode = ListMode.Follow, Grab = [new GrabEntry { Cost = ConfiguredCost.Free }] });
 
         var summary = await harness.RunAsync(list, harness.Bookmarks);
 

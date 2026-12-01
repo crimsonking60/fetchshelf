@@ -67,7 +67,7 @@ public sealed class ListServiceTests : IDisposable
         var settings = new FetchshelfSettings
         {
             HardcoverList = configured
-                ? [new HardcoverListEntry { Name = "Award winners", Status = HardcoverListStatus.WantToRead, Mode = ListMode.Watch, PreferFormat = preferFormat, Category = "awards", Grab = [new GrabEntry { Cost = ConfiguredCost.Free }] }]
+                ? [new HardcoverListEntry { Name = "Award winners", Status = HardcoverListStatus.WantToRead, Mode = ListMode.Follow, PreferFormat = preferFormat, Category = "awards", Grab = [new GrabEntry { Cost = ConfiguredCost.Free }] }]
                 : [],
         };
         var service = new ListService(

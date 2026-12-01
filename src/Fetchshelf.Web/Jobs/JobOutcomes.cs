@@ -177,13 +177,13 @@ public static class JobOutcomes
             ["selected"] = summary.Selected,
             ["failed"] = summary.Failed,
         };
-        if (summary.Watched)
+        if (summary.Followed)
         {
             counts["found"] = summary.Found;
         }
 
-        // A watched list finds; the others select.
-        var (taken, verb) = summary.Watched ? (summary.Found, "found") : (summary.Selected, "selected");
+        // A followed list finds; the others select.
+        var (taken, verb) = summary.Followed ? (summary.Found, "found") : (summary.Selected, "selected");
         var unreadable = string.Empty;
         if (summary.UnreadableLines > 0)
         {

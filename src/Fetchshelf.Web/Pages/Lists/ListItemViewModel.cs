@@ -12,7 +12,7 @@ public sealed record ListItemSideViewModel(string Text, string? Link)
     /// <summary>Whether <b>Download</b> and <b>Wedge download</b> are offered: a torrent found, or one too dear for the grab blocks.</summary>
     public bool CanDownload { get; init; }
 
-    /// <summary>Whether <b>Dismiss</b> is offered: a watched list's find.</summary>
+    /// <summary>Whether <b>Dismiss</b> is offered: a followed list's find.</summary>
     public bool CanDismiss { get; init; }
 
     public bool CanUndoDismiss { get; init; }
