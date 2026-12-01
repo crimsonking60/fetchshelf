@@ -120,17 +120,19 @@ public static class FetchshelfJobs
         for (var i = 0; i < settings.HardcoverList.Count; i++)
         {
             var entry = settings.HardcoverList[i];
-            RegisterList(jobRegistry, scopeFactory, settings, ignoreTorrents, ListDefinition.ForHardcover(entry, i),
+            var list = ListDefinition.ForHardcover(entry, i);
+            RegisterList(jobRegistry, scopeFactory, settings, ignoreTorrents, list,
                 scope => new HardcoverListSource(scope.ServiceProvider.GetRequiredService<HardcoverBookSource>(), entry),
-                "Searches MAM for the books on a Hardcover shelf or list and queues them for download.");
+                $"Searches MAM for the books on a Hardcover shelf or list and {ListOutcome(list, "them")}.");
         }
 
         for (var i = 0; i < settings.FileList.Count; i++)
         {
             var entry = settings.FileList[i];
-            RegisterList(jobRegistry, scopeFactory, settings, ignoreTorrents, ListDefinition.ForFile(entry, i),
+            var list = ListDefinition.ForFile(entry, i);
+            RegisterList(jobRegistry, scopeFactory, settings, ignoreTorrents, list,
                 scope => new FileListSource(entry, scope.ServiceProvider.GetRequiredService<ILogger<FileListSource>>()),
-                "Searches MAM for the books in a list file and queues them for download.");
+                $"Searches MAM for the books in a list file and {ListOutcome(list, "them")}.");
         }
 
         foreach (var entry in settings.BookmarksList)
@@ -140,7 +142,7 @@ public static class FetchshelfJobs
                 scope => new MamBookmarksSource(
                     scope.ServiceProvider.GetRequiredService<MamClient>(), scope.ServiceProvider.GetRequiredService<MamAccessGate>(),
                     list.DisplayName, logger: scope.ServiceProvider.GetRequiredService<ILogger<MamBookmarksSource>>()),
-                "Reads the torrents bookmarked on MAM and queues those its grab blocks take for download.");
+                $"Reads the torrents bookmarked on MAM and {ListOutcome(list, "those its grab blocks take")}.");
         }
 
         if (settings.Follow is { } follow)
@@ -188,6 +190,13 @@ public static class FetchshelfJobs
             return JobOutcomes.Download(summary);
         }, "Sends queued, selected torrents to qBittorrent.");
     }
+
+    /// <summary>
+    /// What a list's job does with what it finds, for its description: queued for download, or, in follow mode, listed on
+    /// the list's page.
+    /// </summary>
+    private static string ListOutcome(ListDefinition list, string what) =>
+        list.Followed ? $"lists {what} on the list's page, to download by hand" : $"queues {what} for download";
 
     /// <summary>Registers a list's job: <paramref name="source"/> gives the scope's reader of the list's books.</summary>
     private static void RegisterList(

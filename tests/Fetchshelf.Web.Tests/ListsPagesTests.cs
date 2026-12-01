@@ -536,6 +536,19 @@ public class ListsPagesTests
         Assert.Equal(ListItemSideStatus.Found, (await ReadItemAsync(fixture, "1")).EbookStatus);
     }
 
+    [Theory]
+    [InlineData(false, "Searches MAM for the books on a Hardcover shelf or list and queues them for download.")]
+    [InlineData(true, "Searches MAM for the books on a Hardcover shelf or list and lists them on the list's page, to download by hand.")]
+    public async Task TheListsJob_IsDescribedByItsMode(bool followed, string description)
+    {
+        // Jobs are registered only with a MAM id; none runs on its own with search_interval = 0.
+        var config = (followed ? FollowedConfigToml : ConfigToml).Replace("mam_id = \"\"", "mam_id = \"test-mam-id\"\nsearch_interval = 0", StringComparison.Ordinal);
+        using var fixture = new FetchshelfWebAppFixture(config);
+        await fixture.CreateClient().GetStringAsync("/Jobs");
+
+        Assert.Equal(description, fixture.JobRegistry.Get("Wishlist")!.Description);
+    }
+
     [Fact]
     public async Task Bulk_WithNothingTicked_SaysSo()
     {
