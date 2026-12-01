@@ -470,7 +470,8 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         await LoadAsync(HttpContext.RequestAborted);
         var put = await shelfStore.PutAsync(shelfId, _allShown.Select(book => book.Id).ToList(), HttpContext.RequestAborted);
         var already = _allShown.Count - put;
-        Message = $"Put {put} {(put == 1 ? "book" : "books")} on {shelfName}" + (already > 0 ? $"; {already} were on it already." : ".");
+        Message = $"Put {put} {(put == 1 ? "book" : "books")} on {shelfName}"
+            + (already == 1 ? "; 1 was on it already." : already > 1 ? $"; {already} were on it already." : ".");
         return back;
     }
 

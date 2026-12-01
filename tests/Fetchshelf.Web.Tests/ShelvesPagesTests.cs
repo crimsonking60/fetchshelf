@@ -187,6 +187,7 @@ public sealed partial class ShelvesPagesTests : IDisposable
         var page = "/books?Series=Imperial%20Radch&MediaType=Ebook&PageSize=1";
 
         Assert.Contains("Put these 3 books on a shelf", await client.GetStringAsync(page));
+        Assert.Contains("Put this book on a shelf", await client.GetStringAsync("/books?Q=dune"));
         var response = await PostAsync(client, page, "PutOnShelf", ("targetShelf", shelf.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("returnUrl", page));
 
         Assert.Contains("Put 3 books on Read next.", WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()));

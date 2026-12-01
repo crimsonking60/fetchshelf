@@ -353,7 +353,7 @@ else if (Model.Books is { } books)
 {
     @* Every book the view shows, all pages, with its filters: the same address is posted, and the books worked out again. *@
     <details id="put-on-shelf">
-        <summary>Put these @Model.TotalCount @(Model.TotalCount == 1 ? "book" : "books") on a shelf</summary>
+        <summary>@(Model.TotalCount == 1 ? "Put this book on a shelf" : $"Put these {Model.TotalCount} books on a shelf")</summary>
         <form method="post" asp-page-handler="PutOnShelf" asp-all-route-data="Model.RouteValues" class="toolbar">
             @Html.AntiForgeryToken()
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
@@ -368,7 +368,7 @@ else if (Model.Books is { } books)
                 <span>or a new one:</span>
             }
             <input type="text" name="newShelf" placeholder="New shelf's name" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" />
-            <button type="submit">Put them on the shelf</button>
+            <button type="submit">@(Model.TotalCount == 1 ? "Put it on the shelf" : "Put them on the shelf")</button>
         </form>
     </details>
 }
