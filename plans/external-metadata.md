@@ -2,6 +2,10 @@
 
 Not an issue yet: written 2026-11-28. Replaces the narrower *first published year* plan written the same day.
 
+**Phase 1 done** (#268, 2026-12-01). Beyond what is planned below: the row also keeps `Url` (Hardcover's pages are
+addressed by slug) and `PublishedYearSource`; comic books are looked up by ISBN only, as the sources list collected
+volumes, not single issues; and a split collection's book whose place a relink gives to another book is looked up again.
+
 ## Context
 
 A book's metadata is MAM's: what the uploader entered. Fetchshelf keeps two dates (`UploadTime` on MAM, `CreatedAt` when
