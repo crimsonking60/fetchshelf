@@ -493,6 +493,13 @@ public sealed class LinkRunner(
             }
             else
             {
+                // A book's id is its place in the collection: another book in that place is looked up again, rather than
+                // keeping what was found for the one before.
+                if (IsAnotherBook(TorrentMetadataSerializer.Deserialize(record.MetadataJson), bookMetadata))
+                {
+                    await dbContext.BookLookups.Where(l => l.TorrentId == id).ExecuteDeleteAsync(cancellationToken);
+                }
+
                 record.MetadataJson = TorrentMetadataSerializer.Serialize(bookMetadata);
                 record.Title = bookMetadata.Title;
                 record.NormalizedTitleKey = TitleNormalizer.Normalize(bookMetadata.Title);
@@ -1280,6 +1287,11 @@ public sealed class LinkRunner(
 
         return new RelinkResult(true, $"Linked {collection.Title} as {books.Count} books.");
     }
+
+    /// <summary>Whether a split book's details are another book's: a different title key, or a different first author.</summary>
+    public static bool IsAnotherBook(TorrentMetadata before, TorrentMetadata after) =>
+        TitleNormalizer.Normalize(before.Title) != TitleNormalizer.Normalize(after.Title)
+        || PersonNameKey.Of(before.Authors.FirstOrDefault() ?? string.Empty) != PersonNameKey.Of(after.Authors.FirstOrDefault() ?? string.Empty);
 
     /// <summary>
     /// A collection linked as its books before, now relinked as one: the books' files and records go, as the collection's

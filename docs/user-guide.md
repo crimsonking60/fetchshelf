@@ -941,7 +941,8 @@ comic is looked up by its ISBN only: the sources list collected volumes and grap
 seldom have one. A
 collection torrent and an omnibus entry (*1-3*) aren't, as the answer would be one of their books', nor are
 periodicals. A book not found is looked up again after 90 days, one found after a year, and one refreshed from MAM
-(**Refresh**, **Refresh and relink**) on the next run. **Look up again** on its page forgets what was found, so the
+(**Refresh**, **Refresh and relink**) on the next run, as is a split collection's book whose place a relink gives to
+another book. **Look up again** on its page forgets what was found, so the
 next run looks it up afresh. The Link job's result counts the lookups.
 
 ## Finding and downloading books

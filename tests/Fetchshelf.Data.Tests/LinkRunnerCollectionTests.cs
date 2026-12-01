@@ -260,6 +260,36 @@ public sealed class LinkRunnerCollectionTests : IDisposable
     }
 
     [Fact]
+    public async Task Relink_ABooksPlaceHoldingAnotherBookNow_ForgetsWhatItsLookupFound_AndKeepsTheOthers()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        var files = WriteDiscworld();
+        await Runner(context, EbookLibrary()).RunAsync(new QBittorrentConnection(), Client(files));
+        // As if the first place held another book before the split changed.
+        var first = await context.Torrents.SingleAsync(t => t.Id == Book(1));
+        first.MetadataJson = TorrentMetadataSerializer.Serialize(TorrentMetadataSerializer.Deserialize(first.MetadataJson) with { Title = "Another Book" });
+        context.BookLookups.AddRange(
+            new Entities.BookLookupEntity { TorrentId = Book(1), Source = "Hardcover", PublishedYear = 2001, CheckedAt = DateTimeOffset.UtcNow },
+            new Entities.BookLookupEntity { TorrentId = Book(2), Source = "Hardcover", PublishedYear = 1987, CheckedAt = DateTimeOffset.UtcNow });
+        await context.SaveChangesAsync();
+
+        var result = await Runner(context, EbookLibrary()).RelinkAsync(Hash, [(new QBittorrentConnection(), Client(files))]);
+
+        Assert.True(result.Succeeded, result.Message);
+        context.ChangeTracker.Clear();
+        Assert.Equal([Book(2)], await context.BookLookups.Select(l => l.TorrentId).ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("Mort", "Terry Pratchett", "Mort", "terry pratchett", false)]
+    [InlineData("Mort", "Terry Pratchett", "Mort.", "Terry Pratchett", false)]
+    [InlineData("Mort", "Terry Pratchett", "Sourcery", "Terry Pratchett", true)]
+    [InlineData("Mort", "Terry Pratchett", "Mort", "Someone Else", true)]
+    public void IsAnotherBook_ByTitleKeyAndFirstAuthor(string title, string author, string newTitle, string newAuthor, bool another) =>
+        Assert.Equal(another, LinkRunner.IsAnotherBook(
+            OrganizerTestSupport.BuildMetadata(title, [author]), OrganizerTestSupport.BuildMetadata(newTitle, [newAuthor])));
+
+    [Fact]
     public async Task Relink_ABookEditedByHand_IsPlacedByTheEdit()
     {
         using var context = OrganizerTestSupport.CreateContext(DbPath);
