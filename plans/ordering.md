@@ -74,7 +74,7 @@ first, then the data to sort by, then the collections built from both.
 **Release point.**
 
 11. **`shelves.md` phase 4**: a shelf mirrored as an Audiobookshelf collection. Taken before the release (decided
-    2026-12-01).
+    2026-12-01). Done (#278).
 
 **Release point.**
 

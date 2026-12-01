@@ -11,7 +11,12 @@ and `is_not_empty`, and Genre and Main category are offered only with `genres = 
 empty rule; the editor refuses to save a rule with a value missing.
 
 **Phase 3 done** (#274, 2026-12-01): `published`, `series_gaps`, `list` and `came_from` (as *Grabbed by*, with every
-follow as one choice and *Not grabbed by Fetchshelf*). Phase 4 is optional and still open.
+follow as one choice and *Not grabbed by Fetchshelf*).
+
+**Phase 4 done** (#278, 2026-12-01). Beyond what is planned below: a shelf is switched on with *In Audiobookshelf* on
+its page, plain or magic; it is one collection per Audiobookshelf library holding its books (a collection holds one
+library's); a collection with no books left is deleted and made again later, as Audiobookshelf keeps none empty; and the
+collections Fetchshelf made are tracked apart from the shelf, so a deleted shelf's are deleted at the next run.
 
 ## Context
 
