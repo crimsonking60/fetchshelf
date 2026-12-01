@@ -34,6 +34,16 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>The shelf shown, for its Rename, Sort and Delete and its books' Take off this shelf; null on other views.</summary>
     public ShelfData? ShelfShown { get; private set; }
 
+    /// <summary>How many names a column of the name lists holds before another is begun: about half a screen.</summary>
+    public const int NamesPerColumn = 20;
+
+    /// <summary>
+    /// The most columns a name list of <paramref name="count"/> names is shown in: as many as are filled with at least
+    /// <see cref="NamesPerColumn"/> names each (the browser balances them), so a list shorter than two such columns runs
+    /// down one. A narrow screen has fewer, as each is 18rem wide at least.
+    /// </summary>
+    public static int GroupColumns(int count) => Math.Max(1, count / NamesPerColumn);
+
     /// <summary>Where a button on the page comes back to: this page, with its filters, sort and page.</summary>
     public string ReturnUrl => Request.Path + Request.QueryString;
 

@@ -195,7 +195,8 @@ else if (Model.Groups is { } groups)
     }
     else
     {
-        <ul id="book-groups" class="book-groups@(Model.View is Fetchshelf.Web.Pages.Books.IndexModel.ViewLists or Fetchshelf.Web.Pages.Books.IndexModel.ViewLibraries ? " single-column" : "")">
+        <ul id="book-groups" class="book-groups@(Model.View is Fetchshelf.Web.Pages.Books.IndexModel.ViewLists or Fetchshelf.Web.Pages.Books.IndexModel.ViewLibraries ? " single-column" : "")"
+            style="--group-columns: @Fetchshelf.Web.Pages.Books.IndexModel.GroupColumns(groups.Count)">
             @foreach (var group in groups)
             {
                 <li><a asp-page="/Books/Index" asp-all-route-data="group.Route">@group.Name</a> <span class="muted">@group.ShownCount</span></li>
