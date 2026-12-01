@@ -1,3 +1,4 @@
+using Fetchshelf.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fetchshelf.Data;
@@ -29,7 +30,7 @@ public static class DatabaseMigrator
     /// its own table and leaves <c>user_version</c> alone, so it numbers the changes to stored values that a schema
     /// migration can't make, because they need application code (such as recomputing title keys).
     /// </summary>
-    public const int CurrentDataVersion = 5;
+    public const int CurrentDataVersion = 6;
 
     private static void ApplyDataUpgrades(FetchshelfDbContext dbContext, Action<string> log)
     {
@@ -71,6 +72,30 @@ public static class DatabaseMigrator
             if (reopened > 0)
             {
                 log($"{reopened} books are looked at again for a cover, now that covers can be fetched");
+            }
+        }
+
+        if (version < 6)
+        {
+            // Version 6: a list's book had in its preferred format (selected, in the library, or found by a followed list)
+            // is marked done, as a run now does when that format comes to be had.
+            var now = DateTimeOffset.UtcNow;
+            var done = 0;
+            foreach (var item in dbContext.ListItems.Where(i => i.MarkedDoneAt == null && i.RemovedAt == null && i.PreferFormat != null).ToList())
+            {
+                if (ListItemSideStatus.IsHadInPreferredFormat(item.PreferFormat, "Audio", item.AudioStatus)
+                    || ListItemSideStatus.IsHadInPreferredFormat(item.PreferFormat, "Ebook", item.EbookStatus))
+                {
+                    (item.MarkedDoneAt, item.MissingSince) = (now, null);
+                    done++;
+                }
+            }
+
+            dbContext.SaveChanges();
+            dbContext.ChangeTracker.Clear();
+            if (done > 0)
+            {
+                log($"Marked {done} list books done, as they are had in their list's preferred format");
             }
         }
 

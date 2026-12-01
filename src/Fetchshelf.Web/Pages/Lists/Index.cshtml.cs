@@ -36,8 +36,7 @@ public class IndexModel(FetchshelfDbContext dbContext, FetchshelfSettings settin
             g => (Books: g.Count(),
                 Missing: g.Count(i => i.MarkedDoneAt == null
                     && ((i.AllowAudio && !ListItemSideStatus.IsResolved(i.AudioStatus)) || (i.AllowEbook && !ListItemSideStatus.IsResolved(i.EbookStatus)))),
-                ToLookAt: g.Count(i => i.MarkedDoneAt == null
-                    && ((i.AllowAudio && i.AudioStatus == ListItemSideStatus.Found) || (i.AllowEbook && i.EbookStatus == ListItemSideStatus.Found)))));
+                ToLookAt: g.Count(i => ((i.AllowAudio && i.AudioStatus == ListItemSideStatus.Found) || (i.AllowEbook && i.EbookStatus == ListItemSideStatus.Found)))));
 
         ListSummaryViewModel Summary(string id, string name, string source, bool followed = false)
         {

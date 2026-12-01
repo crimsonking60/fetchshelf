@@ -50,6 +50,14 @@ public static class ListItemSideStatus
     /// <summary>Statuses after which the format is never searched for again.</summary>
     public static bool IsResolved(string? status) => status is Selected or Existing or NotWanted or Dismissed;
 
+    /// <summary>
+    /// Whether a format with <paramref name="status"/> is the book had in its preferred format (<paramref name="preferFormat"/>,
+    /// as <see cref="ListItemEntity.PreferFormat"/> holds it): selected, in the library, or found by a followed list.
+    /// Such a book is marked done, as nothing more is searched for it.
+    /// </summary>
+    public static bool IsHadInPreferredFormat(string? preferFormat, string side, string? status) =>
+        preferFormat is not null && preferFormat == side && status is Selected or Existing or Found;
+
     /// <summary>Statuses whose torrent can be downloaded by hand on the list's page: a match found, or one too dear for the grab blocks.</summary>
     public static bool CanDownload(string? status) => status is Found or Wanted;
 }

@@ -743,7 +743,8 @@ public sealed class ListImporterTests : IDisposable
             : Results(Record(11, "Dune", "Frank Herbert")));
         harness.Books.Books = [Book(1, "Dune")];
         await harness.RunAsync(Entry(preferFormat: FilterMainType.Audio));
-        Assert.Equal(ListItemSideStatus.NotFound, Item(harness, 1).EbookStatus);
+        // Done, with the audiobook selected: the ebook is not wanted, and the book isn't searched again.
+        Assert.Equal(ListItemSideStatus.NotWanted, Item(harness, 1).EbookStatus);
 
         ebookOnMam = true;
         harness.Clock.Now += TimeSpan.FromDays(1);
@@ -1085,5 +1086,112 @@ public sealed class ListImporterTests : IDisposable
 
         Assert.Equal((0, 1), (summary.Selected, summary.Found));
         Assert.Equal(ListItemSideStatus.Found, harness.Context.ListItems.AsNoTracking().Single().AudioStatus);
+    }
+
+    [Fact]
+    public async Task PreferFormat_TheBookSelectedInIt_IsMarkedDone()
+    {
+        var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
+        harness.Books.Books = [Book(1, "Dune")];
+
+        await harness.RunAsync(Entry(FilterMainType.Audio));
+
+        var item = Item(harness, 1);
+        Assert.Equal((ListItemSideStatus.Selected, harness.Clock.Now), (item.AudioStatus, item.MarkedDoneAt!.Value));
+    }
+
+    [Fact]
+    public async Task PreferFormat_TheBookSelectedInTheOtherFormat_IsNotDone()
+    {
+        var harness = CreateHarness(_ => Results(Record(12, "Dune", "Frank Herbert", ebook: true)));
+        harness.Books.Books = [Book(1, "Dune")];
+
+        await harness.RunAsync(Entry(FilterMainType.Audio));
+
+        var item = Item(harness, 1);
+        Assert.Equal((ListItemSideStatus.Selected, (DateTimeOffset?)null), (item.EbookStatus, item.MarkedDoneAt));
+    }
+
+    [Fact]
+    public async Task PreferFormat_TheBookInTheLibraryInIt_IsMarkedDone()
+    {
+        var harness = CreateHarness(_ => EmptyResultJson);
+        var metadata = MamTorrentMapper.Map(SelectionTestSupport.BuildRecord(mamId: 5, title: "Dune", authorName: "Frank Herbert"));
+        harness.Context.Torrents.Add(new TorrentEntity
+        {
+            Id = "hash5",
+            MamId = 5,
+            NormalizedTitleKey = TitleNormalizer.Normalize("Dune"),
+            Title = "Dune",
+            MetadataJson = TorrentMetadataSerializer.Serialize(metadata),
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+        await harness.Context.SaveChangesAsync();
+        harness.Books.Books = [Book(1, "Dune")];
+
+        await harness.RunAsync(Entry(FilterMainType.Audio));
+
+        Assert.Equal(ListItemSideStatus.Existing, Item(harness, 1).AudioStatus);
+        Assert.NotNull(Item(harness, 1).MarkedDoneAt);
+    }
+
+    [Fact]
+    public async Task PreferFormat_Followed_TheBookFoundInIt_IsMarkedDone_AndNotSearchedAgain()
+    {
+        var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
+        harness.Books.Books = [Book(1, "Dune")];
+        await harness.RunAsync(Followed(FilterMainType.Audio));
+        Assert.NotNull(Item(harness, 1).MarkedDoneAt);
+
+        harness.Clock.Now += TimeSpan.FromDays(2);
+        await harness.RunAsync(Followed(FilterMainType.Audio));
+
+        Assert.Single(harness.Searches);
+    }
+
+    [Fact]
+    public async Task PreferFormat_Followed_ThenAuto_ADoneBookFound_IsStillSelected()
+    {
+        var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
+        harness.Books.Books = [Book(1, "Dune")];
+        await harness.RunAsync(Followed(FilterMainType.Audio));
+
+        var summary = await harness.RunAsync(Entry(FilterMainType.Audio));
+
+        Assert.Equal(1, summary.Selected);
+        Assert.Equal(ListItemSideStatus.Selected, Item(harness, 1).AudioStatus);
+    }
+
+    [Fact]
+    public async Task PreferFormat_ADoneBookUndoneByHand_StaysUndone()
+    {
+        var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
+        harness.Books.Books = [Book(1, "Dune")];
+        await harness.RunAsync(Entry(FilterMainType.Audio));
+        var item = harness.Context.ListItems.Single();
+        item.MarkedDoneAt = null;
+        await harness.Context.SaveChangesAsync();
+
+        harness.Clock.Now += TimeSpan.FromDays(2);
+        await harness.RunAsync(Entry(FilterMainType.Audio));
+
+        Assert.Null(Item(harness, 1).MarkedDoneAt);
+    }
+
+    [Fact]
+    public async Task PreferFormat_ADoneBookWhoseSelectionWasRemoved_IsNoLongerDone_AndSelectedAgain()
+    {
+        var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
+        harness.Books.Books = [Book(1, "Dune")];
+        await harness.RunAsync(Entry(FilterMainType.Audio, grab: AudioOnly()));
+        var selection = await harness.Context.SelectedTorrents.SingleAsync();
+        selection.RemovedAt = harness.Clock.Now;
+        await harness.Context.SaveChangesAsync();
+
+        harness.Clock.Now += TimeSpan.FromHours(1);
+        var summary = await harness.RunAsync(Entry(FilterMainType.Audio, grab: AudioOnly()));
+
+        Assert.Equal(1, summary.Selected);
+        Assert.Equal(harness.Clock.Now, Item(harness, 1).MarkedDoneAt);
     }
 }

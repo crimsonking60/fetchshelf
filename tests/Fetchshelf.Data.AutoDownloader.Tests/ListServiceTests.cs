@@ -132,6 +132,20 @@ public sealed class ListServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Download_ThePreferredFormat_MarksTheBookDone_AndTheOtherFormatDoesNot()
+    {
+        var harness = CreateHarness(preferFormat: FilterMainType.Ebook);
+        harness.Context.ListItems.Single().PreferFormat = "Ebook";
+        harness.Context.SaveChanges();
+
+        await harness.Service.DownloadAsync(ListId, "1", FilterMainType.Audio, wedge: false);
+        Assert.Null(Item(harness).MarkedDoneAt);
+
+        await harness.Service.DownloadAsync(ListId, "1", FilterMainType.Ebook, wedge: true);
+        Assert.NotNull(Item(harness).MarkedDoneAt);
+    }
+
+    [Fact]
     public async Task Download_AFormatWithNothingToDownload_AsksMamNothing()
     {
         var harness = CreateHarness();

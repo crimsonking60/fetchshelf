@@ -460,6 +460,24 @@ public class ListsPagesTests
     }
 
     [Fact]
+    public async Task Detail_ABookDoneAsItWasFoundInItsPreferredFormat_StillHasDownload_AndIsToLookAt()
+    {
+        using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);
+        var item = FoundItem("1", "Dune");
+        (item.PreferFormat, item.MarkedDoneAt) = ("Audio", DateTimeOffset.UtcNow);
+        await SeedAsync(fixture, item);
+        var client = fixture.CreateClient();
+
+        var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync($"{DetailUrl}?Show=found"));
+        var lists = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Lists"));
+
+        Assert.Contains("(done)", html);
+        var audio = html[html.IndexOf("data-side=\"audio\"", StringComparison.Ordinal)..html.IndexOf("data-side=\"ebook\"", StringComparison.Ordinal)];
+        Assert.Contains(">Download</button>", audio);
+        Assert.Matches(@"<td class=""list-to-look-at"">\s*<a href=""[^""]*Show=found"">1</a>", lists);
+    }
+
+    [Fact]
     public async Task Detail_ToLookAt_ShowsOnlyBooksWithAFoundFormat()
     {
         using var fixture = new FetchshelfWebAppFixture(FollowedConfigToml);

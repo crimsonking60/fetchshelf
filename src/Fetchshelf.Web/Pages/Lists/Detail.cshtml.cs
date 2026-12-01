@@ -350,7 +350,7 @@ public class DetailModel(
 
     /// <summary>Whether a format of the book was found and waits to be downloaded or dismissed.</summary>
     internal static bool HasFound(ListItemEntity item) =>
-        item.MarkedDoneAt is null && item.RemovedAt is null
+        item.RemovedAt is null
         && ((item.AllowAudio && item.AudioStatus == ListItemSideStatus.Found) || (item.AllowEbook && item.EbookStatus == ListItemSideStatus.Found));
 
     private async Task<Dictionary<long, string>> TorrentIdsByMamIdAsync(IEnumerable<ListItemEntity> items)
@@ -420,8 +420,9 @@ public class DetailModel(
         var format = side == FilterMainType.Audio ? "audiobook" : "ebook";
         var torrentLink = bookLink
             ?? (mamId is { } id && torrentIds.TryGetValue(id, out var torrentId) ? $"/torrents/{Uri.EscapeDataString(torrentId)}" : null);
-        // Download, Dismiss and Undo dismiss for a book still on the list and not marked done.
-        var open = entity.RemovedAt is null && entity.MarkedDoneAt is null;
+        // Download, Dismiss and Undo dismiss for a book still on the list, done or not: one done as it was found in its
+        // preferred format is still to be downloaded.
+        var open = entity.RemovedAt is null;
         var actions = new ListItemSideViewModel(string.Empty, null)
         {
             Side = side == FilterMainType.Audio ? "audio" : "ebook",

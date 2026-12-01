@@ -121,7 +121,9 @@ public sealed class ListImporter(
         var failed = 0;
         var searched = 0;
         var errors = await ItemErrors.LoadAsync(dbContext, list.ErrorStage, _dryRun, cancellationToken);
-        foreach (var item in items.Where(i => i.RemovedAt is null && i.MarkedDoneAt is null).OrderBy(i => i.Position))
+        // A book done because its preferred format was found while the list was followed is still selected once the
+        // list is auto.
+        foreach (var item in items.Where(i => i.RemovedAt is null && (i.MarkedDoneAt is null || (!list.Followed && HasFound(i)))).OrderBy(i => i.Position))
         {
             if (selected >= budget)
             {
@@ -138,6 +140,7 @@ public sealed class ListImporter(
                         : await ProcessItemAsync(list, name, grabberName, grabFilters, item, ignoreTorrents, (int)(budget - selected), cancellationToken);
                     selected += outcome.Selected;
                     searched += outcome.Searched ? 1 : 0;
+                    LeaveOutTheOtherFormat(list, item);
                 },
                 markFailed: null,
                 cancellationToken);
@@ -269,7 +272,8 @@ public sealed class ListImporter(
     /// </summary>
     private async Task ReopenLostSidesAsync(ListDefinition list, string name, List<ListItemEntity> items, CancellationToken cancellationToken)
     {
-        var active = items.Where(i => i.RemovedAt is null && i.MarkedDoneAt is null).ToList();
+        // A book done because its preferred format was had is looked at too: with that format gone, it is no longer done.
+        var active = items.Where(i => i.RemovedAt is null).ToList();
         var mamIds = active
             .SelectMany(i => new[] { (i.AudioStatus, i.AudioMamId), (i.EbookStatus, i.EbookMamId) })
             .Where(side => side.Item1 is ListItemSideStatus.Selected or ListItemSideStatus.Existing && side.Item2 is not null)
@@ -336,6 +340,11 @@ public sealed class ListImporter(
                 }
 
                 (item.LastSearchedAt, item.MissingSince) = (null, null);
+                if (list.PreferFormat == side)
+                {
+                    item.MarkedDoneAt = null;
+                }
+
                 _logger.LogInformation(
                     "\"{Title}\": the {Format} {What} MAM torrent {MamId} is gone; searching for it again",
                     item.BookTitle, side == FilterMainType.Audio ? "audiobook" : "ebook",
@@ -747,6 +756,13 @@ public sealed class ListImporter(
         }
 
         var now = _time.GetUtcNow();
+        // Had in the preferred format, the book needs no more searching: it is marked done, as by hand. Only when the
+        // format comes to be had, so a book done and then undone by hand stays undone.
+        if (ListItemSideStatus.IsHadInPreferredFormat(item.PreferFormat, side.ToString(), status) && oldStatus != status)
+        {
+            (item.MarkedDoneAt, item.MissingSince) = (item.MarkedDoneAt ?? now, null);
+        }
+
         if (side == FilterMainType.Audio)
         {
             (item.AudioStatus, item.AudioMamId, item.AudioAt) = (status, mamId, now);
@@ -756,6 +772,31 @@ public sealed class ListImporter(
             (item.EbookStatus, item.EbookMamId, item.EbookAt) = (status, mamId, now);
         }
     }
+
+    /// <summary>
+    /// With the book had in its preferred format, the other format is never wanted: set so at once, as the book is then
+    /// done and not looked at again.
+    /// </summary>
+    private void LeaveOutTheOtherFormat(ListDefinition list, ListItemEntity item)
+    {
+        if (list.PreferFormat is not { } preferred
+            || !ListItemSideStatus.IsHadInPreferredFormat(item.PreferFormat, preferred.ToString(), preferred == FilterMainType.Audio ? item.AudioStatus : item.EbookStatus))
+        {
+            return;
+        }
+
+        var other = preferred == FilterMainType.Audio ? FilterMainType.Ebook : FilterMainType.Audio;
+        var (allowed, status, mamId) = other == FilterMainType.Audio
+            ? (item.AllowAudio, item.AudioStatus, item.AudioMamId)
+            : (item.AllowEbook, item.EbookStatus, item.EbookMamId);
+        if (allowed && !ListItemSideStatus.IsResolved(status) && status != ListItemSideStatus.Found)
+        {
+            SetSide(item, other, ListItemSideStatus.NotWanted, mamId);
+        }
+    }
+
+    private static bool HasFound(ListItemEntity item) =>
+        item.AudioStatus == ListItemSideStatus.Found || item.EbookStatus == ListItemSideStatus.Found;
 
     private static bool AllowsSide(CategoryFilter categories, FilterMainType side)
     {

@@ -80,6 +80,11 @@ public sealed class ListService(
         if (newStatus is not null)
         {
             SetSide(item, side, newStatus);
+            if (ListItemSideStatus.IsHadInPreferredFormat(item.PreferFormat, side.ToString(), newStatus))
+            {
+                (item.MarkedDoneAt, item.MissingSince) = (item.MarkedDoneAt ?? _time.GetUtcNow(), null);
+            }
+
             // With the preferred format on its way, the other one is never wanted, as a run decides it.
             var other = side == FilterMainType.Audio ? FilterMainType.Ebook : FilterMainType.Audio;
             if (list.PreferFormat == side && !ListItemSideStatus.IsResolved(SideOf(item, other).Status) && IsAllowed(item, other))
