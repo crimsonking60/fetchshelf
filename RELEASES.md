@@ -5,6 +5,69 @@ number within that month. Container images are published as `ghcr.io/crimsonking
 
 Before upgrading, read the **Upgrading** notes of every release between your version and the new one.
 
+## 2026.12.1 - 2026-12-01
+
+**Shelves** keep books chosen by hand, such as *Read next*, on the Books page and in the OPDS catalog. The Books
+page gets a **list layout** beside the gallery, with sortable columns, and books can be sorted by the year they were
+**first published**, looked up at Hardcover and Open Library with the new `metadata_lookups`. A list can be
+**followed** (`mode = "follow"`): what it finds is listed on its page to download or dismiss, rather than selected.
+The pages can ask for a **password** (`password_hash`). Long MAM searches read **1,000 results a request**.
+
+### Upgrading
+
+- **Two database migrations** run at startup: the `BookLookups` table for what book lookups find (#268), and the
+  `Shelves` and `ShelfItems` tables (#269).
+- **A list's books had in its preferred format are marked done** once, at the first start: with `prefer_format`, a
+  book whose preferred format is selected, in the library or found by a followed list is no longer searched for. The
+  log says how many. A list's run does the same from now on (#264).
+- **`metadata_lookups` is 0 by default**, so nothing is looked up, and nothing is sent to Hardcover or Open Library,
+  until it is set (#268).
+- **Lists keep selecting what they find**: `mode` is `"auto"` unless set to `"follow"` (#264).
+- **`max_pages` keeps its meaning**, hundreds of results; a run reading more than 100 now makes fewer requests to MAM
+  (#263).
+- **The pages ask for no password** unless `password_hash` is set (#260).
+- **Audiobookshelf**: turning off *Store metadata with item* in its settings is now recommended. With it on,
+  Audiobookshelf can write a `metadata.json` from a book halfway through a relink and keep reading it afterwards. See
+  *Turn off "Store metadata with item"* in the user guide.
+
+### Added
+
+- **Shelves** on the Books page: a **Shelves** view with **New shelf**; a shelf's page with its books in its own
+  order, **Rename**, **Delete shelf** and **Take off this shelf**; a **Shelves** row in a book's details to put it on
+  and off shelves; and **Put these on a shelf** below every view's books, for all of them at once. In the OPDS catalog
+  as **Shelves** (#269).
+- **Books page list layout**: a table with a row per book and sortable columns (Title, Authors, Series, Published,
+  Type, Language, Library, Size, Added, and more), switched with two icons beside the filter box and remembered, with a
+  page size of its own (#265).
+- **`metadata_lookups`**: linked books looked up at Hardcover (with `[hardcover]`) and Open Library, newest first, for
+  the year each was first published, its series, pages, genres and ISBN, kept apart from MAM's metadata. The Books
+  page sorts by the year (*Published, oldest first* and *newest first*) and shows it; a torrent's page shows what was
+  found under **Looked up** (#268).
+- **Followed lists**: `mode = "follow"` on a `[[hardcover_list]]`, `[[file_list]]` or `[[bookmarks_list]]` lists
+  what it finds as *Found on MAM*, with **Download**, **Wedge download** and **Dismiss**, one by one or for the ticked
+  ones. The Lists page shows each list's mode and how many books are to look at (#264).
+- **A password for the pages**: `password_hash`, made with `--hash-password` (#260).
+- **Torrents page**: **Split collections** sets the ticked collections' split choice and relinks them, and a **Split
+  choice** filter finds them (#262).
+
+### Changed
+
+- **MAM searches** read long lists (bookmarks and freeleech autograbs, `[[bookmarks_list]]`, a follow's first search)
+  1,000 results a request instead of 100 (#263).
+- **Lists**: a run with no room for selections says so in its result, with the numbers, rather than reading as one with
+  nothing to search (#266). **Mark done** and **Undo done** are now **Stop searching** and **Enable search again**
+  (#264).
+- **Unsatisfied burndown**: one *Projected* column, MAM's own count going forward hour by hour from when it was read,
+  up to the first hour at 0 (#267).
+- **Books page**: the name lists (Authors, Series and the others) run down one column until each column would hold 20
+  names (#269).
+
+### Fixed
+
+- **Audiobooks with disc folders**: tracks beside the disc folders are linked into a disc folder of their own after the
+  last one, so players keep them in order (#261).
+- **Library check**: a Delete or Relink shown as done no longer sits beside the findings from before it (#270).
+
 ## 2026.11.26 - 2026-11-29
 
 **The Books page has a new navigation**: **All books**, **Authors**, **Narrators**, **Series**, **Lists** and
