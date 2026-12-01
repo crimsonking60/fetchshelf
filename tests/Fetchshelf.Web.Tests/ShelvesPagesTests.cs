@@ -84,13 +84,16 @@ public sealed partial class ShelvesPagesTests : IDisposable
     }
 
     [Fact]
-    public async Task ShelvesView_ListsEachShelfWithItsBooks_OnlyWhenOneExists()
+    public async Task ShelvesView_IsThereBeforeAnyShelf_AndListsEachShelfWithItsBooks()
     {
         using var fixture = new FetchshelfWebAppFixture(Config);
         await SeedBookAsync(fixture, "justice", "Ancillary Justice", 2);
         await SeedBookAsync(fixture, "sword", "Ancillary Sword", 1);
         var client = fixture.CreateClient();
-        Assert.DoesNotContain("id=\"view-shelves\"", await client.GetStringAsync("/books"));
+        Assert.Contains("id=\"view-shelves\"", await client.GetStringAsync("/books"));
+        var none = await client.GetStringAsync("/books?View=shelves");
+        Assert.Contains("id=\"new-shelf\"", none);
+        Assert.Contains("No shelves yet.", none);
 
         await ShelfAsync(fixture, "Read next", "justice", "sword");
         await ShelfAsync(fixture, "Holiday");

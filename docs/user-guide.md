@@ -861,8 +861,8 @@ Along the top:
   format the list found in the library or selected, a book in that format with the same title and one of its authors.
   Books no longer on the list are left out; books no longer searched for (**Stop searching**) stay.
 - **Libraries**, when more than one `[[library]]` has books, lists them A-Z, each leading to its books, newest first.
-- **Shelves**, when there is a [shelf](#shelves), lists them, each with how many of its books are in the library now,
-  and has **New shelf**.
+- **Shelves** lists the [shelves](#shelves), each with how many of its books are in the library now, and has **New
+  shelf**.
 
 Below them, where books are shown, a line of choices that apply as soon as one is chosen:
 

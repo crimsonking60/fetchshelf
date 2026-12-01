@@ -37,7 +37,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>Where a button on the page comes back to: this page, with its filters, sort and page.</summary>
     public string ReturnUrl => Request.Path + Request.QueryString;
 
-    /// <summary>Whether a shelf exists, which shows the Shelves view.</summary>
+    /// <summary>Whether a shelf exists, to choose from when putting books on one.</summary>
     public bool HasShelves => Shelves.Shelves.Count > 0;
 
     /// <summary>Every book the view shows, all pages, in its order: what <b>Put these on a shelf</b> puts on one.</summary>
@@ -49,7 +49,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     public const string ViewLists = "lists";
     public const string ViewLibraries = "libraries";
 
-    /// <summary>The views along the top, Narrators only when a book has one, Lists only when a list is configured.</summary>
+    /// <summary>The views along the top, Narrators only when a book has one, Lists only when a list is configured; Shelves always.</summary>
     public IReadOnlyList<(string Value, string Label)> Views =>
     [
         ("", "All books"),
@@ -58,7 +58,8 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         (ViewSeries, "Series"),
         .. HasLists ? [(ViewLists, "Lists")] : Array.Empty<(string, string)>(),
         .. HasLibraries ? [(ViewLibraries, "Libraries")] : Array.Empty<(string, string)>(),
-        .. HasShelves ? [(ViewShelves, "Shelves")] : Array.Empty<(string, string)>(),
+        // Always: a first shelf is made there, so it is found before there is one.
+        (ViewShelves, "Shelves"),
     ];
 
     /// <summary>Whether a book in the library has a narrator, which shows the Narrators view.</summary>

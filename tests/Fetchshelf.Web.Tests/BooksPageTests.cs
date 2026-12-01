@@ -277,7 +277,7 @@ public sealed class BooksPageTests : IDisposable
         var views = html[IndexOf(html, "class=\"book-views\"")..];
         views = views[..IndexOf(views, "</nav>")];
         Assert.Equal(
-            ["All books", "Authors", "Narrators", "Series", "Libraries"],
+            ["All books", "Authors", "Narrators", "Series", "Libraries", "Shelves"],
             System.Text.RegularExpressions.Regex.Matches(views, "<a [^>]*>([^<]+)</a>").Select(m => m.Groups[1].Value));
         Assert.Contains("id=\"view-all\" class=\"book-view current\"", views);
         // A view starts afresh, keeping only the page size.
