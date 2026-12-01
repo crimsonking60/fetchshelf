@@ -18,7 +18,8 @@ public static class WebServices
         services.AddSingleton<BookCatalogCache>();
         // Shelves are read per request against the cached catalog, so a book put on one shows there at once.
         services.AddScoped(sp => new Fetchshelf.Data.Catalog.ShelfStore(sp.GetRequiredService<Fetchshelf.Data.FetchshelfDbContext>(), sp.GetRequiredService<TimeProvider>(),
-            settings.Library.Select(Fetchshelf.Data.Catalog.BookCatalogReader.NameOf).ToList()));
+            settings.Library.Select(Fetchshelf.Data.Catalog.BookCatalogReader.NameOf).ToList(),
+            Fetchshelf.Data.AutoDownloader.ListDefinition.AllOf(settings).Select(list => list.ListId).ToList()));
         // Covers read out of the books live next to the database, like the form keys, so they survive a new container.
         services.AddSingleton(sp => new OpdsCoverCache(
             Path.Combine(paths.DataFolder, "covers"), sp.GetRequiredService<ILogger<OpdsCoverCache>>()));

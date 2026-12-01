@@ -955,17 +955,20 @@ books are added. **New magic shelf** on the **Shelves** view, or **Edit rules** 
 rule editor:
 
 - **Rules** each test one thing about a book: its title, author, narrator, series or number in it, media type,
-  language, file format, size, library, when it was added, whether it is on one of the plain shelves, or its
-  description; with [`genres = true`](configuration.md#top-level-settings) also its genres and main category. A rule
-  can look for any of several names or values (*Author is any of*), none of them, or with a genre all of them.
+  language, file format, size, library, when it was added, the year it was [first published](#first-published-years),
+  whether its series has books missing (as the **Series** page finds them, among the books on the Books page), whether
+  it is on one of the plain shelves or on a configured list, what grabbed it (an autograb or a list by its name, any
+  follow, the Upgrade job, the Search page, or nothing, for a book Fetchshelf didn't grab), or its description; with
+  [`genres = true`](configuration.md#top-level-settings) also its genres and main category. A rule can look for any of
+  several names or values (*Author is any of*), none of them, or with a genre all of them.
 - **Groups** join rules: *all of these* or *any of these*. **Add a group** puts a group inside another, as deep as
   needed, such as *Audiobooks* and (*added this year* or *on Read next*). A group with no rules matches every book.
 - **The preview** beside the rules says how many books match, and names the newest, at every change. Nothing is kept
   until **Save**.
 
-A rule that can't be tested matches no book, and is marked: a value left empty, or a library or shelf it names that
-has since been renamed or deleted. The editor won't save one with a value missing; on the shelf's page, a rule whose
-library or shelf is gone is named above the books.
+A rule that can't be tested matches no book, and is marked: a value left empty, or a library, shelf or list it names
+that has since been renamed, deleted or taken out of the configuration. The editor won't save one with a value
+missing; on the shelf's page, a rule whose library, shelf or list is gone is named above the books.
 
 A magic shelf's page has no **Take off this shelf**, and its books' **Shelves** rows don't list it. Its own order is
 the newest added first; the others are as a plain shelf's. Magic shelves are listed with the plain ones, in the Books

@@ -8,11 +8,30 @@ namespace Fetchshelf.Core.Catalog;
 /// <param name="LibraryName">A library's name by its index.</param>
 /// <param name="ShelfBooks">The plain shelves by id, each with the ids of the books on it (as shown, replacements followed).</param>
 /// <param name="KnownLibraries">The configured libraries' names, to find a rule naming one that is gone; null to not check.</param>
+/// <param name="ListBooks">The lists by id, each with the ids of its books in the catalog.</param>
+/// <param name="KnownLists">The configured lists' ids, to find a rule naming one that is gone; null to not check.</param>
+/// <param name="SeriesWithGaps">The series, by name, that have books missing between those in the catalog.</param>
 public sealed record ShelfRuleContext(
     DateTimeOffset Now,
     Func<int, string?> LibraryName,
     IReadOnlyDictionary<int, IReadOnlySet<string>> ShelfBooks,
-    IReadOnlySet<string>? KnownLibraries = null);
+    IReadOnlySet<string>? KnownLibraries = null,
+    IReadOnlyDictionary<string, IReadOnlySet<string>>? ListBooks = null,
+    IReadOnlySet<string>? KnownLists = null,
+    IReadOnlySet<string>? SeriesWithGaps = null)
+{
+    /// <summary>
+    /// The series of these books, by name ignoring case, with books missing between those they have, as the Series page
+    /// finds them: whole numbers from 1 to the highest, a range covering every number in it.
+    /// </summary>
+    public static IReadOnlySet<string> GapsIn(IEnumerable<CatalogBook> books) =>
+        books.SelectMany(book => book.Series)
+            .GroupBy(series => series.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(group => Metadata.SeriesGaps.Missing(group.SelectMany(series => series.Covers ?? [])
+                .Select(cover => ((double)cover.First, (double)cover.Last))).Count > 0)
+            .Select(group => group.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+}
 
 /// <summary>
 /// Tests books against a magic shelf's rules, in memory against the catalog, so the shelf is current whenever it is
@@ -110,6 +129,8 @@ public static class ShelfRuleEvaluator
                 $"There is no library called {gone} any more.",
             ShelfRuleFields.Shelf when values.Any(value => ShelfIdOf(value) is not { } id || !context.ShelfBooks.ContainsKey(id)) =>
                 "A shelf it names was deleted, or is a magic shelf.",
+            ShelfRuleFields.List when context.KnownLists is { } known && values.Any(value => !known.Contains(value)) =>
+                "A list it names is no longer configured.",
             _ => null,
         };
     }
@@ -147,6 +168,15 @@ public static class ShelfRuleEvaluator
                 book => book.AudioFiles.Concat(book.EbookFiles).Select(file => file.Extension).ToHashSet()),
             ShelfRuleFields.Shelf => ShelfTest(rule.Operator, values.Select(value => context.ShelfBooks[ShelfIdOf(value)!.Value]).ToList()),
             ShelfRuleFields.Added => AddedTest(rule, values, context.Now),
+            ShelfRuleFields.Published => rule.Operator switch
+            {
+                ShelfRuleFields.IsEmpty => book => book.PublishedYear is null,
+                ShelfRuleFields.IsNotEmpty => book => book.PublishedYear is not null,
+                _ => NumberTest(rule, values, book => book.PublishedYear is { } year ? [year] : []),
+            },
+            ShelfRuleFields.SeriesGaps => GapsTest(rule.Operator, context.SeriesWithGaps ?? new HashSet<string>()),
+            ShelfRuleFields.List => ShelfTest(rule.Operator, values.Select(value => context.ListBooks?.GetValueOrDefault(value) ?? new HashSet<string>()).ToList()),
+            ShelfRuleFields.CameFrom => CameFromTest(rule.Operator, values),
             _ => _ => false,
         };
     }
@@ -188,6 +218,33 @@ public static class ShelfRuleEvaluator
         ShelfRuleFields.ExcludesAll => book => !shelves.Any(shelf => shelf.Contains(book.Id)),
         _ => _ => false,
     };
+
+    /// <summary>Whether a book's series has books missing; a book in no series is neither.</summary>
+    private static Func<CatalogBook, bool> GapsTest(string op, IReadOnlySet<string> withGaps) => op switch
+    {
+        ShelfRuleFields.IsNotEmpty => book => book.Series.Any(series => withGaps.Contains(series.Name)),
+        ShelfRuleFields.IsEmpty => book => book.Series.Count > 0 && !book.Series.Any(series => withGaps.Contains(series.Name)),
+        _ => _ => false,
+    };
+
+    /// <summary>
+    /// What grabbed the book: a name, <see cref="ShelfRuleFields.NotGrabbed"/> for none, or a name ending in a colon for
+    /// every name it begins (<c>Follow:</c>, every follow).
+    /// </summary>
+    private static Func<CatalogBook, bool> CameFromTest(string op, IReadOnlyList<string> values)
+    {
+        bool Matches(string? grabbedBy) => values.Any(value =>
+            value == ShelfRuleFields.NotGrabbed ? grabbedBy is null
+            : grabbedBy is not null && (value.EndsWith(':')
+                ? grabbedBy.StartsWith(value, StringComparison.OrdinalIgnoreCase)
+                : string.Equals(grabbedBy, value, StringComparison.OrdinalIgnoreCase)));
+        return op switch
+        {
+            ShelfRuleFields.IncludesAny => book => Matches(book.GrabbedBy),
+            ShelfRuleFields.ExcludesAll => book => !Matches(book.GrabbedBy),
+            _ => _ => false,
+        };
+    }
 
     /// <summary>A number rule: any of the book's numbers (a book can be in two series) passes it.</summary>
     private static Func<CatalogBook, bool> NumberTest(ShelfRule rule, IReadOnlyList<string> values, Func<CatalogBook, IEnumerable<decimal>> of)

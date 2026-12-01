@@ -49,9 +49,15 @@ public class EditModel(BookCatalogCache catalogCache, FetchshelfSettings setting
     /// <summary>The first <see cref="SampleSize"/> of them, the newest added first.</summary>
     public IReadOnlyList<CatalogBook> Sample { get; private set; } = [];
 
-    /// <summary>The fields offered: Genre and Main category only with `genres = true`, as without it there are none to test.</summary>
+    /// <summary>
+    /// The fields offered: Genre and Main category only with `genres = true`, as without it there are none to test, and
+    /// On the list only with a list configured.
+    /// </summary>
     public IReadOnlyList<ShelfRuleField> Fields =>
-        ShelfRuleFields.All.Where(f => settings.Genres || f.Name is not (ShelfRuleFields.Genre or ShelfRuleFields.Fiction)).ToList();
+        ShelfRuleFields.All
+            .Where(f => settings.Genres || f.Name is not (ShelfRuleFields.Genre or ShelfRuleFields.Fiction))
+            .Where(f => f.Name != ShelfRuleFields.List || Data.AutoDownloader.ListDefinition.AllOf(settings).Count > 0)
+            .ToList();
 
     /// <summary>The names suggested for the author, narrator and series fields: the catalog's.</summary>
     public IReadOnlyList<string> AuthorNames { get; private set; } = [];
@@ -211,6 +217,8 @@ public class EditModel(BookCatalogCache catalogCache, FetchshelfSettings setting
             ShelfRuleFields.Format => _catalog.Books.SelectMany(book => book.AudioFiles.Concat(book.EbookFiles)).Select(file => file.Extension).Distinct()
                 .Order(StringComparer.Ordinal).Select(extension => (extension, extension)).ToList(),
             ShelfRuleFields.Shelf => _shelves.Manual.Select(shelf => (shelf.Id.ToString(CultureInfo.InvariantCulture), shelf.Name)).ToList(),
+            ShelfRuleFields.List => Data.AutoDownloader.ListDefinition.AllOf(settings).Select(list => (list.ListId, list.DisplayName)).ToList(),
+            ShelfRuleFields.CameFrom => CameFromChoices(),
             _ => [],
         };
 
@@ -221,6 +229,24 @@ public class EditModel(BookCatalogCache catalogCache, FetchshelfSettings setting
         }
 
         return choices;
+    }
+
+    /// <summary>
+    /// What grabbed the library's books: every follow as one, the Upgrade job, the Search page, each autograb and list by
+    /// its name, and none.
+    /// </summary>
+    private List<(string Value, string Label)> CameFromChoices()
+    {
+        var names = _catalog.Books.Select(book => book.GrabbedBy).OfType<string>().ToList();
+        var follow = Data.AutoDownloader.FollowRunner.GrabberPrefix.TrimEnd();
+        return
+        [
+            .. names.Any(name => name.StartsWith(follow, StringComparison.Ordinal)) ? [(follow, "Follow (any)")] : Array.Empty<(string, string)>(),
+            .. names.Where(name => !name.StartsWith(follow, StringComparison.Ordinal)).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .Select(name => (name, name == JobNames.ManualSearchGrabber ? "The Search page" : name == JobNames.Upgrade ? "The Upgrade job" : name)),
+            (ShelfRuleFields.NotGrabbed, "Not grabbed by Fetchshelf"),
+        ];
     }
 
     /// <summary>The id of the suggestions for a name field's boxes.</summary>

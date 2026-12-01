@@ -401,4 +401,32 @@ public sealed partial class ShelvesPagesTests : IDisposable
         Assert.Contains("<title>Ancillary Justice</title>", books);
         Assert.DoesNotContain("<title>Dune</title>", books);
     }
+
+    [Fact]
+    public async Task TheEditor_OffersWhatGrabbedTheBooks_AndNoListFieldWithoutAList()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config);
+        await SeedBookAsync(fixture, "justice", "Ancillary Justice", 2);
+        await SeedBookAsync(fixture, "sword", "Ancillary Sword", 1);
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            dbContext.Events.Add(new Data.Entities.EventEntity { Kind = Data.Entities.EventKind.Grabbed, TorrentId = "justice", GrabberName = "Manual search", OccurredAt = DateTimeOffset.UtcNow });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var client = fixture.CreateClient();
+        var empty = await client.GetStringAsync("/Shelves/Edit");
+        Assert.Contains("<option value=\"published\">First published</option>", empty);
+        Assert.DoesNotContain("<option value=\"list\">", empty);
+
+        var html = await (await EditorPostAsync(client, "Change", [.. TopGroup, .. RuleLine(1, "came_from", "includes_any"), ("Op", "field:1")]))
+            .Content.ReadAsStringAsync();
+        Assert.Contains("value=\"Manual search\" class=\"rule-value\" /> The Search page</label>", html);
+        Assert.Contains("value=\"-\" class=\"rule-value\" /> Not grabbed by Fetchshelf</label>", html);
+
+        var preview = await (await EditorPostAsync(client, "Preview", [.. TopGroup, .. RuleLine(1, "came_from", "includes_any", "-")])).Content.ReadAsStringAsync();
+        Assert.Contains("1 book matches.", preview);
+        Assert.Contains("Ancillary Sword", preview);
+    }
 }

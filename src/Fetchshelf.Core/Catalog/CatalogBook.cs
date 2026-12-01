@@ -7,7 +7,15 @@ namespace Fetchshelf.Core.Catalog;
 public sealed record CatalogFile(string RelativePath, long SizeBytes, string Extension);
 
 /// <summary>One series a book is in, with its number for sorting and its entry as shown ("1", "1-3", "2p1").</summary>
-public sealed record CatalogSeries(string Name, decimal? Number, string? Entry);
+/// <param name="Covers">The book numbers each of its entries covers, first and last ("1-3" is 1 to 3), to find a series' gaps.</param>
+public sealed record CatalogSeries(string Name, decimal? Number, string? Entry, IReadOnlyList<(decimal First, decimal Last)>? Covers = null)
+{
+    /// <summary>Equal by name, number and entry: <see cref="Covers"/> follows from the entry, and a list compares by reference.</summary>
+    public bool Equals(CatalogSeries? other) =>
+        other is not null && Name == other.Name && Number == other.Number && Entry == other.Entry;
+
+    public override int GetHashCode() => HashCode.Combine(Name, Number, Entry);
+}
 
 /// <summary>
 /// A linked book in the catalog: its metadata, where it is, and the audio and ebook files Fetchshelf placed for it. A
@@ -42,6 +50,12 @@ public sealed record CatalogBook
     public FictionCategory? FictionCategory { get; init; }
 
     public required DateTimeOffset AddedAt { get; init; }
+
+    /// <summary>
+    /// The name it was grabbed by, as its Grabbed event has it: an autograb's or a list's name, <c>Follow: …</c>,
+    /// <c>Upgrade</c> or <c>Manual search</c>; null when Fetchshelf didn't grab it.
+    /// </summary>
+    public string? GrabbedBy { get; init; }
 
     /// <summary>The year the book was first published, as a lookup at Hardcover or Open Library found it; null when none did.</summary>
     public int? PublishedYear { get; init; }
@@ -118,7 +132,8 @@ public static class CatalogBooks
                 .Select(series => new CatalogSeries(
                     series.Name,
                     series.Entries.Count > 0 ? series.SortedEntries[0].FirstNumber : null,
-                    LibraryMetadataJsonBuilder.FormatSequence(series)))
+                    LibraryMetadataJsonBuilder.FormatSequence(series),
+                    series.Entries.Select(entry => (entry.FirstNumber, entry.LastNumber)).ToList()))
                 .ToList(),
             Description = string.IsNullOrWhiteSpace(metadata.Description) ? null : metadata.Description,
             MediaType = metadata.MediaType,

@@ -20,13 +20,20 @@ public sealed class BookCatalogReader(FetchshelfDbContext dbContext, IReadOnlyLi
     {
         var rows = await dbContext.Torrents.AsNoTracking()
             .Where(t => t.LibraryPath != null && (t.ChosenAudioExtension != null || t.ChosenEbookExtension != null))
-            .Select(t => new { t.Id, t.MetadataJson, t.LibraryPath, t.LinkedFilesJson, t.ChosenAudioExtension, t.ChosenEbookExtension, t.CreatedAt, t.AbsId })
+            .Select(t => new { t.Id, t.MetadataJson, t.LibraryPath, t.LinkedFilesJson, t.ChosenAudioExtension, t.ChosenEbookExtension, t.CreatedAt, t.AbsId, t.CollectionTorrentId })
             .ToListAsync(cancellationToken);
 
         // The years the book lookups found, kept apart from MAM's metadata.
         var years = await dbContext.BookLookups.AsNoTracking()
             .Where(l => l.PublishedYear != null)
             .ToDictionaryAsync(l => l.TorrentId, l => l.PublishedYear, cancellationToken);
+        // What grabbed each torrent, by its latest Grabbed event; a split collection's books by the collection's.
+        var grabbed = (await dbContext.Events.AsNoTracking()
+                .Where(e => e.Kind == Entities.EventKind.Grabbed && e.TorrentId != null && e.GrabberName != null)
+                .Select(e => new { e.TorrentId, e.GrabberName, e.Id })
+                .ToListAsync(cancellationToken))
+            .GroupBy(e => e.TorrentId!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.MaxBy(e => e.Id)!.GrabberName, StringComparer.OrdinalIgnoreCase);
         var books = new List<CatalogBook>();
         foreach (var row in rows)
         {
@@ -41,7 +48,13 @@ public sealed class BookCatalogReader(FetchshelfDbContext dbContext, IReadOnlyLi
                 row.ChosenAudioExtension, row.ChosenEbookExtension, files.Select(file => (file.RelativePath, file.SizeBytes)), mamGenreNames);
             if (book is not null)
             {
-                books.Add(book with { AbsId = row.AbsId, HasOwnFolder = !libraries[index].IsSeriesLayout, PublishedYear = years.GetValueOrDefault(row.Id) });
+                books.Add(book with
+                {
+                    AbsId = row.AbsId,
+                    HasOwnFolder = !libraries[index].IsSeriesLayout,
+                    PublishedYear = years.GetValueOrDefault(row.Id),
+                    GrabbedBy = grabbed.GetValueOrDefault(row.CollectionTorrentId ?? row.Id),
+                });
             }
         }
 

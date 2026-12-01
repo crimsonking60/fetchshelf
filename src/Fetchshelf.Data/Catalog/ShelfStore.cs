@@ -19,8 +19,10 @@ public sealed record ShelfData(
 /// <summary>Every shelf, in their order, with what <see cref="ShelfResolver"/> needs to resolve their books.</summary>
 /// <param name="Now">When the shelves were read: the time a magic shelf's rules count back from.</param>
 /// <param name="KnownLibraries">The configured libraries' names, to find a rule naming one that is gone; null to not check.</param>
+/// <param name="KnownLists">The configured lists' ids, to find a rule naming one that is gone; null to not check.</param>
 public sealed record ShelvesData(
-    IReadOnlyList<ShelfData> Shelves, IReadOnlyDictionary<string, string> ReplacedBy, DateTimeOffset? Now = null, IReadOnlySet<string>? KnownLibraries = null)
+    IReadOnlyList<ShelfData> Shelves, IReadOnlyDictionary<string, string> ReplacedBy, DateTimeOffset? Now = null, IReadOnlySet<string>? KnownLibraries = null,
+    IReadOnlySet<string>? KnownLists = null)
 {
     public static readonly ShelvesData None = new([], new Dictionary<string, string>());
 
@@ -61,7 +63,13 @@ public sealed record ShelvesData(
             Manual.ToDictionary(
                 shelf => shelf.Id,
                 shelf => (IReadOnlySet<string>)ShelfResolver.Resolve(catalog, shelf.Items, ReplacedBy).Select(book => book.Id).ToHashSet(StringComparer.OrdinalIgnoreCase)),
-            KnownLibraries);
+            KnownLibraries,
+            catalog.Lists.ToDictionary(
+                list => list.Id,
+                list => (IReadOnlySet<string>)list.Books.Select(book => book.BookId).ToHashSet(StringComparer.OrdinalIgnoreCase),
+                StringComparer.Ordinal),
+            KnownLists,
+            ShelfRuleContext.GapsIn(catalog.Books));
         _context = new CachedContext(catalog, context);
         return context;
     }
@@ -81,7 +89,9 @@ public sealed class ShelfNameException(string message) : Exception(message);
 /// Books page: made, renamed, sorted and deleted, and books put on and taken off.
 /// </summary>
 /// <param name="libraryNames">The configured libraries' names, to find a magic shelf's rule naming one that is gone.</param>
-public sealed class ShelfStore(FetchshelfDbContext dbContext, TimeProvider? timeProvider = null, IReadOnlyList<string>? libraryNames = null)
+/// <param name="listIds">The configured lists' ids, likewise.</param>
+public sealed class ShelfStore(
+    FetchshelfDbContext dbContext, TimeProvider? timeProvider = null, IReadOnlyList<string>? libraryNames = null, IReadOnlyList<string>? listIds = null)
 {
     /// <summary>The longest name a shelf may have.</summary>
     public const int MaxNameLength = 100;
@@ -107,7 +117,8 @@ public sealed class ShelfStore(FetchshelfDbContext dbContext, TimeProvider? time
                 .ToList(),
             replacedBy,
             _time.GetUtcNow(),
-            known);
+            known,
+            listIds?.ToHashSet(StringComparer.Ordinal));
     }
 
     private static ShelfData ToData(ShelfEntity shelf, List<ShelfItem> items)

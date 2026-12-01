@@ -10,7 +10,7 @@ public sealed class ShelfRuleEvaluatorTests
     private static CatalogBook Book(
         string id, MediaType mediaType = MediaType.Ebook, string[]? authors = null, string[]? narrators = null, CatalogSeries[]? series = null,
         int daysAgo = 1, int library = 0, long size = 1024 * 1024, GenreCategory[]? genres = null, FictionCategory? fiction = null,
-        Language language = Language.English, string? description = null) =>
+        Language language = Language.English, string? description = null, int? published = null, string? grabbedBy = null) =>
         new()
         {
             Id = id,
@@ -19,6 +19,8 @@ public sealed class ShelfRuleEvaluatorTests
             Narrators = narrators ?? [],
             Series = series ?? [],
             Description = description,
+            PublishedYear = published,
+            GrabbedBy = grabbedBy,
             MediaType = mediaType,
             Language = language,
             Genres = [],
@@ -207,5 +209,62 @@ public sealed class ShelfRuleEvaluatorTests
     public void ARuleWithoutAValueToTest_HasNoProblem()
     {
         Assert.Null(ShelfRuleEvaluator.ProblemOf(Rule(ShelfRuleFields.Narrator, ShelfRuleFields.IsEmpty), Context()));
+    }
+
+    [Fact]
+    public void Published_ByYear_OrWhetherItIsKnown()
+    {
+        var books = new[] { Book("old", published: 1937), Book("new", published: 2015), Book("unknown") };
+
+        Assert.Equal(["old"], Ids(books, All(Rule(ShelfRuleFields.Published, ShelfRuleFields.LessThan, "1950"))));
+        Assert.Equal(["new"], Ids(books, All(new ShelfRule(ShelfRuleFields.Published, ShelfRuleFields.InBetween, ["2000"], "2020"))));
+        Assert.Equal(["unknown"], Ids(books, All(Rule(ShelfRuleFields.Published, ShelfRuleFields.IsEmpty))));
+        Assert.Equal(["old", "new"], Ids(books, All(Rule(ShelfRuleFields.Published, ShelfRuleFields.IsNotEmpty))));
+    }
+
+    [Fact]
+    public void SeriesGaps_AreTheSeriesWithBooksMissingBetweenThoseInTheCatalog()
+    {
+        static CatalogSeries In(string name, decimal first, decimal last) => new(name, first, null, [(first, last)]);
+        var books = new[]
+        {
+            Book("radch1", series: [In("Imperial Radch", 1, 1)]),
+            Book("radch3", series: [In("imperial radch", 3, 3)]),
+            Book("dune1-2", series: [In("Dune", 1, 2)]),
+            Book("dune3", series: [In("Dune", 3, 3)]),
+            Book("alone"),
+        };
+        var context = Context() with { SeriesWithGaps = ShelfRuleContext.GapsIn(books) };
+
+        Assert.Equal(["radch1", "radch3"], Ids(books, All(Rule(ShelfRuleFields.SeriesGaps, ShelfRuleFields.IsNotEmpty)), context));
+        // A book in no series is neither.
+        Assert.Equal(["dune1-2", "dune3"], Ids(books, All(Rule(ShelfRuleFields.SeriesGaps, ShelfRuleFields.IsEmpty)), context));
+    }
+
+    [Fact]
+    public void List_TestsTheListsBooks_AndOneNoLongerConfiguredMatchesNothing()
+    {
+        var context = Context() with
+        {
+            ListBooks = new Dictionary<string, IReadOnlySet<string>> { ["hardcover:0"] = new HashSet<string>(["a"]) },
+            KnownLists = new HashSet<string>(["hardcover:0", "file:0"]),
+        };
+        var books = new[] { Book("a"), Book("b") };
+
+        Assert.Equal(["a"], Ids(books, All(Rule(ShelfRuleFields.List, ShelfRuleFields.IncludesAny, "hardcover:0")), context));
+        // A configured list with none of its books in the library has none on it.
+        Assert.Equal(["a", "b"], Ids(books, All(Rule(ShelfRuleFields.List, ShelfRuleFields.ExcludesAll, "file:0")), context));
+        Assert.Empty(Ids(books, All(Rule(ShelfRuleFields.List, ShelfRuleFields.ExcludesAll, "file:9")), context));
+        Assert.Equal("A list it names is no longer configured.", ShelfRuleEvaluator.ProblemOf(Rule(ShelfRuleFields.List, ShelfRuleFields.IncludesAny, "file:9"), context));
+    }
+
+    [Fact]
+    public void CameFrom_ByName_ByAPrefixEndingInAColon_OrNotGrabbed()
+    {
+        var books = new[] { Book("follow", grabbedBy: "Follow: Ann Leckie"), Book("auto", grabbedBy: "New fantasy"), Book("mine") };
+
+        Assert.Equal(["follow"], Ids(books, All(Rule(ShelfRuleFields.CameFrom, ShelfRuleFields.IncludesAny, "Follow:"))));
+        Assert.Equal(["auto", "mine"], Ids(books, All(Rule(ShelfRuleFields.CameFrom, ShelfRuleFields.IncludesAny, "new fantasy", ShelfRuleFields.NotGrabbed))));
+        Assert.Equal(["follow", "auto"], Ids(books, All(Rule(ShelfRuleFields.CameFrom, ShelfRuleFields.ExcludesAll, ShelfRuleFields.NotGrabbed))));
     }
 }
