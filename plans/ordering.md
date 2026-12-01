@@ -10,7 +10,6 @@ Rewritten 2026-11-29, for the open plans in `plans/` (not `plans/done/` or `plan
 | `books-list-view.md` | A table layout on the Books page beside the gallery, with sortable columns | Small to medium |
 | `external-metadata.md` | Year, series, description, genres, pages and ISBN from Hardcover and Open Library, in six phases | Medium, then small |
 | `shelves.md` | Shelves chosen by hand and magic shelves filled from rules, in four phases | Medium, large, then small |
-| `other-download-clients.md` | Download clients behind an interface, then Transmission | Large |
 
 The order follows four rules:
 
@@ -31,7 +30,7 @@ Four plans started with a check whose answer decides how they are built (one of 
 |---|---|---|
 | ~~One MAM search with `perpage: 1000` and descriptions on, its time and size recorded~~ Done 2026-11-30 | `larger-mam-search-pages.md` | 1000 results per request |
 | ~~A scratch Grimmory on a demo library: one book per folder, `cover.jpg` used, mixed formats in one folder, a Relink that moves a book, Fetchshelf's own files not shown as books~~ Done 2026-11-30 | `parked/grimmory-integration.md` | What the documentation says (a read-only mount; moves lose progress); step 3 still open |
-| ~~The Transmission RPC version that has `labels`~~ Done 2026-11-30 | `other-download-clients.md` | Transmission 4.1.0, JSON-RPC 2.0 only |
+| ~~The Transmission RPC version that has `labels`~~ Done 2026-11-30 | `parked/other-download-clients.md` | Transmission 4.1.0, JSON-RPC 2.0 only |
 | ~~Hardcover's schema for the book, edition, series and genre fields~~ Done 2026-11-30 | `external-metadata.md` | The lookup's query: one per book |
 
 ## Phase 1: what is there
@@ -74,13 +73,8 @@ first, then the data to sort by, then the collections built from both.
 
 **Release point.**
 
-11. **`shelves.md` phase 4** (optional): a shelf mirrored as an Audiobookshelf collection. Only if wanted, as it writes
-    to Audiobookshelf.
-
-## Phase 4: other download clients
-
-12. **`other-download-clients.md`**: every qBittorrent user moved behind `IDownloadClient`, then Transmission; Deluge
-    and rTorrent only when asked for.
+11. **`shelves.md` phase 4**: a shelf mirrored as an Audiobookshelf collection. Taken before the release (decided
+    2026-12-01).
 
 **Release point.**
 
@@ -94,6 +88,8 @@ Parked plans are left out of the order until they are taken up again.
   can test it, turns up.
 - **`parked/grimmory-integration.md`**, parked 2026-11-30, after its check against a running Grimmory (v3.5.1); the
   findings are in the plan.
+- **`parked/other-download-clients.md`**, parked 2026-12-01: not built until a sponsor who wants another download
+  client, and can test it, turns up.
 
 ## Dependencies
 
@@ -105,7 +101,6 @@ Parked plans are left out of the order until they are taken up again.
 | `shelves.md` phase 2 | Its phase 1 (the tables; `shelf` rules test plain shelves) | |
 | `shelves.md` phase 3, `published` | `external-metadata.md` phase 1 | |
 | `watch-lists.md` | | `larger-mam-search-pages.md` (a bookmarks list's pages) |
-| `other-download-clients.md` | | `bulk-split-choice.md` (one more bulk action on qBittorrent) |
 
 ## Plans that touch the same code
 
@@ -118,13 +113,13 @@ Done in the order above, each builds on the one before; done in parallel, they c
 - **The OPDS start feed (`OpdsEndpoints`):** `shelves.md` phases 1 and 2, `external-metadata.md` phase 3
   (`<dc:issued>`).
 - **The Link job (`LinkRunner`):** `external-metadata.md` (the lookup after covers, the metadata files rewritten),
-  `other-download-clients.md` (every client call).
+  `parked/other-download-clients.md` (every client call).
 - **The torrent page and its Edit page:** `external-metadata.md` phases 1, 2 and 6, `bulk-split-choice.md` (the split
   choice's wording).
 - **The MAM search pagers (`AutograbberRunner`, `MamBookmarksSource`, `FollowRunner`):** `larger-mam-search-pages.md`,
   then `watch-lists.md` (the bookmarks list in watch mode).
 - **`ListImporter` and the Lists pages:** `watch-lists.md`, and `shelves.md` phase 3's `list` field, which reads list
   membership.
-- **Every user of a torrent id as a qBittorrent hash:** `other-download-clients.md`. A book of a split collection has
+- **Every user of a torrent id as a qBittorrent hash:** `parked/other-download-clients.md`. A book of a split collection has
   the id `<hash>-<n>`, and each such place asks qBittorrent with `CollectionBookId.HashOf`; the refactor keeps that
   mapping behind its interface.

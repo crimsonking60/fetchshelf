@@ -10,6 +10,11 @@ volumes, not single issues; and a split collection's book whose place a relink g
 spelling, and the Edit page fills the series field in by a link (`?useSeries=n`). Also since phase 1: first published
 years are checked for sense (#276): a year before 1450 is kept only when Open Library finds the book that old too.
 
+**Phases 3-6 done** (#277, 2026-12-01), in one PR. Beyond what is planned below: pages go into no file (Calibre has no
+field for them); the ISBN is filled for an ebook found by title or an audiobook found by ASIN, not for an audiobook found
+by title; list matching had no identifier check, so one by the looked-up ISBN was added in `ListImporter`; and the year
+by hand is kept on the torrent (`EditedPublishedYear`), not in the lookup row, so Refresh keeps it.
+
 ## Context
 
 A book's metadata is MAM's: what the uploader entered. Fetchshelf keeps two dates (`UploadTime` on MAM, `CreatedAt` when
