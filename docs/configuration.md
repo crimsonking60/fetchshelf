@@ -569,7 +569,7 @@ Takes all [shared filter](#the-shared-torrent-filter) fields, plus:
 | `query` | unset | Free-text search. Supports MAM's search syntax. |
 | `search_in` | `[]` | Which fields the query matches against: `author`, `description`, `filenames`, `file_types`, `narrator`, `series`, `tags`, `title`. Empty means MAM's default fields. |
 | `sort_by` | newest first | `newest_first` (same as unset), `oldest_first`, `random`, `low_seeders`, `low_snatches`, `high_seeders`, `high_snatches`, `largest_first` or `title`. Newest first is by upload date also with a `query`; for a `bookmarks` block it is MAM's own order, newest bookmark first. |
-| `max_pages` | 50 for `bookmarks`, `freeleech`, `mine`; 1 otherwise | Number of result pages to read per run, at least 1. A page is 100 results (fixed). Paging stops early when a page comes back short. |
+| `max_pages` | 50 for `bookmarks`, `freeleech`, `mine`; 1 otherwise | The most results to read per run, in hundreds, at least 1: `max_pages = 50` reads up to 5,000. Fetchshelf asks MAM for up to 1,000 at a time, so that is 5 requests. Reading stops early when MAM has no more. |
 | `search_interval` | global `search_interval` | Minutes between runs, `0` to 43200. `0` means UI-triggered only. |
 | `unsat_buffer` | global | Overrides the global buffer for this block. Requires `name`. |
 | `wedge_buffer` | global | Overrides the global buffer for this block. Requires `name`. |
@@ -876,7 +876,7 @@ missing.
 | Setting | Default | Description |
 |---|---|---|
 | `search_interval` | global `search_interval` | Minutes between runs of the Follow job, `0` to 43200. `0` means it runs only from the Jobs page. |
-| `searches_per_run` | `10` | Series and authors one run searches at most, at least 1. Each search reads as many pages of results as it needs, 100 torrents to a page (see below). |
+| `searches_per_run` | `10` | Series and authors one run searches at most, at least 1. Each search makes as many requests as it needs (see below). |
 | `search_again_after` | `24` | Hours before the same series or author is searched again, `1` to `720`. |
 | `prefer_format` | unset | `audio` or `ebook`. When a book is found in both formats, only this one is taken, unless only the other one has a copy a `grab` block's `cost` accepts. Unset means both. |
 | `category` | unset | qBittorrent category forced on everything the Follow job downloads, and on downloads from the **Following** page. Overrides `[[tag]]` rules. |
@@ -907,10 +907,10 @@ What each run does:
 1. **Picks the follows that are due**: those not searched within `search_again_after` hours, the
    longest-waiting first, up to `searches_per_run`. Ignored series are never searched.
 2. **Searches MAM** for each, in the series (or author) field, newest first, in the languages and main
-   categories the `grab` blocks allow, reading the results 100 to a page. The first search of a series or
-   author reads every page, up to 100 pages (10,000 torrents), and so does one every 30 days after that. The searches in
-   between stop at the page that reaches torrents uploaded before the previous search (less a day, for uploads
-   MAM shows late), since that search saw the rest: a long-running author then costs one or two pages a day,
+   categories the `grab` blocks allow. The first search of a series or author reads every result, up to 10,000
+   torrents, 1,000 to a request, and so does one every 30 days after that. The searches in between read 100 to a
+   request and stop at the one that reaches torrents uploaded before the previous search (less a day, for uploads
+   MAM shows late), since that search saw the rest: a long-running author then costs one or two requests a day,
    not all of them. MAM matches words, so a result only counts when its series (or author) is the followed one,
    compared the way the library compares names.
 3. **Leaves out what the library has**: the same torrent, the same book (as selection judges a duplicate), a

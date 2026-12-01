@@ -207,4 +207,61 @@ public sealed class AutograbberRunnerTests : IDisposable
         Assert.Contains(logger.Messages(LogLevel.Debug), m => m.Contains("MAM torrent 1 \"High Seeders\": selected"));
         Assert.Contains(logger.Messages(LogLevel.Debug), m => m.Contains("MAM torrent 2 \"Low Seeders\" does not pass the filter"));
     }
+
+    /// <summary>A MAM with <paramref name="count"/> bookmarks, answering each search with the slice it asks for; the request bodies.</summary>
+    private static (MamClient Client, List<string> Searches) CreatePagedClient(int count)
+    {
+        var searches = new List<string>();
+        var handler = new FakeHttpMessageHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.Contains("jsonLoad.php"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(AccountStateJson) };
+            }
+
+            var body = request.Content?.ReadAsStringAsync().GetAwaiter().GetResult() ?? string.Empty;
+            searches.Add(body);
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            var start = json.RootElement.GetProperty("tor").TryGetProperty("startNumber", out var number) ? number.GetInt32() : 0;
+            var perPage = json.RootElement.GetProperty("perpage").GetInt32();
+            var records = Enumerable.Range(start + 1, Math.Clamp(count - start, 0, perPage)).Select(id => $$"""
+                {
+                    "id": {{id}}, "title": "Book {{id}}", "author_info": "{\"1\":\"Author A\"}",
+                    "narrator_info": "{}", "series_info": "{}", "isbn": null, "description": null,
+                    "mediatype": 1, "main_cat": 13, "maincat": 1, "category": 39, "categories": "[13]",
+                    "language": 1, "browseflags": 0, "filetype": "m4b", "numfiles": 1, "size": "100 MiB",
+                    "tags": "", "owner": 1, "owner_name": "uploader", "added": "2026-01-01 00:00:00",
+                    "seeders": 1, "leechers": 1, "times_completed": 1,
+                    "free": true, "personal_freeleech": false, "fl_vip": false, "vip": false,
+                    "vip_expire": 0, "dl": "dl{{id}}"
+                }
+                """);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent($$"""{"perpage":{{perPage}},"start":{{start}},"total":{{count}},"found":{{count}},"data":[{{string.Join(",", records)}}]}"""),
+            };
+        });
+        return (new MamClient(new HttpClient(handler), new MamClientOptions { MamId = "cookie" }, delay: (_, _) => Task.CompletedTask), searches);
+    }
+
+    [Theory]
+    [InlineData(50, 2345, new[] { 1000, 1000, 1000 }, 2345)]
+    [InlineData(1, 2345, new[] { 100 }, 100)]
+    [InlineData(3, 2345, new[] { 300 }, 300)]
+    public async Task RunAsync_MaxPagesCountsHundreds_ReadUpTo1000ARequest(int maxPages, int bookmarks, int[] perPages, int results)
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        var (client, searches) = CreatePagedClient(bookmarks);
+        var runner = new AutograbberRunner(
+            client, new MamAccessGate(), new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists), context);
+        // None passes the filter, so the budget never stops the reading.
+        var entry = new AutograbEntry { Type = AutograbType.Bookmarks, Cost = ConfiguredCost.Ratio, MinSeeders = 1000, MaxPages = maxPages };
+
+        var summary = await runner.RunAsync(entry, globalUnsatBuffer: 0, ignoreTorrents: []);
+
+        Assert.Equal(
+            perPages,
+            searches.Select(body => System.Text.Json.JsonDocument.Parse(body).RootElement.GetProperty("perpage").GetInt32()));
+        Assert.Equal(results, summary.ResultCount);
+    }
 }

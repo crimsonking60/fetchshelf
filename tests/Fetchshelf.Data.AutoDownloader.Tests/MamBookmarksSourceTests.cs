@@ -59,18 +59,22 @@ public sealed class MamBookmarksSourceTests
     }
 
     [Fact]
-    public async Task GetBooksAsync_FullPage_ReadsTheNextOne()
+    public async Task GetBooksAsync_ReadsTheBookmarks1000ARequest()
     {
-        var first = Enumerable.Range(1, 100).Select(i => Record(i, $"Book {i}")).ToArray();
-        var (source, searches, _) = Create(body => body.Contains("\"startNumber\":100", StringComparison.Ordinal)
-            ? Page(101, Record(101, "Book 101"))
-            : Page(101, first));
+        var (source, searches, _) = Create(body =>
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            var start = json.RootElement.GetProperty("tor").TryGetProperty("startNumber", out var number) ? number.GetInt32() : 0;
+            var perPage = json.RootElement.GetProperty("perpage").GetInt32();
+            return Page(2500, Enumerable.Range(start + 1, Math.Clamp(2500 - start, 0, perPage)).Select(i => Record(i, $"Book {i}")).ToArray());
+        });
 
         var books = await source.GetBooksAsync();
 
-        Assert.Equal(2, searches.Count);
-        Assert.Equal(101, books.Count);
-        Assert.Equal("101", books[^1].ExternalId);
+        Assert.Equal(3, searches.Count);
+        Assert.All(searches, search => Assert.Contains("\"perpage\":1000", search));
+        Assert.Equal(2500, books.Count);
+        Assert.Equal("2500", books[^1].ExternalId);
     }
 
     [Fact]

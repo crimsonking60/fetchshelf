@@ -87,10 +87,12 @@ public sealed class AutograbberRunner(
         string? limitNote = null;
         var returnedMamIds = new HashSet<long>();
 
-        for (var page = 0; page < entry.EffectiveMaxPages && budgetReachedNote.Length == 0; page++)
+        // max_pages counts hundreds of results; they are read up to 1,000 a request.
+        await foreach (var page in MamSearchPager.ReadAsync(
+            (offset, perPage, ct) => mamClient.SearchAsync(AutograbSearchTranslator.ToSearchQuery(entry, filter, offset, perPage), ct),
+            MamSearchPager.ResultsFor(entry.EffectiveMaxPages), cancellationToken: cancellationToken))
         {
-            var query = AutograbSearchTranslator.ToSearchQuery(entry, filter, page * 100L);
-            var result = await mamClient.SearchAsync(query, cancellationToken);
+            var result = page.Result;
             if (result.Data.Count == 0)
             {
                 break;
@@ -145,7 +147,7 @@ public sealed class AutograbberRunner(
                 }
             }
 
-            if (result.Data.Count < query.PerPage)
+            if (budgetReachedNote.Length > 0)
             {
                 break;
             }
