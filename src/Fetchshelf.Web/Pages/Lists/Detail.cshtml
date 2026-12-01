@@ -46,7 +46,7 @@ else
 {
     @if (Model.AnyTickable)
     {
-        <p class="toolbar"><label><input id="list-tick-all" type="checkbox" onclick="document.querySelectorAll('.list-select').forEach(c => c.checked = this.checked)" /> Tick every format to look at on this page</label></p>
+        <p class="toolbar"><label><input id="list-tick-all" type="checkbox" onclick="document.querySelectorAll('.list-select').forEach(c => c.checked = this.checked)" /> Select all on this page</label></p>
     }
     @foreach (var item in Model.Items)
     {
