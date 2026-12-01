@@ -6,6 +6,10 @@ Not an issue yet: written 2026-11-28. Replaces the narrower *first published yea
 addressed by slug) and `PublishedYearSource`; comic books are looked up by ISBN only, as the sources list collected
 volumes, not single issues; and a split collection's book whose place a relink gives to another book is looked up again.
 
+**Phase 2 done** (#275, 2026-12-01). Beyond what is planned below: a suggestion for a series MAM has keeps MAM's
+spelling, and the Edit page fills the series field in by a link (`?useSeries=n`). Also since phase 1: first published
+years are checked for sense (#276): a year before 1450 is kept only when Open Library finds the book that old too.
+
 ## Context
 
 A book's metadata is MAM's: what the uploader entered. Fetchshelf keeps two dates (`UploadTime` on MAM, `CreatedAt` when
