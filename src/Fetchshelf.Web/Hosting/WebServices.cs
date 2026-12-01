@@ -16,6 +16,7 @@ public static class WebServices
     {
         // The catalog and its covers serve both the OPDS feeds and the Books page, so they are there without `[opds]` too.
         services.AddSingleton<BookCatalogCache>();
+        services.AddSingleton<Fetchshelf.Data.Catalog.IBookCatalogSource>(sp => sp.GetRequiredService<BookCatalogCache>());
         // Shelves are read per request against the cached catalog, so a book put on one shows there at once.
         services.AddScoped(sp => new Fetchshelf.Data.Catalog.ShelfStore(sp.GetRequiredService<Fetchshelf.Data.FetchshelfDbContext>(), sp.GetRequiredService<TimeProvider>(),
             settings.Library.Select(Fetchshelf.Data.Catalog.BookCatalogReader.NameOf).ToList(),

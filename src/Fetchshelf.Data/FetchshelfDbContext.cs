@@ -54,6 +54,8 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
 
     public DbSet<ShelfItemEntity> ShelfItems => Set<ShelfItemEntity>();
 
+    public DbSet<ShelfAbsCollectionEntity> ShelfAbsCollections => Set<ShelfAbsCollectionEntity>();
+
     /// <summary>The people, series and genre rows the last save added for its torrents, dropped again if that save failed.</summary>
     internal List<object> PendingProjectionRows { get; } = [];
 
@@ -166,6 +168,9 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
             entity.HasOne<TorrentEntity>().WithMany().HasForeignKey(i => i.TorrentId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(i => i.TorrentId);
         });
+
+        // No foreign key to the shelf: the row outlives it until its collection is deleted in Audiobookshelf.
+        modelBuilder.Entity<ShelfAbsCollectionEntity>(entity => entity.HasIndex(c => new { c.ShelfId, c.AbsLibraryId }).IsUnique());
 
         modelBuilder.Entity<BookLookupEntity>(entity =>
         {

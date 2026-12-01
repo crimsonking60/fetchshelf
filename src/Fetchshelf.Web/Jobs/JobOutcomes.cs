@@ -145,17 +145,36 @@ public static class JobOutcomes
         return Finish(line, summary.Failed, "could not be retired; see the Errors page", counts);
     }
 
-    public static JobOutcome Audiobookshelf(AbsMatchSummary summary)
+    public static JobOutcome Audiobookshelf(AbsMatchSummary summary, AbsCollectionSummary? collections = null)
     {
+        collections ??= AbsCollectionSummary.None;
         var line = summary is { Matched: 0, NotFoundYet: 0, Failed: 0 }
             ? "No linked books waiting to be matched"
             : Count(summary.Matched, "book", "books") + " matched"
                 + (summary.NotFoundYet > 0 ? $", {summary.NotFoundYet} not in Audiobookshelf yet" : "");
+        if (collections.Any)
+        {
+            var done = new (int Count, string Text)[]
+            {
+                (collections.Created, "made"), (collections.Updated, "updated"), (collections.Deleted, "deleted"), (collections.Failed, "failed, see the log"),
+            };
+            line += "; shelf collections: " + string.Join(", ", done.Where(d => d.Count > 0).Select(d => $"{d.Count} {d.Text}"));
+        }
+
         return Finish(
             line,
             summary.Failed,
             "could not be matched; see the Errors page",
-            new() { ["matched"] = summary.Matched, ["not_found_yet"] = summary.NotFoundYet, ["failed"] = summary.Failed });
+            new()
+            {
+                ["matched"] = summary.Matched,
+                ["not_found_yet"] = summary.NotFoundYet,
+                ["failed"] = summary.Failed,
+                ["collections_created"] = collections.Created,
+                ["collections_updated"] = collections.Updated,
+                ["collections_deleted"] = collections.Deleted,
+                ["collections_failed"] = collections.Failed,
+            });
     }
 
     public static JobOutcome Autograb(AutograbRunSummary summary)

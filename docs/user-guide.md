@@ -716,7 +716,9 @@ every book. With it, Fetchshelf also:
 - finds each linked book in Audiobookshelf and stores the link, shown on the torrent's page;
 - pushes updated metadata to Audiobookshelf after linking or a refresh;
 - deletes the old Audiobookshelf item when a book is replaced by a better format in another folder, or
-  when you **Unlink** it.
+  when you **Unlink** it;
+- keeps the shelves marked **In Audiobookshelf** as collections there (see
+  [Shelves in Audiobookshelf](#shelves-in-audiobookshelf)).
 
 1. In Audiobookshelf, open **Settings → API Keys** and create a key for a user that can see your libraries.
 2. Add the section:
@@ -973,6 +975,22 @@ missing; on the shelf's page, a rule whose library, shelf or list is gone is nam
 A magic shelf's page has no **Take off this shelf**, and its books' **Shelves** rows don't list it. Its own order is
 the newest added first; the others are as a plain shelf's. Magic shelves are listed with the plain ones, in the Books
 page's **Shelves** view and in the OPDS catalog.
+
+#### Shelves in Audiobookshelf
+
+With [`[audiobookshelf]`](#connecting-to-audiobookshelf) set, a shelf's page has **In Audiobookshelf**. Ticked, the
+**Audiobookshelf** job keeps the shelf as a collection of the same name in Audiobookshelf, plain or magic alike: after
+matching books, each run puts the shelf's books that Audiobookshelf has (those matched to an item) in the collection,
+in the shelf's order, takes out those no longer on the shelf, and follows a rename. An Audiobookshelf collection holds
+one library's books, so a shelf with books in two Audiobookshelf libraries is a collection in each.
+
+- The collection is Fetchshelf's to keep: a book added to it, taken out or moved in Audiobookshelf is put back as the
+  shelf has it at the next run, and a collection deleted there is made again. Collections made in Audiobookshelf
+  itself are never touched.
+- Unticked, or the shelf deleted, the next run deletes its collections. A collection whose books have all left the
+  shelf is deleted too, as Audiobookshelf keeps no empty collection, and is made again when the shelf has books there.
+- The Audiobookshelf API key's user needs permission to update and delete in Audiobookshelf.
+- The job's result counts the collections made, updated and deleted; one that fails is named in the log.
 
 ### First published years
 

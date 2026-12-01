@@ -178,6 +178,45 @@ public sealed class AbsClientTests
     }
 
     [Fact]
+    public async Task Collections_AreMadeChangedAndDeleted_AndOneGoneIsNullOrAlreadyDeleted()
+    {
+        var requests = new List<(HttpMethod Method, string Path, string? Body)>();
+        var client = CreateClient(request =>
+        {
+            requests.Add((request.Method, request.RequestUri!.AbsolutePath, request.Content?.ReadAsStringAsync().GetAwaiter().GetResult()));
+            if (request.RequestUri.AbsolutePath.EndsWith("/gone", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+
+            return request.Method == HttpMethod.Delete
+                ? new HttpResponseMessage(HttpStatusCode.OK)
+                : new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"id":"col1","libraryId":"lib1","name":"Read next","books":[{"id":"li1","media":{}},{"id":"li2"}]}"""),
+                };
+        });
+
+        var made = await client.CreateCollectionAsync("lib1", "Read next", ["li1", "li2"]);
+        Assert.Equal(("col1", "lib1", "Read next"), (made.Id, made.LibraryId, made.Name));
+        Assert.Equal(["li1", "li2"], made.BookIds);
+        Assert.Equal((HttpMethod.Post, "/api/collections"), (requests[0].Method, requests[0].Path));
+        Assert.Equal("""{"libraryId":"lib1","name":"Read next","books":["li1","li2"]}""", requests[0].Body);
+
+        await client.AddToCollectionAsync("col1", ["li3"]);
+        await client.RemoveFromCollectionAsync("col1", ["li1"]);
+        await client.UpdateCollectionAsync("col1", "Holiday", ["li2", "li3"]);
+        Assert.Equal(
+            [(HttpMethod.Post, "/api/collections/col1/batch/add"), (HttpMethod.Post, "/api/collections/col1/batch/remove"), (HttpMethod.Patch, "/api/collections/col1")],
+            requests.Skip(1).Select(r => (r.Method, r.Path)));
+        Assert.Equal("""{"name":"Holiday","books":["li2","li3"]}""", requests[3].Body);
+
+        Assert.Null(await client.GetCollectionAsync("gone"));
+        await client.DeleteCollectionAsync("gone");
+        await client.DeleteCollectionAsync("col1");
+    }
+
+    [Fact]
     public async Task DeleteItemAsync_ItemId_TargetsThatItem()
     {
         HttpRequestMessage? capturedRequest = null;

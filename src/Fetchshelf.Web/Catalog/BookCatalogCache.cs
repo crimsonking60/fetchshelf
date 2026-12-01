@@ -13,7 +13,7 @@ namespace Fetchshelf.Web.Catalog;
 /// job adds shows up within a minute. Works with or without an `[opds]` section. The configured lists' books in the
 /// library are read with it (<see cref="ListShelfReader"/>).
 /// </summary>
-public sealed class BookCatalogCache(IServiceScopeFactory scopeFactory, FetchshelfSettings settings, TimeProvider? timeProvider = null)
+public sealed class BookCatalogCache(IServiceScopeFactory scopeFactory, FetchshelfSettings settings, TimeProvider? timeProvider = null) : IBookCatalogSource
 {
     public static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(1);
 

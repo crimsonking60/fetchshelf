@@ -84,6 +84,7 @@ public static class ClientServices
             sp.GetRequiredService<IHttpClientFactory>().CreateClient("abs"), sp.GetRequiredService<AbsClientOptions>()));
         services.AddSingleton(new AbsMatcherOptions(absSettings.FetchshelfToAbsMapping()));
         services.AddScoped<AbsMatcher>();
+        services.AddScoped<AbsCollectionSync>();
         return services;
     }
 
