@@ -123,7 +123,7 @@ public sealed class SeedingPagesTests
     }
 
     [Fact]
-    public async Task BurndownPage_StartsAtTheEstimate_ThenLists73Hours_ForFetchshelfEveryMamTorrentAndMamsCount()
+    public async Task BurndownPage_ProjectsMamsCount_HourByHourFromItsRead_UntilItNoLongerChanges()
     {
         var added = DateTimeOffset.UtcNow.AddDays(-5).ToUnixTimeSeconds();
         List<QBittorrentTorrent> inClient =
@@ -158,28 +158,59 @@ public sealed class SeedingPagesTests
 
         var client = fixture.CreateClient();
         var html = System.Text.RegularExpressions.Regex.Replace(await client.GetStringAsync("/unsatisfied"), @"\s+", " ");
-        var estimate = System.Text.RegularExpressions.Regex.Match(
-            html, "<tr> <td><time[^>]*data-minute[^>]*>[^<]+</time> ?<span class=\"muted\"> ?\\(the estimate\\)</span> ?</td> <td class=\"num\"[^>]*>(\\d+)</td> <td class=\"num\">-</td> <td class=\"num\">-</td>");
         var rows = System.Text.RegularExpressions.Regex.Matches(
-            html, "<tr> <td><time[^>]*data-minute[^>]*>[^<]+</time></td>"
-            + " <td class=\"num( fewer)?\"[^>]*>(\\d+)</td> <td class=\"num( fewer)?\"[^>]*>(\\d+)</td> <td class=\"num( fewer)?\"[^>]*>(\\d+)</td>");
+            html, "<tr> <td><time[^>]*data-minute[^>]*>[^<]+</time></td> <td class=\"num( fewer)?\"( title=\"([^\"]*)\")?>(\\d+)</td> </tr>").ToList();
 
-        Assert.Contains("<th class=\"num\">Fetchshelf unsatisfied</th><th class=\"num\">In qBittorrent</th><th class=\"num\">MAM projected</th>", html);
-        Assert.Contains(">1 seeding</a> and <a href=\"/Torrents?Seeding=NotSeedingUnsatisfied\">1 not seeding</a> of its torrents look unsatisfied.", html);
-        Assert.Contains("MAM counts 14 and 0.", html);
+        Assert.Contains("<thead><tr><th>Timestamp</th><th class=\"num\">Projected</th></tr></thead>", html);
+        Assert.DoesNotContain("Fetchshelf unsatisfied", html);
+        Assert.Contains("<p id=\"seeding-checked\">Seeding job's last estimate: <time", html);
         Assert.Matches("<p id=\"mam-reported\">MAM's own count: 14 unsatisfied, read <time", html);
-        Assert.True(estimate.Success);
-        Assert.Equal("2", estimate.Groups[1].Value);
-        Assert.Equal(73, rows.Count);
-        Assert.Equal(("2", "2", "14"), (rows[0].Groups[2].Value, rows[0].Groups[4].Value, rows[0].Groups[6].Value));
-        Assert.Equal(("1", "1", "13"), (rows[72].Groups[2].Value, rows[72].Groups[4].Value, rows[72].Groups[6].Value));
-        var fetchshelfFewer = Assert.Single(rows, row => row.Groups[1].Success);
-        var inClientFewer = Assert.Single(rows, row => row.Groups[3].Success);
-        var mamFewer = Assert.Single(rows, row => row.Groups[5].Success);
-        Assert.Contains("title=\"1 satisfied\"", fetchshelfFewer.Value);
-        Assert.InRange(rows.ToList().IndexOf(inClientFewer), 10, 11);
-        Assert.Equal(inClientFewer.Index, mamFewer.Index);
+        // From MAM's own count when it was read; 12 of its 14 are torrents qBittorrent doesn't have, so it never gets to 0.
+        Assert.Equal("14", rows[0].Groups[4].Value);
+        var fewer = rows.Where(row => row.Groups[1].Success).ToList();
+        Assert.Equal(2, fewer.Count);
+        // The seeding torrent is satisfied in about 10 hours; the stopped one leaves the count when its period ends,
+        // and the table stops there, as nothing changes after it.
+        Assert.Equal(("1 satisfied", "13"), (fewer[0].Groups[3].Value, fewer[0].Groups[4].Value));
+        Assert.InRange(rows.IndexOf(fewer[0]), 10, 11);
+        Assert.Equal(("1 past the period", "12"), (fewer[1].Groups[3].Value, fewer[1].Groups[4].Value));
+        Assert.Same(fewer[1], rows[^1]);
         Assert.Contains("Unsatisfied burndown</a>", await client.GetStringAsync("/"));
+    }
+
+    [Fact]
+    public async Task BurndownPage_StopsAtTheFirstHourAtZero()
+    {
+        var added = DateTimeOffset.UtcNow.AddDays(-5).ToUnixTimeSeconds();
+        // Two torrents seeding, 3 and 5 hours to go, and MAM counting just those two.
+        List<QBittorrentTorrent> inClient =
+        [
+            new() { Hash = "mam1", Name = "A", SavePath = "/d", State = "uploading", Progress = 1, SeedingTime = 69 * 3600, AddedOn = added, Tracker = "https://t.myanonamouse.net/announce" },
+            new() { Hash = "mam2", Name = "B", SavePath = "/d", State = "uploading", Progress = 1, SeedingTime = 67 * 3600, AddedOn = added, Tracker = "https://t.myanonamouse.net/announce" },
+        ];
+        using var fixture = new FetchshelfWebAppFixture(
+            Config + "\n[[qbittorrent]]\nurl = \"http://qbittorrent.test\"\nusername = \"admin\"\npassword = \"adminadmin\"\n",
+            qbittorrentHandler: request => request.RequestUri!.AbsolutePath.Contains("torrents/info")
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = System.Net.Http.Json.JsonContent.Create(inClient) }
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") },
+            mamHandler: request => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(request.RequestUri!.AbsolutePath.Contains("jsonLoad.php")
+                    ? MamAccountFixture.Json.Replace("\"count\": 14", "\"count\": 2", StringComparison.Ordinal)
+                    : "{}"),
+            });
+        using (var scope = fixture.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<MamClient>().GetAccountStateAsync();
+        }
+
+        var html = System.Text.RegularExpressions.Regex.Replace(await fixture.CreateClient().GetStringAsync("/unsatisfied"), @"\s+", " ");
+        var counts = System.Text.RegularExpressions.Regex.Matches(html, "<td class=\"num( fewer)?\"[^>]*>(\\d+)</td> </tr>").Select(m => m.Groups[2].Value).ToList();
+
+        Assert.Equal("2", counts[0]);
+        Assert.Equal("0", counts[^1]);
+        Assert.Equal(1, counts.Count(count => count == "0"));
+        Assert.InRange(counts.Count, 6, 7);
     }
 
     [Fact]

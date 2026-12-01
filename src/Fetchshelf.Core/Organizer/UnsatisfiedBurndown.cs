@@ -64,6 +64,32 @@ public static class UnsatisfiedBurndown
         return Rows(ends, times, stillUnsatisfied => (int)Math.Max(0, reported - (ends.Count - stillUnsatisfied)));
     }
 
+    /// <summary>The longest a projection from MAM's count runs: four weeks, for a count that never gets to 0.</summary>
+    public static readonly TimeSpan LongestProjection = TimeSpan.FromDays(28);
+
+    /// <summary>
+    /// MAM's own count going forward, as <see cref="FromReported"/> works it out: a row when MAM was read
+    /// (<paramref name="reportedAt"/>, to the minute, with <paramref name="reported"/> itself), then one each hour after,
+    /// up to and including the first at 0. A count that doesn't get to 0 (MAM counts torrents qBittorrent doesn't have)
+    /// stops at its last change, after which it stays as it is, and at <see cref="LongestProjection"/> at the latest.
+    /// </summary>
+    /// <param name="torrents">Every MAM torrent in qBittorrent, satisfied ones included.</param>
+    public static IReadOnlyList<BurndownRow> ProjectFromReported(
+        long reported, DateTimeOffset reportedAt, IEnumerable<SeedingSnapshot> torrents, SeedingRequirement requirement)
+    {
+        var start = ToTheMinute(reportedAt);
+        var list = torrents.ToList();
+        var lastEnd = list.Select(t => End(t, requirement).At).Where(at => at > start).DefaultIfEmpty(start).Max();
+        // An hour past the last end, which is far enough whether it ends on the hour or not; four weeks at the most.
+        var capped = lastEnd - start > LongestProjection;
+        var horizon = capped ? (int)LongestProjection.TotalHours : (int)Math.Floor((lastEnd - start).TotalHours) + 1;
+        var rows = FromReported(reported, reportedAt, list, Enumerable.Range(0, horizon + 1).Select(hour => start.AddHours(hour)).ToList(), requirement).ToList();
+        var firstAtZero = rows.FindIndex(row => row.Unsatisfied == 0);
+        var lastChange = rows.FindLastIndex(row => row.Fewer);
+        var last = firstAtZero >= 0 ? firstAtZero : capped ? rows.Count - 1 : Math.Max(lastChange, 0);
+        return rows.Take(last + 1).ToList();
+    }
+
     /// <param name="count">The row's count, from how many of <paramref name="ends"/> still look unsatisfied then.</param>
     private static List<BurndownRow> Rows(
         List<(DateTimeOffset At, bool BySeeding)> ends, IReadOnlyList<DateTimeOffset> times, Func<int, int> count)
