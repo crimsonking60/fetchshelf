@@ -183,6 +183,23 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void List_WithNoRoom_SaysNothingWasSearched_AndWhy()
+    {
+        var outcome = JobOutcomes.List(new ListRunSummary(0, 0, Books: 93, Note: "this run's limit is 0 selections (unsatisfied-snatch slots: 200 allowed - 162 in use - unsat_buffer 40)"));
+
+        Assert.Equal(
+            "93 books, nothing searched: this run's limit is 0 selections (unsatisfied-snatch slots: 200 allowed - 162 in use - unsat_buffer 40)",
+            outcome.Summary);
+    }
+
+    [Fact]
+    public void List_StoppedAtItsLimit_SaysSo() =>
+        Assert.Equal(
+            "93 books, 12 searched on MAM, 3 selected; stopped at this run's limit of 3 selections (unsatisfied-snatch slots: 200 allowed - 157 in use - unsat_buffer 40)",
+            JobOutcomes.List(new ListRunSummary(3, 0, Books: 93, Searched: 12,
+                Note: "stopped at this run's limit of 3 selections (unsatisfied-snatch slots: 200 allowed - 157 in use - unsat_buffer 40)")).Summary);
+
+    [Fact]
     public void List_OfBookmarks_CountsBookmarksLookedAt() =>
         Assert.Equal(
             "Dry run: 40 bookmarks, 12 looked at, 2 would have been selected",

@@ -195,10 +195,14 @@ public static class JobOutcomes
         return Finish(
             DryRun(
                 summary.DryRun,
-                (summary.Bookmarks
-                    ? $"{Count(summary.Books, "bookmark", "bookmarks")}, {summary.Searched} looked at, {taken} "
-                    : $"{Count(summary.Books, "book", "books")}, {summary.Searched} searched on MAM, {taken} ")
-                    + (summary.DryRun ? $"would have been {verb}" : verb) + unreadable),
+                summary is { Searched: 0, Selected: 0, Note: { } nothingSearched }
+                    ? $"{Count(summary.Books, summary.Bookmarks ? "bookmark" : "book", summary.Bookmarks ? "bookmarks" : "books")}, nothing "
+                        + $"{(summary.Bookmarks ? "looked at" : "searched")}: {nothingSearched}" + unreadable
+                    : (summary.Bookmarks
+                        ? $"{Count(summary.Books, "bookmark", "bookmarks")}, {summary.Searched} looked at, {taken} "
+                        : $"{Count(summary.Books, "book", "books")}, {summary.Searched} searched on MAM, {taken} ")
+                        + (summary.DryRun ? $"would have been {verb}" : verb)
+                        + (summary.Note is { } note ? $"; {note}" : string.Empty) + unreadable),
             summary.Failed,
             summary.Bookmarks ? "could not be handled; see the Errors page" : "could not be searched for; see the Errors page",
             counts);
