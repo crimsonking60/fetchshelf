@@ -47,8 +47,14 @@ public sealed record MamSearchQuery
     /// <summary>Number of results to skip, for paging.</summary>
     public long PageOffset { get; init; }
 
-    /// <summary>5 to 100 results per page.</summary>
-    public long PerPage { get; init; } = 100;
+    /// <summary>The results a page has unless asked otherwise: what the Search page shows, and what `max_pages` counts.</summary>
+    public const int PerPageDefault = 100;
+
+    /// <summary>The most results MAM gives at once, by its API documentation.</summary>
+    public const int MaxPerPage = 1000;
+
+    /// <summary>5 to <see cref="MaxPerPage"/> results per page.</summary>
+    public long PerPage { get; init; } = PerPageDefault;
 
     public bool ReturnDownloadLink { get; init; }
 

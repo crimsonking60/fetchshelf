@@ -1085,28 +1085,29 @@ describes the default ordering, newest first.
 
 ### How much a run reads: `max_pages`
 
-MAM returns search results in pages of 100. `max_pages` is the most pages one run reads:
+`max_pages` counts hundreds of results: it is the most results one run reads, in hundreds. Fetchshelf asks MAM
+for up to 1,000 results at a time, so a run that reads 5,000 makes 5 requests, not 50:
 
 | `type` | Default `max_pages` | So a run reads at most |
 |---|---|---|
-| `"bookmarks"`, `"freeleech"`, `"mine"` | 50 | 5,000 results, in practice the whole list |
-| `"new"`, `{ uploader = ... }` | 1 | the first 100 results |
+| `"bookmarks"`, `"freeleech"`, `"mine"` | 50 | 5,000 results (5 requests), in practice the whole list |
+| `"new"`, `{ uploader = ... }` | 1 | the first 100 results (1 request) |
 
-A run reads page 1, then page 2 and so on. It stops early when a page comes back with fewer than 100
-results, because there are no more, or when it has selected as many torrents as it may (see
-[Protecting your account](#protecting-your-account)). Each page is one search request to MAM.
+A run reads from the first result on, up to 1,000 a request. It stops early when MAM has no more results, or when
+it has selected as many torrents as it may (see [Protecting your account](#protecting-your-account)); a stop part-way
+through a request's results makes no further request.
 
 - **Results are not yet matches.** Fetchshelf asks MAM to narrow the search with your `query` and as much of
-  the filter as MAM supports, then checks the full filter itself. A page of 100 results can therefore hold
-  fewer than 100 torrents that pass your filter.
-- **Every run starts again from page 1.** Fetchshelf does not remember where the last run stopped.
-  Torrents it has already selected or has in your library are recognised and skipped, but they still take
-  up room on the page.
+  the filter as MAM supports, then checks the full filter itself. 100 results can therefore hold fewer than 100
+  torrents that pass your filter.
+- **Every run starts again from the first result.** Fetchshelf does not remember where the last run stopped.
+  Torrents it has already selected or has in your library are recognised and skipped, but they still count
+  towards `max_pages`.
 - **One page keeps up with new uploads.** With the default order and one page, each run sees the 100
   newest results. That is enough for a block that runs every few minutes or hours, as long as fewer than
   100 new results can appear between two runs. It never looks further back.
-- **More pages look further back,** for example for a backfill. Each extra page is one more request to MAM
-  on every run, so use as few as do the job. A block with many pages that you only need once is best
+- **More pages look further back,** for example for a backfill. Every 10 pages are one more request to MAM on
+  every run, so use as few as do the job. A block with many pages that you only need once is best
   run by hand with `search_interval = 0` (see [Trying a block out safely](#trying-a-block-out-safely)).
 
 ### In what order: `sort_by`
@@ -2241,7 +2242,8 @@ monitoring system such as Prometheus and Grafana, see [`metrics`](configuration.
 
 Every request Fetchshelf sends to MAM is recorded: when it started, how long it took, what MAM answered (the HTTP
 status, or why there was no answer) and which job made it. A request sent again after a 502, 503 or 504, or after no
-answer, counts as two calls. The calls are kept for 30 days.
+answer, counts as two calls. The calls are kept for 30 days. A long list, such as a bookmarks or freeleech autograb,
+a `[[bookmarks_list]]` or a follow's first search, is read 1,000 results to a call.
 
 ![The MAM API page showing 24 hours in half-hour bars, with red lines for answers that were errors, and below it the statistics of the window](images/mam-api-day-by-half-hour.png)
 

@@ -19,7 +19,7 @@ public static class AutograbSearchTranslator
     private const int MusicologyMainCategoryId = 15;
     private const int RadioMainCategoryId = 16;
 
-    public static MamSearchQuery ToSearchQuery(AutograbEntry entry, TorrentFilter filter, long pageOffset)
+    public static MamSearchQuery ToSearchQuery(AutograbEntry entry, TorrentFilter filter, long pageOffset, long perPage = MamSearchQuery.PerPageDefault)
     {
         var (target, kind) = ToTargetAndKind(entry.Type!);
 
@@ -46,7 +46,7 @@ public static class AutograbSearchTranslator
             ShowFlags = ToShowFlags(filter.Flags),
             Flags = filter.Flags?.Keys.Select(f => (int)f).ToList() ?? [],
             PageOffset = pageOffset,
-            PerPage = 100,
+            PerPage = perPage,
             ReturnDownloadLink = true,
         };
     }

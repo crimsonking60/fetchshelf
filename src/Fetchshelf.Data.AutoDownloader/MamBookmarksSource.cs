@@ -9,9 +9,9 @@ namespace Fetchshelf.Data.AutoDownloader;
 
 /// <summary>
 /// The `[[bookmarks_list]]`'s books: the torrents bookmarked on MAM, newest bookmark first, read through MAM's search
-/// page by page under the MAM gate. Each book is one torrent, under its MAM id, and the importer gets that torrent with
-/// it (<see cref="KnownTorrent"/>) instead of searching for the book. A torrent that is neither an audiobook nor an
-/// ebook, or that can't be read, is left out.
+/// up to 1,000 a request (<see cref="MamSearchPager"/>) under the MAM gate. Each book is one torrent, under its MAM id,
+/// and the importer gets that torrent with it (<see cref="KnownTorrent"/>) instead of searching for the book. A torrent
+/// that is neither an audiobook nor an ebook, or that can't be read, is left out.
 /// </summary>
 public sealed class MamBookmarksSource(
     MamClient mamClient,
@@ -20,9 +20,8 @@ public sealed class MamBookmarksSource(
     Func<TimeSpan, CancellationToken, Task>? delay = null,
     ILogger? logger = null) : IListBookSource
 {
-    private const int PerPage = 100;
-
-    private static readonly TimeSpan PolitenessDelay = TimeSpan.FromMilliseconds(400);
+    /// <summary>The most bookmarks read, 1,000 a request: a guard against a search that never ends, not a limit a list reaches.</summary>
+    private const long MaxResults = 100_000;
 
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? ((wait, ct) => Task.Delay(wait, ct));
     private readonly ILogger _logger = logger ?? NullLogger.Instance;
@@ -33,27 +32,17 @@ public sealed class MamBookmarksSource(
         _torrents.Clear();
         var books = new List<ListBook>();
         using var _ = await accessGate.AcquireAsync($"List {listName}", cancellationToken);
-        for (var offset = 0L; ; offset += PerPage)
+        await foreach (var page in MamSearchPager.ReadAsync(
+            (offset, perPage, ct) => mamClient.SearchAsync(
+                new MamSearchQuery { Target = MamSearchTarget.Bookmarks, PageOffset = offset, PerPage = perPage, ReturnDownloadLink = true }, ct),
+            MaxResults, delay: _delay, cancellationToken: cancellationToken))
         {
-            if (offset > 0)
-            {
-                await _delay(PolitenessDelay, cancellationToken);
-            }
-
-            var result = await mamClient.SearchAsync(
-                new MamSearchQuery { Target = MamSearchTarget.Bookmarks, PageOffset = offset, PerPage = PerPage, ReturnDownloadLink = true },
-                cancellationToken);
-            foreach (var record in result.Data)
+            foreach (var record in page.Result.Data)
             {
                 if (ToBook(record) is { } book && _torrents.TryAdd(book.ExternalId, record))
                 {
                     books.Add(book);
                 }
-            }
-
-            if (result.Data.Count < PerPage || offset + PerPage >= result.Found)
-            {
-                break;
             }
         }
 

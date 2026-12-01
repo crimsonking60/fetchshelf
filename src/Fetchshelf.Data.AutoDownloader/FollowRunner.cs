@@ -63,16 +63,11 @@ public sealed class FollowRunner(
     /// <summary>Whether this run is a dry run: the configured `dry_run`, or the Jobs page's <b>Dry run</b>. Set at the start of a run.</summary>
     private bool _dryRun;
 
-    private static readonly TimeSpan PolitenessDelay = TimeSpan.FromMilliseconds(400);
-
-    /// <summary>Torrents per page of a follow's search, the most MAM gives at once.</summary>
-    public const int PageSize = 100;
-
     /// <summary>
-    /// The most pages one follow's search reads, 10,000 torrents: a guard against a search that never ends, not a limit a
-    /// real series or author reaches.
+    /// The most torrents one follow's search reads: a guard against a search that never ends, not a limit a real series
+    /// or author reaches.
     /// </summary>
-    public const int MaxPages = 100;
+    public const int MaxResults = 10_000;
 
     /// <summary>
     /// How often a follow's search reads every page again, not only what was uploaded since: an older torrent can be
@@ -493,49 +488,46 @@ public sealed class FollowRunner(
         var readAll = follow.LastSearchedAt is null || follow.FullySearchedAt is not { } fully || fully <= now - ReadAllAgainAfter;
         DateTimeOffset? readBackTo = readAll ? null : follow.LastSearchedAt - ReadBackOverlap;
 
+        // A full read takes 1,000 a request; a later one 100, as its first page nearly always reaches the torrents the
+        // last search saw, and a larger one would only fetch more to throw away.
         var records = new List<MamTorrentRecord>();
-        var seen = new HashSet<long>();
-        for (var page = 0; page < MaxPages; page++)
+        MamSearchPage? last = null;
+        await foreach (var page in MamSearchPager.ReadAsync(
+            (offset, perPage, ct) => mamClient.SearchAsync(ToSearchQuery(follow, grabFilters, offset, perPage), ct),
+            MaxResults, readAll ? MamSearchQuery.MaxPerPage : MamSearchQuery.PerPageDefault, _delay, cancellationToken))
         {
-            var offset = page * (long)PageSize;
-            var result = await mamClient.SearchAsync(ToSearchQuery(follow, grabFilters, offset), cancellationToken);
-            await _delay(PolitenessDelay, cancellationToken);
-            // A torrent uploaded while the pages are read pushes the others down a place: it is seen twice, kept once.
-            var fresh = result.Data.Where(record => seen.Add(record.MamId)).ToList();
-            records.AddRange(fresh);
+            last = page;
+            var result = page.Result;
+            records.AddRange(page.Fresh);
             _logger.LogDebug(
                 "{Name}: page {Page} from torrent {Offset}: {Count} torrents, {Fresh} not on an earlier page; MAM gave start {Start}, found {Found}, total {Total}",
-                follow.DisplayName, page + 1, offset, result.Data.Count, fresh.Count, result.Start, result.Found, result.Total);
+                follow.DisplayName, page.Number, page.Offset, result.Data.Count, page.Fresh.Count, result.Start, result.Found, result.Total);
 
-            // A short page is the last; so is a full one that reaches the count MAM gives, when it gives one. MAM gives
-            // two, found and total; the larger is taken, so a count of the page alone doesn't end the search early.
-            var count = Math.Max(result.Found, result.Total);
-            if (result.Data.Count < PageSize || (count > 0 && offset + PageSize >= count))
+            if (page.IsLast)
             {
-                return (records, readAll, page + 1);
+                return (records, readAll, page.Number);
             }
 
-            if (fresh.Count == 0)
+            if (page.NothingNew)
             {
-                // The same torrents again: MAM didn't move on to the next page, and reading on would only repeat them.
                 _logger.LogWarning(
                     "{Name}: MAM gave page {Page} (from torrent {Offset}) only torrents an earlier page had, so the search stops at {Count} torrents. MAM gave start {Start}, found {Found}, total {Total}",
-                    follow.DisplayName, page + 1, offset, records.Count, result.Start, result.Found, result.Total);
-                return (records, false, page + 1);
+                    follow.DisplayName, page.Number, page.Offset, records.Count, result.Start, result.Found, result.Total);
+                return (records, false, page.Number);
             }
 
             if (readBackTo is { } since && result.Data.Min(record => record.UploadedAt) < since)
             {
                 _logger.LogDebug(
-                    "{Name}: read {Pages} pages, back to torrents the last search saw", follow.DisplayName, page + 1);
-                return (records, false, page + 1);
+                    "{Name}: read {Pages} pages, back to torrents the last search saw", follow.DisplayName, page.Number);
+                return (records, false, page.Number);
             }
         }
 
         _logger.LogWarning(
-            "{Name}: stopped after {Pages} pages of results ({Count} torrents); older ones are not looked at",
-            follow.DisplayName, MaxPages, records.Count);
-        return (records, false, MaxPages);
+            "{Name}: stopped after {Count} torrents; older ones are not looked at",
+            follow.DisplayName, records.Count);
+        return (records, false, last?.Number ?? 0);
     }
 
     /// <summary>
@@ -543,7 +535,7 @@ public sealed class FollowRunner(
     /// than one page of torrents still has its new ones seen. Limited to the languages and main categories every grab
     /// block together allows; each block's own filter is applied to the results afterwards.
     /// </summary>
-    private static MamSearchQuery ToSearchQuery(FollowEntity follow, IReadOnlyList<TorrentFilter> grabFilters, long pageOffset)
+    private static MamSearchQuery ToSearchQuery(FollowEntity follow, IReadOnlyList<TorrentFilter> grabFilters, long pageOffset, long perPage)
     {
         var languages = grabFilters.Any(f => f.Languages is not { Count: > 0 })
             ? []
@@ -558,7 +550,7 @@ public sealed class FollowRunner(
             LanguageIds = languages,
             MainCategoryIds = mainCategories.Any(ids => ids.Count == 0) ? [] : mainCategories.SelectMany(ids => ids).Distinct().ToList(),
             PageOffset = pageOffset,
-            PerPage = PageSize,
+            PerPage = perPage,
             ReturnDownloadLink = true,
         };
     }
