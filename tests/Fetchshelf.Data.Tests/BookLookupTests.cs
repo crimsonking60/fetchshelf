@@ -166,6 +166,34 @@ public sealed class BookLookupTests : IDisposable
         await Assert.ThrowsAsync<CoverSourceRefusedException>(() => allRefusing.FindAsync(Book()));
     }
 
+    private static FakeSource YearFrom(string source, int? year) =>
+        new(_ => new BookLookupResult(source, BookLookup.ByIsbn, "1") { PublishedYear = year });
+
+    [Theory]
+    // A year before printing that no other source backs: Hardcover's 19 for a novel of 1889.
+    [InlineData(19, 1889, 1889, BookLookup.OpenLibrary)]
+    [InlineData(19, null, null, null)]
+    // An old text both find that old is kept.
+    [InlineData(800, 1100, 800, null)]
+    // An impossible year is replaced, or left out.
+    [InlineData(2090, 1937, 1937, BookLookup.OpenLibrary)]
+    [InlineData(0, null, null, null)]
+    // A plausible year needs no other source; a missing one takes only a plausible one.
+    [InlineData(1937, 1, 1937, null)]
+    [InlineData(null, 19, null, null)]
+    public async Task Chain_AYearThatFailsTheCheck_IsReplacedOrBackedByTheNextSource_OrLeftOut(
+        int? hardcoverYear, int? openLibraryYear, int? expectedYear, string? expectedYearSource)
+    {
+        var openLibrary = YearFrom(BookLookup.OpenLibrary, openLibraryYear);
+        var chain = new ChainedBookLookupSource(
+            [YearFrom(BookLookup.Hardcover, hardcoverYear), openLibrary], timeProvider: new Clock(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero)));
+
+        var found = await chain.FindAsync(Book());
+
+        Assert.Equal((BookLookup.Hardcover, expectedYear, expectedYearSource), (found!.Source, found.PublishedYear, found.YearSource));
+        Assert.Equal(hardcoverYear is >= 1450 and <= 2027 ? 0 : 1, openLibrary.Asked.Count);
+    }
+
     // ---- the lookup pass ----
 
     private sealed class FakeSource(Func<CoverQuery, BookLookupResult?> find) : IBookLookupSource

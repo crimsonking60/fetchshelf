@@ -162,6 +162,39 @@ public sealed class DataUpgradeTests : IDisposable
     }
 
     [Fact]
+    public void Migrate_DatabaseAtDataVersion6_ForgetsLookupsWithAnUnlikelyYear()
+    {
+        using (var old = CreateContext())
+        {
+            DatabaseMigrator.Migrate(old);
+            foreach (var (id, year) in new[] { ("slip", (int?)19), ("future", 2999), ("fine", 1889), ("none", null) })
+            {
+                old.Torrents.Add(new TorrentEntity
+                {
+                    Id = id,
+                    MamId = 1,
+                    Title = id,
+                    NormalizedTitleKey = id,
+                    MetadataJson = "{}",
+                    CreatedAt = DateTimeOffset.UtcNow,
+                });
+                old.BookLookups.Add(new BookLookupEntity { TorrentId = id, Source = "Hardcover", PublishedYear = year, CheckedAt = DateTimeOffset.UtcNow });
+            }
+
+            old.SaveChanges();
+            old.Database.ExecuteSqlRaw("PRAGMA user_version = 6;");
+        }
+
+        var messages = new List<string>();
+        using var context = CreateContext();
+        DatabaseMigrator.Migrate(context, log: messages.Add);
+
+        Assert.Equal(["fine", "none"], context.BookLookups.AsNoTracking().Select(l => l.TorrentId).OrderBy(id => id).ToList());
+        Assert.Contains("2 books with an unlikely first published year are looked up again", messages);
+        Assert.Equal(DatabaseMigrator.CurrentDataVersion, DatabaseMigrator.ReadDataVersion(context));
+    }
+
+    [Fact]
     public void Migrate_DatabaseAtDataVersion5_MarksListBooksHadInTheirPreferredFormatDone()
     {
         using (var old = CreateContext())
