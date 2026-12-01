@@ -2956,7 +2956,11 @@ The usual reasons, in order:
    log.
 3. The budget is used up: no unsatisfied slots, not enough ratio budget, or the wedge reserve. The
    torrents stay on the **Queue** page. The **Account** page shows each budget and what it is worked out
-   from, and whether MAM calls are paused.
+   from, and whether MAM calls are paused. An autograb, list, Follow or Upgrade run with no unsatisfied slots
+   left for it searches nothing, and its result on the **Jobs** page says so, with the numbers: *93 books, nothing
+   searched: this run's limit is 0 selections (unsatisfied-snatch slots: 200 allowed - 162 in use - unsat_buffer 40)*.
+   A list still reads its books then, and searches for them on its first run with room. Each download started takes
+   a slot until MAM counts the torrent as satisfied, so a queue emptying doesn't free any.
 4. The book is already in your library, or a duplicate of one, in an equal or better format. Skipped
    torrents are listed on the **Duplicates** page.
 5. The torrent has none of your wanted file types.

@@ -637,6 +637,9 @@ public sealed class ListImporterTests : IDisposable
 
         Assert.Equal((0, 0), (summary.Selected, summary.Searched));
         Assert.Empty(harness.Searches);
+        Assert.Equal("this run's limit is 0 selections (unsatisfied-snatch slots: 20 allowed - 0 in use - unsat_buffer 20)", summary.Note);
+        // The books are read and stored all the same, to be searched once there is room.
+        Assert.Null(Item(harness, 1).AudioStatus);
     }
 
     [Fact]
@@ -652,6 +655,7 @@ public sealed class ListImporterTests : IDisposable
         var summary = await harness.RunAsync(entry);
 
         Assert.Equal(1, summary.Selected);
+        Assert.Equal("stopped at this run's limit of 1 selections (max_active_downloads 1 - 0 already queued)", summary.Note);
         var selected = Assert.Single(harness.Context.SelectedTorrents);
         Assert.Equal((11L, "Want to Read"), (selected.MamId, selected.GrabberName));
 

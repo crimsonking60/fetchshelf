@@ -25,9 +25,12 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// </param>
 /// <param name="Found">For a followed list, the torrents found and listed to be looked at; in a dry run, those that would have been.</param>
 /// <param name="Followed">Whether the list is followed, so it finds rather than selects.</param>
+/// <param name="Note">
+/// Why the run stopped short: its limit of selections was 0, so nothing was searched, or it was reached; null if neither.
+/// </param>
 public sealed record ListRunSummary(
     int Selected, int Failed, int Books = 0, int Searched = 0, bool DryRun = false, int UnreadableLines = 0, bool Bookmarks = false,
-    int Found = 0, bool Followed = false)
+    int Found = 0, bool Followed = false, string? Note = null)
 {
     /// <summary>The selections now waiting to be downloaded: none in a dry run.</summary>
     public int SelectedForDownload => DryRun ? 0 : Selected;
@@ -99,6 +102,7 @@ public sealed class ListImporter(
         // A followed list selects nothing, so neither the account's unsatisfied slots nor `max_active_downloads` limit it.
         var followed = list.Followed;
         long budget = int.MaxValue;
+        string? budgetExplanation = null;
         if (!followed)
         {
             var account = await mamClient.GetAccountStateAsync(cancellationToken);
@@ -107,19 +111,22 @@ public sealed class ListImporter(
                 ? 0
                 : await SelectionQueue.ActiveForGrabberAsync(dbContext, grabberName, cancellationToken: cancellationToken);
             budget = SelectionBudget.Compute(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
+            budgetExplanation = SelectionBudget.Explain(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
             if (budget <= 0)
             {
-                var explanation = SelectionBudget.Explain(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
                 _logger.LogInformation(
                     "{Books}, nothing searched, this run's limit is 0 selections ({BudgetExplanation})",
-                    Books(books.Count, bookmarks), explanation);
-                return new ListRunSummary(0, 0, books.Count, 0, _dryRun, unreadableLines, bookmarks);
+                    Books(books.Count, bookmarks), budgetExplanation);
+                // Said in the run's summary too: a run with no room otherwise reads like one with nothing to search.
+                return new ListRunSummary(0, 0, books.Count, 0, _dryRun, unreadableLines, bookmarks,
+                    Note: $"this run's limit is 0 selections ({budgetExplanation})");
             }
         }
 
         var selected = 0;
         var failed = 0;
         var searched = 0;
+        string? limitNote = null;
         var errors = await ItemErrors.LoadAsync(dbContext, list.ErrorStage, _dryRun, cancellationToken);
         // A book done because its preferred format was found while the list was followed is still selected once the
         // list is auto.
@@ -128,6 +135,7 @@ public sealed class ListImporter(
             if (selected >= budget)
             {
                 _logger.LogInformation("Stopped at this run's limit of {Budget} selections", budget);
+                limitNote = $"stopped at this run's limit of {budget} selections ({budgetExplanation})";
                 break;
             }
 
@@ -165,7 +173,7 @@ public sealed class ListImporter(
             failed == 0 ? string.Empty : $", {failed} failed");
         return followed
             ? new ListRunSummary(0, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks, Found: selected, Followed: true)
-            : new ListRunSummary(selected, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks);
+            : new ListRunSummary(selected, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks, Note: limitNote);
     }
 
     private static string ErrorKey(ListItemEntity item) => ErrorLog.ListItemKey(item.ListId, item.ExternalId);
