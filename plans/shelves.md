@@ -6,6 +6,10 @@ Not an issue yet: written 2026-11-29.
 shelf is found; and the Books page's name lists run down one column until each would hold 20 names. Left out: a book's
 details offering its other format alongside, and the media type and genre filters in the Shelves view's counts.
 
+**Phase 2 done** (#273, 2026-12-01). Beyond what is planned below: the narrator and series fields also have `contains`
+and `is_not_empty`, and Genre and Main category are offered only with `genres = true`. A new magic shelf starts with one
+empty rule; the editor refuses to save a rule with a value missing.
+
 ## Context
 
 The Books page groups the library by author, series, list and library, but there is no way to keep a collection of
