@@ -15,6 +15,12 @@ public enum BulkAction
     Clean,
     SetCategory,
 
+    /// <summary>
+    /// The Torrents page's <b>Split collections</b>: each collection's own choice set to one of <see cref="SplitChoices"/>
+    /// (carried as <see cref="BulkOperation.Category"/>), then relinked.
+    /// </summary>
+    SetSplitChoice,
+
     /// <summary>The Library check's Delete selected: unknown folders and files deleted, missing books' records forgotten.</summary>
     DeleteFindings,
 
@@ -89,7 +95,10 @@ public sealed class BulkOperation
 
     public IReadOnlyList<string> ItemIds { get; }
 
-    /// <summary>The category <see cref="BulkAction.SetCategory"/> sets; null for the other actions.</summary>
+    /// <summary>
+    /// The category <see cref="BulkAction.SetCategory"/> sets, or the choice <see cref="BulkAction.SetSplitChoice"/> sets
+    /// (one of <see cref="SplitChoices"/>); null for the other actions.
+    /// </summary>
     public string? Category { get; }
 
     public DateTimeOffset CreatedAt { get; }
@@ -240,6 +249,7 @@ public sealed class BulkOperation
     public string Describe() => Action switch
     {
         BulkAction.SetCategory => $"Setting the category to {Category} for {Count(ItemIds.Count)}",
+        BulkAction.SetSplitChoice => $"{Verbs.For(Action, Category).Doing} {Count(ItemIds.Count)}",
         BulkAction.DeleteFindings or BulkAction.RelinkFindings => $"{Verbs.For(Action, Category).Doing} {Count(ItemIds.Count)}",
         BulkAction.RefreshAndRelink => $"Refresh and relink of {Count(ItemIds.Count)}",
         BulkAction.DownloadFinds => $"Download of {Count(ItemIds.Count)}",
@@ -299,7 +309,39 @@ public sealed class BulkOperation
             BulkAction.DownloadFinds or BulkAction.WedgeDownloadFinds => new("Selecting", "Selected", "Selecting"),
             BulkAction.DismissFinds => new("Dismissing", "Dismissed", "Dismissing"),
             BulkAction.UndoDismissFinds => new("Putting back", "Put back", "Putting back"),
+            BulkAction.SetSplitChoice => SplitChoices.Verbs(category),
             _ => new($"Setting the category to {category} for", $"Set the category to {category} for", "Setting the category"),
         };
     }
+}
+
+/// <summary>The choices of the Torrents page's <b>Split collections</b>, as posted and carried by the operation.</summary>
+public static class SplitChoices
+{
+    /// <summary>The torrent's own choice cleared: its library's `split_collections` decides.</summary>
+    public const string AsLibrary = "library";
+
+    public const string Split = "split";
+
+    public const string NoSplit = "noSplit";
+
+    /// <summary>The dropdown's choices, by value and label.</summary>
+    public static IReadOnlyList<(string Value, string Label)> Options { get; } =
+        [(AsLibrary, "As the library does"), (Split, "Split"), (NoSplit, "Don't split")];
+
+    public static bool IsKnown(string? choice) => choice is AsLibrary or Split or NoSplit;
+
+    /// <summary>Whether to split: null to follow the library.</summary>
+    public static bool? Splits(string? choice) => choice switch
+    {
+        Split => true,
+        NoSplit => false,
+        _ => null,
+    };
+
+    public static string Label(string? choice) => Options.FirstOrDefault(o => o.Value == choice).Label ?? choice ?? string.Empty;
+
+    /// <summary>"Set “Don't split” for 3 torrents."</summary>
+    public static BulkOperation.Verbs Verbs(string? choice) =>
+        new($"Setting “{Label(choice)}” for", $"Set “{Label(choice)}” for", "Setting the split choice");
 }

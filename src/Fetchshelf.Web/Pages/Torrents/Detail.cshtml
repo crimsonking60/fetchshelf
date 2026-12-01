@@ -237,6 +237,10 @@
                 {
                     <input type="hidden" name="splitShown" value="true" />
                     <label class="action-option" title="When it is a collection, link it as one book each. Starts as its library's split_collections; what you choose here is kept for this torrent."><input type="checkbox" name="split" value="true" checked="@Model.Splits" /> Split into its books <span class="action-option-hint">links each book of a collection on its own</span></label>
+                    @if (Model.OwnSplitChoice)
+                    {
+                        <span class="action-option-hint split-own-choice">Chosen for this torrent; the library @(Model.LibrarySplits ? "splits" : "doesn't split").</span>
+                    }
                 }
                 Updates the details from MAM, keeping the ones edited by hand, and moves the book's folder to match them. Also brings back a book that was unlinked or replaced. Runs in the background, with its progress at the top of the page.
             </div>

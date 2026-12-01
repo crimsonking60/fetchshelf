@@ -30,7 +30,10 @@ public sealed class BulkActionRunner(
     public async Task RunAsync(BulkOperation operation, CancellationToken cancellationToken)
     {
         var connections = QBittorrentConnections.Build(settings, qbittorrentFactory);
-        var ids = operation.ItemIds;
+        // Split collections acts once per collection: a book's id stands for its collection.
+        IReadOnlyList<string> ids = operation.Action == BulkAction.SetSplitChoice
+            ? operation.ItemIds.Select(CollectionBookId.HashOf).Distinct(StringComparer.Ordinal).ToList()
+            : operation.ItemIds;
         var titles = await dbContext.Torrents.AsNoTracking()
             .Where(t => ids.Contains(t.Id))
             .ToDictionaryAsync(t => t.Id, t => t.Title, cancellationToken);
@@ -123,6 +126,8 @@ public sealed class BulkActionRunner(
                 return await linkRunner.RefreshAsync(id) == RefreshOutcome.NotFoundOnMam
                     ? (false, "MAM did not find it, so nothing was refreshed.")
                     : (true, string.Empty);
+            case BulkAction.SetSplitChoice:
+                return await SetSplitChoiceAsync(operation, id, connections);
             case BulkAction.Clean:
                 // Nothing to retire is no failure: the torrent simply has no other copy linked.
                 await cleaner.CleanOneAsync(id, connections);
@@ -147,6 +152,50 @@ public sealed class BulkActionRunner(
                 return (true, string.Empty);
         }
     }
+
+    /// <summary>
+    /// Stores the collection's own split choice by the rule its page uses (<see cref="SplitChoice.Stored"/>), then relinks
+    /// it if it is linked, so it is split or put back together. Nothing is relinked when the stored choice doesn't change.
+    /// A book's id acts for its collection; the page passes collections only.
+    /// </summary>
+    private async Task<(bool Succeeded, string Message)> SetSplitChoiceAsync(
+        BulkOperation operation, string id, IReadOnlyList<(QBittorrentConnection Connection, QBittorrentClient Client)> connections)
+    {
+        var hash = CollectionBookId.HashOf(id);
+        var record = await dbContext.Torrents.FirstOrDefaultAsync(t => t.Id == hash);
+        if (record is null)
+        {
+            return (false, "It is not tracked.");
+        }
+
+        if (!CollectionSplitter.IsEbookSide(TorrentMetadataSerializer.Deserialize(record.MetadataJson).MediaType))
+        {
+            return (false, AudiobookSkipped);
+        }
+
+        var stored = SplitChoices.Splits(operation.Category) is { } split
+            ? SplitChoice.Stored(split, await SplitChoice.LibrarySplitsAsync(dbContext, settings, record))
+            : null;
+        if (stored == record.SplitCollection)
+        {
+            return (true, string.Empty);
+        }
+
+        record.SplitCollection = stored;
+        await dbContext.SaveChangesAsync();
+        if (record.LibraryPath is null && record.CollectionBookCount is null)
+        {
+            return (true, string.Empty); // not linked: the Link job links it by its new choice
+        }
+
+        var relinked = await linkRunner.RelinkAsync(hash, connections, operation.ReportPlaced);
+        return relinked.Succeeded
+            ? (true, relinked.Message)
+            : (false, $"The choice was stored, but relinking it failed: {relinked.Message}");
+    }
+
+    /// <summary>Why <b>Split collections</b> left a torrent alone.</summary>
+    public const string AudiobookSkipped = "skipped, as audiobooks aren't split.";
 
     /// <summary>Why a bulk Refresh left a torrent alone.</summary>
     public const string EditedByHandSkipped = "skipped, as its details were edited by hand; Refresh on its own page replaces them.";

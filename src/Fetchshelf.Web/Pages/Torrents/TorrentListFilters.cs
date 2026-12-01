@@ -49,6 +49,36 @@ public static class TorrentListFilters
         (nameof(SeedingState.Satisfied), "Satisfied"),
     ];
 
+    /// <summary>
+    /// The Split choice filter, on collections' own choices (<see cref="TorrentEntity.SplitCollection"/>, set on a
+    /// torrent's page or with <b>Split collections</b>) and on what is linked as its books.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Value, string Label)> SplitOptions =
+    [
+        (SplitOwnChoice, "Override in the torrent"),
+        (SplitChosenSplit, "Override: Split"),
+        (SplitChosenWhole, "Override: Don't split"),
+        (SplitLinkedAsBooks, "Linked as split collection"),
+    ];
+
+    public const string SplitOwnChoice = "own";
+
+    public const string SplitChosenSplit = "split";
+
+    public const string SplitChosenWhole = "whole";
+
+    public const string SplitLinkedAsBooks = "books";
+
+    /// <summary>The torrents the Split choice filter lets through; an unknown or empty value lets everything through.</summary>
+    public static IQueryable<TorrentEntity> ApplySplit(IQueryable<TorrentEntity> torrents, string? split) => split switch
+    {
+        SplitOwnChoice => torrents.Where(t => t.SplitCollection != null),
+        SplitChosenSplit => torrents.Where(t => t.SplitCollection == true),
+        SplitChosenWhole => torrents.Where(t => t.SplitCollection == false),
+        SplitLinkedAsBooks => torrents.Where(t => t.CollectionBookCount != null),
+        _ => torrents,
+    };
+
     /// <summary>The Seeding choice for both unsatisfied states, seeding and not seeding.</summary>
     public const string LooksUnsatisfied = "unsatisfied";
 

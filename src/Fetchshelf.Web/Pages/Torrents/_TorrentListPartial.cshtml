@@ -105,6 +105,21 @@ else
                 <button type="submit" name="action" value="setCategory">Set category</button>
             </span>
         }
+        @if (Model.OffersSplit)
+        {
+            <span class="bulk-category">
+                <label>Split collections
+                    <select name="splitChoice">
+                        <option value="">Choose</option>
+                        @foreach (var (value, label) in Fetchshelf.Web.Jobs.SplitChoices.Options)
+                        {
+                            <option value="@value">@label</option>
+                        }
+                    </select>
+                </label>
+                <button type="submit" name="action" value="setSplitChoice" title="Stores the choice on each selected collection and relinks it. Audiobooks are passed over.">Set and relink</button>
+            </span>
+        }
         <span class="bulk-danger">
             <button type="submit" name="action" value="unlink" class="danger"
                     data-confirm-noun="torrent" data-confirm="Unlink {n} from your library? qBittorrent keeps the torrents and their data, and Fetchshelf stops linking them until you relink them." data-confirm-label="Unlink">Unlink selected</button>

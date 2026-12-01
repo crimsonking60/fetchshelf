@@ -1866,7 +1866,8 @@ library writes them, its own cover, and its own record on the **Torrents** page.
 
 Whether a collection is split is decided, first that applies:
 
-1. **The torrent's own choice:** **Split into its books** on its page (see below).
+1. **The torrent's own choice:** **Split into its books** on its page, or **Split collections** on the **Torrents**
+   page (see below).
 2. **Its library's `split_collections`.**
 3. **The top-level `split_collections`**, the default for every library that doesn't set its own. It is off unless
    set, so nothing is split until you ask for it.
@@ -1952,7 +1953,22 @@ Whether a collection is split is decided, first that applies:
 - **One torrent at a time:** every ebook or comic torrent's page has **Split into its books** by **Refresh and relink**,
   whatever the configuration says, ticked as its library's `split_collections` is. Tick or untick it and click **Refresh
   and relink**: the choice is kept for that torrent, overriding its library from then on, also for the Link job and bulk
-  **Relink**. Choosing what its library does again makes it follow the library.
+  **Relink**. Choosing what its library does again makes it follow the library. The page says when the choice is the
+  torrent's own: *Chosen for this torrent; the library doesn't split.*
+- **Many torrents at once:** tick them on the **Torrents** page, choose under **Split collections** and click **Set
+  and relink**:
+  - **As the library does** clears each torrent's own choice, so its library's `split_collections` decides again;
+  - **Split** splits each one, and **Don't split** links each one as one book. A choice that is what the library does
+    anyway isn't kept as the torrent's own.
+
+  Each torrent whose choice changed is then relinked in the background, as **Relink selected** does, with its progress
+  above the list. A book's row acts for its collection, once. Audiobooks are passed over. The **Split choice** filter
+  finds the torrents: *Override in the torrent* (either way), *Override: Split*, *Override: Don't split*, and *Linked as
+  split collection* (split now, whatever decided it).
+- **Putting a library back to its `split_collections`:** after torrents of a library were split (or kept whole) one by
+  one, filter the **Torrents** page by that **Library** and *Override in the torrent*, tick the box at the top of the
+  list's first column (it ticks every row on the page; a larger page size takes in more), choose **As the library
+  does** and click **Set and relink**.
 - **Collections linked before** stay as one book until you **Relink** them, which splits them when the settings ask for
   it. The [Library check](#checking-the-library) lists them as **Collection not split**, ready to relink. Relinking a split collection that is no longer to be split links it as one book again.
 - A book of a collection gets the cover inside its own file, but none is fetched for it: a cover found by its details
@@ -1964,8 +1980,9 @@ folder names. Some collections will not be split as expected: not taken for a co
 books, or given the wrong series, numbers or titles. Look over a collection's books on its page after it is first
 split. When they are wrong, there are several ways out:
 
-- **Link it as one book.** Untick **Split into its books** on the collection's page and click **Refresh and relink**.
-  The choice is kept for that torrent, so the Link job and bulk **Relink** leave it as one book from then on.
+- **Link it as one book.** Untick **Split into its books** on the collection's page and click **Refresh and relink**
+  (or, for several, **Split collections** with **Don't split** on the **Torrents** page). The choice is kept for that
+  torrent, so the Link job and bulk **Relink** leave it as one book from then on.
 - **Correct a book by hand.** **Edit** on a book's page changes its title, series, number and other details, and
   **Refresh and relink** then moves it to match. Details edited by hand are kept when the collection is relinked.
 - **Take out a book that doesn't belong.** **Unlink** on the book's page removes just that book from the library,
