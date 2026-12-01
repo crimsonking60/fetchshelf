@@ -277,7 +277,7 @@ public sealed class BooksPageTests : IDisposable
         var views = html[IndexOf(html, "class=\"book-views\"")..];
         views = views[..IndexOf(views, "</nav>")];
         Assert.Equal(
-            ["All books", "Authors", "Narrators", "Series", "Libraries"],
+            ["All books", "Authors", "Narrators", "Series", "Libraries", "Shelves"],
             System.Text.RegularExpressions.Regex.Matches(views, "<a [^>]*>([^<]+)</a>").Select(m => m.Groups[1].Value));
         Assert.Contains("id=\"view-all\" class=\"book-view current\"", views);
         // A view starts afresh, keeping only the page size.
@@ -785,5 +785,24 @@ public sealed class BooksPageTests : IDisposable
         Assert.Contains("id=\"books-table\"", html);
         Assert.Contains(">Dune</a></td>", html);
         Assert.DoesNotContain(">Ancillary Sword</a></td>", html);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(5, 1)]
+    [InlineData(39, 1)]
+    [InlineData(40, 2)]
+    [InlineData(100, 5)]
+    public void NameLists_TakeAnotherColumnOnlyPastHalfAScreen(int names, int columns) =>
+        Assert.Equal(columns, Fetchshelf.Web.Pages.Books.IndexModel.GroupColumns(names));
+
+    [Fact]
+    public async Task AShortNameList_RunsDownOneColumn()
+    {
+        using var fixture = await LibraryAsync();
+
+        var html = await fixture.CreateClient().GetStringAsync("/books?View=authors");
+
+        Assert.Contains("style=\"--group-columns: 1\"", html);
     }
 }

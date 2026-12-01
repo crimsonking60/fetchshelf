@@ -50,6 +50,10 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
 
     public DbSet<BookLookupEntity> BookLookups => Set<BookLookupEntity>();
 
+    public DbSet<ShelfEntity> Shelves => Set<ShelfEntity>();
+
+    public DbSet<ShelfItemEntity> ShelfItems => Set<ShelfItemEntity>();
+
     /// <summary>The people, series and genre rows the last save added for its torrents, dropped again if that save failed.</summary>
     internal List<object> PendingProjectionRows { get; } = [];
 
@@ -147,6 +151,20 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
             entity.HasOne<FollowEntity>().WithMany().HasForeignKey(f => f.FollowId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(f => new { f.FollowId, f.MamId }).IsUnique();
             entity.HasIndex(f => f.Status);
+        });
+
+        modelBuilder.Entity<ShelfEntity>(entity =>
+        {
+            entity.Property(s => s.Name).UseCollation("NOCASE");
+            entity.HasIndex(s => s.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<ShelfItemEntity>(entity =>
+        {
+            entity.HasKey(i => new { i.ShelfId, i.TorrentId });
+            entity.HasOne<ShelfEntity>().WithMany().HasForeignKey(i => i.ShelfId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<TorrentEntity>().WithMany().HasForeignKey(i => i.TorrentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(i => i.TorrentId);
         });
 
         modelBuilder.Entity<BookLookupEntity>(entity =>

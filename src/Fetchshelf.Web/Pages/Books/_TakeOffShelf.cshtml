@@ -1,0 +1,9 @@
+@model (int ShelfId, string BookId, string ReturnUrl)
+@* A book's Take off this shelf, on the shelf's own page. *@
+<form method="post" asp-page="/Books/Index" asp-page-handler="TakeOff" class="inline take-off-shelf">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="shelfId" value="@Model.ShelfId" />
+    <input type="hidden" name="bookId" value="@Model.BookId" />
+    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+    <button type="submit" class="link-button">Take off this shelf</button>
+</form>

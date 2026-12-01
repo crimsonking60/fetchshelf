@@ -280,6 +280,23 @@ public sealed class LinkRunnerCollectionTests : IDisposable
         Assert.Equal([Book(2)], await context.BookLookups.Select(l => l.TorrentId).ToListAsync());
     }
 
+    [Fact]
+    public async Task Relink_ASplitCollectionsBooks_StayOnTheirShelves()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        var files = WriteDiscworld();
+        await Runner(context, EbookLibrary()).RunAsync(new QBittorrentConnection(), Client(files));
+        var store = new Catalog.ShelfStore(context);
+        var shelf = await store.CreateAsync("Read next");
+        await store.PutAsync(shelf.Id, [Book(1), Book(2)]);
+
+        var result = await Runner(context, EbookLibrary()).RelinkAsync(Hash, [(new QBittorrentConnection(), Client(files))]);
+
+        Assert.True(result.Succeeded, result.Message);
+        context.ChangeTracker.Clear();
+        Assert.Equal([Book(1), Book(2)], await context.ShelfItems.Select(i => i.TorrentId).OrderBy(id => id).ToListAsync());
+    }
+
     [Theory]
     [InlineData("Mort", "Terry Pratchett", "Mort", "terry pratchett", false)]
     [InlineData("Mort", "Terry Pratchett", "Mort.", "Terry Pratchett", false)]

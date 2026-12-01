@@ -1,5 +1,6 @@
 using Fetchshelf.Core.Catalog;
 using Fetchshelf.Core.Metadata;
+using Fetchshelf.Data.Catalog;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Web.Catalog;
 using Microsoft.AspNetCore.Mvc;
@@ -8,8 +9,14 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace Fetchshelf.Web.Pages.Books;
 
 /// <summary>One book of the Books page: its own page, and the body of the dialog the Books page opens.</summary>
-public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings settings) : PageModel
+public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore) : PageModel
 {
+    /// <summary>Every shelf, and whether the book is on it, for its Shelves row.</summary>
+    public IReadOnlyList<(int Id, string Name, bool On)> Shelves { get; private set; } = [];
+
+    /// <summary>Why the last change to the book's shelves didn't go through, such as a new shelf's name taken.</summary>
+    public string? ShelfError { get; private set; }
+
     public CatalogBook? Book { get; private set; }
 
     /// <summary>The book's library, as the page names it.</summary>
@@ -37,6 +44,42 @@ public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings setti
         return await LoadAsync(id, cancellationToken) ? Partial("_BookDetailPartial", this) : NotFound();
     }
 
+    /// <summary>
+    /// The book's Shelves row: puts it on exactly the ticked shelves, and on a new one when <paramref name="newShelf"/> names
+    /// one. Answers htmx with the row, saved; else comes back to the book's page.
+    /// </summary>
+    public async Task<IActionResult> OnPostShelvesAsync(string id, List<int> shelfIds, string? newShelf, CancellationToken cancellationToken)
+    {
+        var ticked = shelfIds.ToHashSet();
+        if (!string.IsNullOrWhiteSpace(newShelf))
+        {
+            try
+            {
+                ticked.Add((await shelfStore.CreateAsync(newShelf, cancellationToken)).Id);
+            }
+            catch (ShelfNameException ex)
+            {
+                ShelfError = ex.Message;
+            }
+        }
+
+        if (!await LoadAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        await shelfStore.SetShelvesAsync(Book!.Id, ticked, cancellationToken);
+        await LoadShelvesAsync(cancellationToken);
+        return Request.Headers.ContainsKey("HX-Request") ? Partial("_BookShelves", this) : RedirectToPage(new { id });
+    }
+
+    private async Task LoadShelvesAsync(CancellationToken cancellationToken)
+    {
+        var data = await shelfStore.ReadAsync(cancellationToken);
+        var on = ShelfStore.ShelvesOf(data, Book!.Id);
+        Shelves = data.Shelves.Select(shelf => (shelf.Id, shelf.Name, on.Contains(shelf.Id))).ToList();
+    }
+
     private async Task<bool> LoadAsync(string id, CancellationToken cancellationToken)
     {
         var catalog = await catalogCache.GetAsync(cancellationToken);
@@ -50,6 +93,7 @@ public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings setti
         AbsLink = book.AbsId is not null && settings.Audiobookshelf?.Url is { } absUrl
             ? $"{absUrl.TrimEnd('/')}/audiobookshelf/item/{book.AbsId}"
             : null;
+        await LoadShelvesAsync(cancellationToken);
         return true;
     }
 
