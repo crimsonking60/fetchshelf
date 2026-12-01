@@ -7,6 +7,11 @@
 <h2>Books</h2>
 @await Html.PartialAsync("_PageExplanation", "This page lists every book Fetchshelf has linked, audiobooks included, to find one and open it in the app that plays or shows it best: Audiobookshelf, or an OPDS reader for ebooks. The Torrents page is for managing the same books, and the Series page for completing series.")
 
+@if (Model.Message is { } message)
+{
+    <p id="books-message" class="notice@(Model.MessageIsError ? " error" : "")" role="@(Model.MessageIsError ? "alert" : "status")">@message</p>
+}
+
 <nav class="book-views" aria-label="Views">
     @foreach (var (value, label) in Model.Views)
     {
@@ -27,6 +32,42 @@
     {
         <p><a id="list-page-link" asp-page="/Lists/Detail" asp-route-id="@list">This list on the Lists page</a>, with its books not in the library yet.</p>
     }
+    @if (Model.ShelfShown is { } shelf)
+    {
+        <div id="shelf-actions" class="toolbar">
+            <form method="post" asp-page-handler="RenameShelf" class="inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="shelfId" value="@shelf.Id" />
+                <input type="text" name="name" value="@shelf.Name" aria-label="Shelf name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" required />
+                <button type="submit">Rename</button>
+            </form>
+            <form method="post" asp-page-handler="SortShelf" class="inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="shelfId" value="@shelf.Id" />
+                <label>Shelf order
+                    <select name="sort" onchange="this.form.requestSubmit()">
+                        @foreach (var (value, label) in Fetchshelf.Data.Catalog.ShelfSorts.Options)
+                        {
+                            <option value="@value" selected="@((shelf.Sort ?? "") == value)">@label</option>
+                        }
+                    </select>
+                </label>
+            </form>
+            <form method="post" asp-page-handler="DeleteShelf" class="inline" data-confirm="Delete the shelf @shelf.Name? Its books stay in the library." data-confirm-label="Delete">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="shelfId" value="@shelf.Id" />
+                <button type="submit" class="danger">Delete shelf</button>
+            </form>
+        </div>
+    }
+}
+else if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves)
+{
+    <form id="new-shelf" method="post" asp-page-handler="NewShelf" class="toolbar">
+        @Html.AntiForgeryToken()
+        <input type="text" name="name" placeholder="Name" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" required />
+        <button type="submit">New shelf</button>
+    </form>
 }
 
 @* For books, the sort and the filters apply as soon as one is chosen; the box filters by title or author, and on the
@@ -143,10 +184,12 @@ else if (Model.Groups is { } groups)
                 Fetchshelf.Web.Pages.Books.IndexModel.ViewNarrators => "No narrator matches.",
                 Fetchshelf.Web.Pages.Books.IndexModel.ViewSeries => "No series matches.",
                 Fetchshelf.Web.Pages.Books.IndexModel.ViewLibraries => "No library matches.",
+                Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves => "No shelf matches.",
                 _ => "No list matches.",
             }
             : Model.SinglesHidden > 0 ? "Every series here has one book."
             : Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewLists ? "No list has a book in the library yet."
+            : Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves ? "No shelves yet. Make one above, or from a book's details."
             : "Nothing here yet.";
         <p id="no-books-message" class="empty">@empty</p>
     }
@@ -199,6 +242,10 @@ else if (Model.Books is { } books)
                     }
                     <th class="col-fit" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Size" sort-first-descending="true" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Size</th>
                     <th class="col-fit" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Recent" sort-first-descending="true" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Added</th>
+                    @if (Model.ShelfShown is not null)
+                    {
+                        <th class="col-fit" aria-label="Shelf"></th>
+                    }
                 </tr>
             </thead>
             <tbody>
@@ -248,6 +295,10 @@ else if (Model.Books is { } books)
                         }
                         <td class="nowrap book-row-size">@Fetchshelf.Core.AutoDownloader.DownloadBudget.FormatBytes(row.SizeBytes)</td>
                         <td class="nowrap book-row-added"><local-time value="row.AddedAt" date /></td>
+                        @if (Model.ShelfShown is { } rowShelf)
+                        {
+                            <td class="book-row-shelf">@await Html.PartialAsync("_TakeOffShelf", (rowShelf.Id, row.Id, Model.ReturnUrl))</td>
+                        }
                     </tr>
                 }
             </tbody>
@@ -285,6 +336,10 @@ else if (Model.Books is { } books)
                     {
                         <span class="status-badge">@format</span>
                     }</span>
+                    @if (Model.ShelfShown is { } cardShelf)
+                    {
+                        @await Html.PartialAsync("_TakeOffShelf", (cardShelf.Id, book.Id, Model.ReturnUrl))
+                    }
                 </li>
             }
         </ul>
@@ -293,6 +348,30 @@ else if (Model.Books is { } books)
 }
 
 </div>
+
+@if (Model.ShowsBooks && Model.TotalCount > 0)
+{
+    @* Every book the view shows, all pages, with its filters: the same address is posted, and the books worked out again. *@
+    <details id="put-on-shelf">
+        <summary>Put these @Model.TotalCount @(Model.TotalCount == 1 ? "book" : "books") on a shelf</summary>
+        <form method="post" asp-page-handler="PutOnShelf" asp-all-route-data="Model.RouteValues" class="toolbar">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            @if (Model.HasShelves)
+            {
+                <select name="targetShelf" aria-label="Shelf">
+                    @foreach (var shelf in Model.Shelves.Shelves.Where(shelf => shelf.Id != Model.ShelfShown?.Id))
+                    {
+                        <option value="@shelf.Id">@shelf.Name</option>
+                    }
+                </select>
+                <span>or a new one:</span>
+            }
+            <input type="text" name="newShelf" placeholder="New shelf's name" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" />
+            <button type="submit">Put them on the shelf</button>
+        </form>
+    </details>
+}
 
 <dialog id="book-dialog" class="hit-dialog" aria-label="Book details">
     <div class="hit-dialog-bar">

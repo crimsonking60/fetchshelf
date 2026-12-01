@@ -660,6 +660,62 @@ namespace Fetchshelf.Data.Migrations
                     b.ToTable("SelectedTorrents");
                 });
 
+            modelBuilder.Entity("Fetchshelf.Data.Entities.ShelfEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RulesJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sort")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Shelves");
+                });
+
+            modelBuilder.Entity("Fetchshelf.Data.Entities.ShelfItemEntity", b =>
+                {
+                    b.Property<int>("ShelfId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TorrentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ShelfId", "TorrentId");
+
+                    b.HasIndex("TorrentId");
+
+                    b.ToTable("ShelfItems");
+                });
+
             modelBuilder.Entity("Fetchshelf.Data.Entities.StoppedSeriesEntity", b =>
                 {
                     b.Property<string>("NameKey")
@@ -909,6 +965,21 @@ namespace Fetchshelf.Data.Migrations
                     b.HasOne("Fetchshelf.Data.Entities.FollowEntity", null)
                         .WithMany()
                         .HasForeignKey("FollowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Fetchshelf.Data.Entities.ShelfItemEntity", b =>
+                {
+                    b.HasOne("Fetchshelf.Data.Entities.ShelfEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ShelfId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Fetchshelf.Data.Entities.TorrentEntity", null)
+                        .WithMany()
+                        .HasForeignKey("TorrentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

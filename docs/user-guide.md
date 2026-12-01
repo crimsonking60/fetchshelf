@@ -798,6 +798,8 @@ The catalog offers:
   lists them all.
 - **Lists**, when a [`[[hardcover_list]]`](#books-you-want-from-hardcover), `[[file_list]]` or `[[bookmarks_list]]` has an ebook in the
   catalog: each list's ebooks in the library, in the list's order. A list of only audiobooks isn't shown.
+- **Shelves**, when a [shelf](#shelves) has an ebook in the catalog: each shelf's ebooks, in the shelf's order. A
+  shelf of only audiobooks isn't shown.
 - **Search** by title, author or series, the same way as on the **Torrents** page. It always searches every
   served library.
 - **Each book** with its title, authors, language and genres from MAM. Its series and number are shown at
@@ -859,6 +861,8 @@ Along the top:
   format the list found in the library or selected, a book in that format with the same title and one of its authors.
   Books no longer on the list are left out; books no longer searched for (**Stop searching**) stay.
 - **Libraries**, when more than one `[[library]]` has books, lists them A-Z, each leading to its books, newest first.
+- **Shelves**, when there is a [shelf](#shelves), lists them, each with how many of its books are in the library now,
+  and has **New shelf**.
 
 Below them, where books are shown, a line of choices that apply as soon as one is chosen:
 
@@ -920,6 +924,28 @@ Click a column heading to sort by it, and again to reverse it: text A-Z first, *
 newest first. **Sort** then says what the books are sorted by, such as *Size* or *Title, reversed*, and switching to
 the gallery keeps the order. Choosing in **Sort** goes back to that choice's own direction. Books without an author or
 series come last when sorting by them.
+
+### Shelves
+
+A shelf is a collection of books you choose by hand, such as *Read next*, *Holiday* or *For the kids*. Shelves are
+kept in Fetchshelf's database, not in `config.toml`, and backed up with it.
+
+- **Making one:** **New shelf** on the **Shelves** view, a book's **Shelves** row, or **Put these on a shelf** below a
+  view's books. The name is yours; two shelves can't share one, whatever the case.
+- **Putting one book on:** a book's details (its dialog, or its own page) have a **Shelves** row with a box for each
+  shelf. Ticking or unticking one saves it at once; the box beside them puts the book on a new shelf. A book is one
+  format of one copy, as everywhere on the Books page: an audiobook and its ebook are put on a shelf apart.
+- **Putting many on:** below the books of any view (all books, an author's, a series', a list's, a library's, another
+  shelf's, with the filter box and the choices above it), **Put these on a shelf** puts every book the view shows, all
+  pages of it, on the shelf chosen, or on a new one. This is how a whole series goes on a shelf.
+- **A shelf's page** shows its books, the latest put on first, or in the shelf's own order chosen beside its name:
+  *Title*, *Author*, *Series order*, *Recently added to the library* or *First published*. **Sort** and the filters
+  above work on it as on any view. It has **Rename** and **Delete shelf** (the books stay in the library), and each
+  book **Take off this shelf**.
+
+A book replaced by a better copy shows on its shelves as that copy. An unlinked one isn't shown, and is back on its
+shelves if it is linked again. **Remove record** takes a book off every shelf. A split collection's books stay on
+their shelves when it is relinked; put back together as one book, they are gone, and so are they from their shelves.
 
 ### First published years
 

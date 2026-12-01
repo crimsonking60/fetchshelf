@@ -62,6 +62,7 @@ setup. If you use one, please report how it went, good or bad (see
 - The Books page's list layout, with its sortable columns.
 - `metadata_lookups`: first published years and more from Hardcover and Open Library, and the Books page's
   *Published* sorts.
+- Shelves on the Books page, in a book's details and in the OPDS catalog.
 - Followed lists (`mode = "follow"` on a `[[hardcover_list]]`, `[[file_list]]` or `[[bookmarks_list]]`): found books
   listed on the list's page to download or dismiss.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been

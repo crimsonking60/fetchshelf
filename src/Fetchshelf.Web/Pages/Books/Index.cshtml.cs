@@ -1,6 +1,7 @@
 using System.Globalization;
 using Fetchshelf.Core.Catalog;
 using Fetchshelf.Data.AutoDownloader;
+using Fetchshelf.Data.Catalog;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Web.Catalog;
 using Microsoft.AspNetCore.Mvc;
@@ -13,8 +14,35 @@ namespace Fetchshelf.Web.Pages.Books;
 /// best. Shows every book, or lists authors, narrators, series or lists that lead to theirs; books are sorted, narrowed by media
 /// type, main category and genre, and filtered by title or author while typing.
 /// </summary>
-public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settings) : PageModel
+public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore) : PageModel
 {
+    public const string ViewShelves = "shelves";
+
+    [TempData]
+    public string? Message { get; set; }
+
+    [TempData]
+    public bool MessageIsError { get; set; }
+
+    /// <summary>The shelves, read for each request: they change with every click, unlike the cached catalog.</summary>
+    public ShelvesData Shelves { get; private set; } = ShelvesData.None;
+
+    /// <summary>A shelf whose books are shown, by its id.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Shelf { get; set; }
+
+    /// <summary>The shelf shown, for its Rename, Sort and Delete and its books' Take off this shelf; null on other views.</summary>
+    public ShelfData? ShelfShown { get; private set; }
+
+    /// <summary>Where a button on the page comes back to: this page, with its filters, sort and page.</summary>
+    public string ReturnUrl => Request.Path + Request.QueryString;
+
+    /// <summary>Whether a shelf exists, which shows the Shelves view.</summary>
+    public bool HasShelves => Shelves.Shelves.Count > 0;
+
+    /// <summary>Every book the view shows, all pages, in its order: what <b>Put these on a shelf</b> puts on one.</summary>
+    private IReadOnlyList<CatalogBook> _allShown = [];
+
     public const string ViewAuthors = "authors";
     public const string ViewNarrators = "narrators";
     public const string ViewSeries = "series";
@@ -30,6 +58,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         (ViewSeries, "Series"),
         .. HasLists ? [(ViewLists, "Lists")] : Array.Empty<(string, string)>(),
         .. HasLibraries ? [(ViewLibraries, "Libraries")] : Array.Empty<(string, string)>(),
+        .. HasShelves ? [(ViewShelves, "Shelves")] : Array.Empty<(string, string)>(),
     ];
 
     /// <summary>Whether a book in the library has a narrator, which shows the Narrators view.</summary>
@@ -149,7 +178,8 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     };
 
     /// <summary>Whether the view's own order is newest first: every book's, and a library's.</summary>
-    private bool OwnOrderIsRecent => string.IsNullOrEmpty(Author) && string.IsNullOrEmpty(Narrator) && string.IsNullOrEmpty(Series) && string.IsNullOrEmpty(List);
+    private bool OwnOrderIsRecent => string.IsNullOrEmpty(Author) && string.IsNullOrEmpty(Narrator) && string.IsNullOrEmpty(Series) && string.IsNullOrEmpty(List)
+        && string.IsNullOrEmpty(Shelf);
 
     /// <summary>
     /// The sort as the column headings mark it: the one chosen, or, with none, Added for a view whose own order is newest
@@ -187,8 +217,8 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// </summary>
     public bool ShowsBooks =>
         !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Narrator) || !string.IsNullOrEmpty(Series) || !string.IsNullOrEmpty(List)
-        || !string.IsNullOrEmpty(Library)
-        || View is not (ViewAuthors or ViewNarrators or ViewSeries or ViewLists or ViewLibraries);
+        || !string.IsNullOrEmpty(Library) || !string.IsNullOrEmpty(Shelf)
+        || View is not (ViewAuthors or ViewNarrators or ViewSeries or ViewLists or ViewLibraries or ViewShelves);
 
     /// <summary>The view marked as current along the top: an author's books under Authors, and so on.</summary>
     public string CurrentView =>
@@ -197,13 +227,14 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         : !string.IsNullOrEmpty(Series) ? ViewSeries
         : !string.IsNullOrEmpty(List) ? ViewLists
         : !string.IsNullOrEmpty(Library) ? ViewLibraries
+        : !string.IsNullOrEmpty(Shelf) ? ViewShelves
         : ShowsBooks ? string.Empty
         : View!;
 
     /// <summary>The filter box's placeholder: what it filters on this view.</summary>
     public string FilterPlaceholder =>
         ShowsBooks ? "Filter by title or author"
-        : View switch { ViewAuthors => "Filter authors", ViewNarrators => "Filter narrators", ViewSeries => "Filter series", ViewLibraries => "Filter libraries", _ => "Filter lists" };
+        : View switch { ViewAuthors => "Filter authors", ViewNarrators => "Filter narrators", ViewSeries => "Filter series", ViewLibraries => "Filter libraries", ViewShelves => "Filter shelves", _ => "Filter lists" };
 
     /// <summary>
     /// The Sort choices for the books shown: first the view's own order, the default, then the others. Every book's own
@@ -215,6 +246,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         {
             var own = !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Narrator) || !string.IsNullOrEmpty(Series) ? "Series order"
                 : !string.IsNullOrEmpty(List) ? "List order"
+                : !string.IsNullOrEmpty(Shelf) ? $"Shelf order ({ShelfSorts.LabelOf(ShelfShown?.Sort).ToLowerInvariant()})"
                 : null;
             // Each choice with the direction it sets (empty for the sort's natural one); the list's column headings set the
             // others.
@@ -289,6 +321,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             [nameof(Series)] = Series ?? string.Empty,
             [nameof(List)] = List ?? string.Empty,
             [nameof(Library)] = Library ?? string.Empty,
+            [nameof(Shelf)] = Shelf ?? string.Empty,
             [nameof(Sort)] = Sort ?? string.Empty,
             [nameof(Dir)] = ShowsBooks ? Dir ?? string.Empty : string.Empty,
             [nameof(MediaType)] = ShowsBooks ? MediaType ?? string.Empty : string.Empty,
@@ -305,7 +338,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// a choice changes. The books' Sort is a choice of its own.
     /// </summary>
     public IEnumerable<(string Name, string Value)> ShownRouteValues =>
-        RouteValues.Where(pair => pair.Key is nameof(View) or nameof(Author) or nameof(Narrator) or nameof(Series) or nameof(List) or nameof(Library) or nameof(Singles)
+        RouteValues.Where(pair => pair.Key is nameof(View) or nameof(Author) or nameof(Narrator) or nameof(Series) or nameof(List) or nameof(Library) or nameof(Shelf) or nameof(Singles)
                 || (pair.Key is nameof(Sort) && !ShowsBooks))
             .Select(pair => (pair.Key, pair.Value));
 
@@ -347,7 +380,101 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
 
     public PagerViewModel Pager => new("/Books/Index", RouteValues, PageNumber, TotalPages, ShownCount, TotalCount, PageSize, "books-pager", "Book pages");
 
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    public Task OnGetAsync(CancellationToken cancellationToken) => LoadAsync(cancellationToken);
+
+    /// <summary>Makes a shelf, from the Shelves view, and opens it.</summary>
+    public async Task<IActionResult> OnPostNewShelfAsync(string? name)
+    {
+        try
+        {
+            var shelf = await shelfStore.CreateAsync(name ?? string.Empty, HttpContext.RequestAborted);
+            Message = $"Made the shelf {shelf.Name}. Put books on it from a book's details, or with Put these on a shelf under a view's books.";
+            return RedirectToPage(new { Shelf = shelf.Id });
+        }
+        catch (ShelfNameException ex)
+        {
+            (Message, MessageIsError) = (ex.Message, true);
+            return RedirectToPage(new { View = ViewShelves });
+        }
+    }
+
+    public async Task<IActionResult> OnPostRenameShelfAsync(int shelfId, string? name)
+    {
+        try
+        {
+            await shelfStore.RenameAsync(shelfId, name ?? string.Empty, HttpContext.RequestAborted);
+        }
+        catch (ShelfNameException ex)
+        {
+            (Message, MessageIsError) = (ex.Message, true);
+        }
+
+        return RedirectToPage(new { Shelf = shelfId });
+    }
+
+    /// <summary>Sets the shelf's own order, which its books are shown in unless another Sort is chosen.</summary>
+    public async Task<IActionResult> OnPostSortShelfAsync(int shelfId, string? sort)
+    {
+        await shelfStore.SetSortAsync(shelfId, sort, HttpContext.RequestAborted);
+        return RedirectToPage(new { Shelf = shelfId });
+    }
+
+    /// <summary>Deletes the shelf; its books are untouched.</summary>
+    public async Task<IActionResult> OnPostDeleteShelfAsync(int shelfId)
+    {
+        var name = (await shelfStore.ReadAsync(HttpContext.RequestAborted)).Find(shelfId)?.Name;
+        await shelfStore.DeleteAsync(shelfId, HttpContext.RequestAborted);
+        Message = name is null ? null : $"Deleted the shelf {name}. Its books are still in the library.";
+        return RedirectToPage(new { View = ViewShelves });
+    }
+
+    /// <summary>Takes a book off the shelf shown, staying on its page.</summary>
+    public async Task<IActionResult> OnPostTakeOffAsync(int shelfId, string bookId, string? returnUrl)
+    {
+        await shelfStore.TakeOffAsync(shelfId, bookId, HttpContext.RequestAborted);
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage(new { Shelf = shelfId });
+    }
+
+    /// <summary>
+    /// <b>Put these on a shelf</b>: every book the view shows, all pages, with its filters, put on the chosen shelf, or on a
+    /// new one by <paramref name="newShelf"/>'s name.
+    /// </summary>
+    public async Task<IActionResult> OnPostPutOnShelfAsync(int? targetShelf, string? newShelf, string? returnUrl)
+    {
+        var back = Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : (IActionResult)RedirectToPage();
+        int shelfId;
+        string shelfName;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(newShelf))
+            {
+                var made = await shelfStore.CreateAsync(newShelf, HttpContext.RequestAborted);
+                (shelfId, shelfName) = (made.Id, made.Name);
+            }
+            else if ((await shelfStore.ReadAsync(HttpContext.RequestAborted)).Find(targetShelf ?? 0) is { } chosen)
+            {
+                (shelfId, shelfName) = (chosen.Id, chosen.Name);
+            }
+            else
+            {
+                (Message, MessageIsError) = ("Choose a shelf, or give a new one a name.", true);
+                return back;
+            }
+        }
+        catch (ShelfNameException ex)
+        {
+            (Message, MessageIsError) = (ex.Message, true);
+            return back;
+        }
+
+        await LoadAsync(HttpContext.RequestAborted);
+        var put = await shelfStore.PutAsync(shelfId, _allShown.Select(book => book.Id).ToList(), HttpContext.RequestAborted);
+        var already = _allShown.Count - put;
+        Message = $"Put {put} {(put == 1 ? "book" : "books")} on {shelfName}" + (already > 0 ? $"; {already} were on it already." : ".");
+        return back;
+    }
+
+    private async Task LoadAsync(CancellationToken cancellationToken)
     {
         var layout = BooksLayoutCookie.Apply(HttpContext, Layout);
         IsList = ShowsBooks && layout == BooksLayoutCookie.List;
@@ -359,6 +486,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         LibraryEmpty = all.Books.Count == 0;
         HasNarrators = all.Books.Any(book => book.Narrators.Count > 0);
         HasLibraries = all.Libraries.Count > 1;
+        Shelves = await shelfStore.ReadAsync(cancellationToken);
         var query = Q?.Trim() ?? string.Empty;
         if (!ShowsBooks)
         {
@@ -400,6 +528,15 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             Heading = all.Libraries.FirstOrDefault(library => library.Index == index)?.Name ?? "Library";
             books = all.ByLibrary(index);
         }
+        else if (!string.IsNullOrEmpty(Shelf))
+        {
+            ShelfShown = int.TryParse(Shelf, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? Shelves.Find(id) : null;
+            Heading = ShelfShown?.Name ?? "Shelf";
+            // In the shelf's own order, unless the page asks for another.
+            books = ShelfShown is { } shelf
+                ? (string.IsNullOrEmpty(Sort) ? CatalogSort.Apply(Shelves.BooksOf(shelf, all), shelf.Sort) : Shelves.BooksOf(shelf, all))
+                : [];
+        }
         else
         {
             books = all.Recent();
@@ -430,6 +567,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         books = CatalogSort.Apply(
             books.Where(book => MediaTypeMatches(book) && FictionMatches(book) && GenreMatches(book)).ToList(), Sort, SortDescending, Series,
             index => libraryNames.GetValueOrDefault(index, string.Empty));
+        _allShown = books;
         TotalCount = books.Count;
         (var page, PageNumber, TotalPages) = Paging.Slice(books, TotalCount, PageNumber, PageSize);
         Books = page.Select(book => BookCardViewModel.From(book, Series)).ToList();
@@ -471,6 +609,15 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             }
 
             groups = shown.Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Series), group.Name))).ToList();
+        }
+        else if (View == ViewShelves)
+        {
+            // In their own order, each counted in the books on it now.
+            var words = CatalogSearch.Words(query);
+            groups = Shelves.Shelves
+                .Where(shelf => query.Length == 0 || CatalogSearch.Matches(shelf.Name, words))
+                .Select(shelf => new BookGroupLink(shelf.Name, Shelves.BooksOf(shelf, catalog).Count, RouteFor(nameof(Shelf), shelf.Id.ToString(CultureInfo.InvariantCulture))))
+                .ToList();
         }
         else if (View == ViewLibraries)
         {

@@ -73,7 +73,7 @@ public static class OpdsEndpoints
     /// </summary>
     private static void MapViews(RouteGroupBuilder views)
     {
-        views.MapGet("/", async (BookCatalogCache cache, TimeProvider time, HttpContext context, CancellationToken ct) =>
+        views.MapGet("/", async (BookCatalogCache cache, Data.Catalog.ShelfStore shelves, TimeProvider time, HttpContext context, CancellationToken ct) =>
         {
             if (await ScopeAsync(cache, context, ct) is not var (catalog, scope))
             {
@@ -90,6 +90,13 @@ public static class OpdsEndpoints
             if (catalog.Lists.Count > 0)
             {
                 entries.Add(new($"{scope.Id}:lists", "Lists", Count(catalog.Lists.Count, "list"), $"{scope.Href}/lists", LeadsToBooks: false));
+            }
+
+            // Only the shelves with an ebook here: a shelf of audiobooks has nothing to read.
+            var shelvesHere = ShelvesWithBooks(await shelves.ReadAsync(ct), catalog);
+            if (shelvesHere.Count > 0)
+            {
+                entries.Add(new($"{scope.Id}:shelves", "Shelves", Count(shelvesHere.Count, "shelf"), $"{scope.Href}/shelves", LeadsToBooks: false));
             }
 
             if (scope.Library is null && catalog.Libraries.Count > 1)
@@ -158,6 +165,47 @@ public static class OpdsEndpoints
         });
 
         MapLists(views);
+        MapShelves(views);
+    }
+
+    /// <summary>The shelves with a book in <paramref name="catalog"/>, with their books in each shelf's own order.</summary>
+    private static List<(Data.Catalog.ShelfData Shelf, IReadOnlyList<CatalogBook> Books)> ShelvesWithBooks(Data.Catalog.ShelvesData data, BookCatalog catalog) =>
+        data.Shelves
+            .Select(shelf => (shelf, (IReadOnlyList<CatalogBook>)CatalogSort.Apply(data.BooksOf(shelf, catalog), shelf.Sort)))
+            .Where(shelf => shelf.Item2.Count > 0)
+            .ToList();
+
+    /// <summary>The shelves made on the Books page, as the lists are: the shelves feed's entries, and each one's books.</summary>
+    private static void MapShelves(RouteGroupBuilder views)
+    {
+        views.MapGet("/shelves", async (BookCatalogCache cache, Data.Catalog.ShelfStore shelves, TimeProvider time, HttpContext context, int? page, CancellationToken ct) =>
+        {
+            if (await ScopeAsync(cache, context, ct) is not var (catalog, scope))
+            {
+                return Results.NotFound();
+            }
+
+            var href = $"{scope.Href}/shelves";
+            var (items, opdsPage) = OpdsPage.Of(ShelvesWithBooks(await shelves.ReadAsync(ct), catalog), page ?? 1, PageSize, number => WithPage(href, number));
+            var entries = items.Select(item => new OpdsNavigationEntry(
+                $"{scope.Id}:shelf:{item.Shelf.Id}", item.Shelf.Name, Count(item.Books.Count, "book"),
+                $"{scope.Href}/shelves/books?id={item.Shelf.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}", LeadsToBooks: true));
+            return Navigation(OpdsFeedBuilder.Navigation(
+                $"{scope.Id}:shelves", scope.Title("Shelves"), opdsPage.Number == 1 ? href : WithPage(href, opdsPage.Number), time.GetUtcNow(), entries, opdsPage));
+        });
+
+        views.MapGet("/shelves/books", async (BookCatalogCache cache, Data.Catalog.ShelfStore shelves, TimeProvider time, HttpContext context, int? id, int? page, CancellationToken ct) =>
+        {
+            if (id is not { } shelfId || await ScopeAsync(cache, context, ct) is not var (catalog, scope)
+                || ShelvesWithBooks(await shelves.ReadAsync(ct), catalog).FirstOrDefault(item => item.Shelf.Id == shelfId) is not { Shelf: not null } found)
+            {
+                return Results.NotFound();
+            }
+
+            return BookFeed(
+                $"{scope.Id}:shelf:{shelfId}", found.Shelf.Name, $"{scope.Href}/shelves/books?id={shelfId.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                found.Books, page, time);
+        });
     }
 
     /// <summary>A list's books in the list's order: the lists feed's entries, and their feeds.</summary>
@@ -245,7 +293,7 @@ public static class OpdsEndpoints
     private static string WithPage(string href, int page) => $"{href}{(href.Contains('?') ? '&' : '?')}page={page}";
 
     private static string Count(int count, string noun) =>
-        $"{count} {noun switch { "series" => "series", "library" when count != 1 => "libraries", _ when count != 1 => noun + "s", _ => noun }}";
+        $"{count} {noun switch { "series" => "series", "library" when count != 1 => "libraries", "shelf" when count != 1 => "shelves", _ when count != 1 => noun + "s", _ => noun }}";
 
     private static IResult Navigation(XDocument feed) => Results.Text(OpdsFeedBuilder.Serialize(feed), OpdsFeedBuilder.NavigationType, Encoding.UTF8);
 }
