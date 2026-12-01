@@ -10,6 +10,9 @@ details offering its other format alongside, and the media type and genre filter
 and `is_not_empty`, and Genre and Main category are offered only with `genres = true`. A new magic shelf starts with one
 empty rule; the editor refuses to save a rule with a value missing.
 
+**Phase 3 done** (#274, 2026-12-01): `published`, `series_gaps`, `list` and `came_from` (as *Grabbed by*, with every
+follow as one choice and *Not grabbed by Fetchshelf*). Phase 4 is optional and still open.
+
 ## Context
 
 The Books page groups the library by author, series, list and library, but there is no way to keep a collection of
