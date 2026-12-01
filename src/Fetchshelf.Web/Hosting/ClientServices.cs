@@ -12,6 +12,7 @@ using Fetchshelf.Data.MamCalls;
 using Fetchshelf.Data.Organizer;
 using Fetchshelf.Web.Jobs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Fetchshelf.Web.Hosting;
 
@@ -116,7 +117,7 @@ public static class ClientServices
             return services;
         }
 
-        services.AddSingleton(new CoverClientOptions { UserAgent = $"Fetchshelf/{AppVersion.Current}" });
+        services.TryAddSingleton(new CoverClientOptions { UserAgent = $"Fetchshelf/{AppVersion.Current}" });
         services.AddHttpClient("covers", client => client.Timeout = TimeSpan.FromSeconds(30));
         services.AddSingleton(sp => new OpenLibraryClient(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient("covers"), sp.GetRequiredService<CoverClientOptions>()));
@@ -142,6 +143,33 @@ public static class ClientServices
             services.AddSingleton<SearchCoverLookup>();
         }
 
+        return services;
+    }
+
+    /// <summary>
+    /// The sources the Link job looks books up at (`metadata_lookups`): Hardcover with `[hardcover]`, then Open Library's
+    /// book API. Only with `metadata_lookups` above 0, so nothing is sent until it is set. One chain per scope, so a source
+    /// that refuses is left alone for the rest of that run.
+    /// </summary>
+    public static IServiceCollection AddBookLookupSources(this IServiceCollection services, FetchshelfSettings settings)
+    {
+        if (settings.MetadataLookups <= 0)
+        {
+            return services;
+        }
+
+        services.TryAddSingleton(new CoverClientOptions { UserAgent = $"Fetchshelf/{AppVersion.Current}" });
+        services.AddHttpClient("book-lookups", client => client.Timeout = TimeSpan.FromSeconds(30));
+        services.AddSingleton(sp => new OpenLibraryBooksClient(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient("book-lookups"), sp.GetRequiredService<CoverClientOptions>()));
+        var withHardcover = settings.Hardcover is not null;
+        services.AddSingleton(sp => new BookLookupSourceList(
+        [
+            .. withHardcover ? [new HardcoverLookupSource(sp.GetRequiredService<HardcoverClient>())] : Array.Empty<IBookLookupSource>(),
+            new OpenLibraryLookupSource(sp.GetRequiredService<OpenLibraryBooksClient>()),
+        ]));
+        services.AddScoped<IBookLookupSource>(sp => new ChainedBookLookupSource(
+            sp.GetRequiredService<BookLookupSourceList>().Sources, sp.GetRequiredService<ILogger<ChainedBookLookupSource>>()));
         return services;
     }
 }

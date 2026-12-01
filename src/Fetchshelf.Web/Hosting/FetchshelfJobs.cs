@@ -42,11 +42,12 @@ public static class FetchshelfJobs
             }
 
             var covers = settings.CoversPerRun > 0 ? await scope.ServiceProvider.GetRequiredService<CoverWriter>().RunAsync(ct) : null;
+            var lookups = settings.MetadataLookups > 0 ? await scope.ServiceProvider.GetRequiredService<BookLookupWriter>().RunAsync(ct) : null;
 
             // Clean is a run of its own, so cancelling this one doesn't cancel it; this run only stops waiting for it.
             await jobRegistry.TriggerAsync(JobNames.Clean, JobTrigger.Chained).WaitAsync(ct);
 
-            return JobOutcomes.Link(total, covers);
+            return JobOutcomes.Link(total, covers, lookups);
         }, "Moves finished downloads from qBittorrent into your library folders.");
 
         jobRegistry.Register(JobNames.LibraryCheck, async ct =>

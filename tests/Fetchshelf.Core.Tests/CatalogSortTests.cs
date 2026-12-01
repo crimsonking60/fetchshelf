@@ -90,9 +90,25 @@ public sealed class CatalogSortTests
     [Fact]
     public void KnownSorts_AndTheirNaturalDirections()
     {
-        Assert.All(new[] { "recent", "title", "author", "series", "type", "language", "library", "size" }, sort => Assert.True(CatalogSort.IsKnown(sort)));
-        Assert.False(CatalogSort.IsKnown("published"));
+        Assert.All(new[] { "recent", "title", "author", "series", "type", "language", "library", "size", "published" }, sort => Assert.True(CatalogSort.IsKnown(sort)));
+        Assert.False(CatalogSort.IsKnown("rating"));
+        Assert.False(CatalogSort.IsNaturallyDescending(CatalogSort.Published));
         Assert.True(CatalogSort.IsNaturallyDescending(CatalogSort.Size));
         Assert.False(CatalogSort.IsNaturallyDescending(CatalogSort.Title));
+    }
+
+    [Fact]
+    public void Published_OldestFirstOrNewest_BooksWithoutAYearLast_TheNewestAddedFirstAmongThem()
+    {
+        IReadOnlyList<CatalogBook> books =
+        [
+            Book("none-old", daysAgo: 5),
+            Book("1965") with { PublishedYear = 1965 },
+            Book("none-new", daysAgo: 1),
+            Book("1937") with { PublishedYear = 1937 },
+        ];
+
+        Assert.Equal(["1937", "1965", "none-new", "none-old"], Ids(books, CatalogSort.Published));
+        Assert.Equal(["1965", "1937", "none-new", "none-old"], Ids(books, CatalogSort.Published, descending: true));
     }
 }

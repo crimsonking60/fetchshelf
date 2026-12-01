@@ -102,6 +102,55 @@ namespace Fetchshelf.Data.Migrations
                     b.ToTable("AudiobookshelfSeriesBooks", (string)null);
                 });
 
+            modelBuilder.Entity("Fetchshelf.Data.Entities.BookLookupEntity", b =>
+                {
+                    b.Property<string>("TorrentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("Compilation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GenresJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Isbn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MatchedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Pages")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PublishedYear")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PublishedYearSource")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SeriesJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TorrentId");
+
+                    b.ToTable("BookLookups");
+                });
+
             modelBuilder.Entity("Fetchshelf.Data.Entities.DatabaseInfoEntity", b =>
                 {
                     b.Property<string>("Key")
@@ -844,6 +893,15 @@ namespace Fetchshelf.Data.Migrations
                     b.HasIndex("TorrentId");
 
                     b.ToTable("TorrentSeries", (string)null);
+                });
+
+            modelBuilder.Entity("Fetchshelf.Data.Entities.BookLookupEntity", b =>
+                {
+                    b.HasOne("Fetchshelf.Data.Entities.TorrentEntity", null)
+                        .WithOne()
+                        .HasForeignKey("Fetchshelf.Data.Entities.BookLookupEntity", "TorrentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Fetchshelf.Data.Entities.FollowFindEntity", b =>

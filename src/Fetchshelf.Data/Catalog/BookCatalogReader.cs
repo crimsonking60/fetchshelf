@@ -23,6 +23,10 @@ public sealed class BookCatalogReader(FetchshelfDbContext dbContext, IReadOnlyLi
             .Select(t => new { t.Id, t.MetadataJson, t.LibraryPath, t.LinkedFilesJson, t.ChosenAudioExtension, t.ChosenEbookExtension, t.CreatedAt, t.AbsId })
             .ToListAsync(cancellationToken);
 
+        // The years the book lookups found, kept apart from MAM's metadata.
+        var years = await dbContext.BookLookups.AsNoTracking()
+            .Where(l => l.PublishedYear != null)
+            .ToDictionaryAsync(l => l.TorrentId, l => l.PublishedYear, cancellationToken);
         var books = new List<CatalogBook>();
         foreach (var row in rows)
         {
@@ -37,7 +41,7 @@ public sealed class BookCatalogReader(FetchshelfDbContext dbContext, IReadOnlyLi
                 row.ChosenAudioExtension, row.ChosenEbookExtension, files.Select(file => (file.RelativePath, file.SizeBytes)), mamGenreNames);
             if (book is not null)
             {
-                books.Add(book with { AbsId = row.AbsId, HasOwnFolder = !libraries[index].IsSeriesLayout });
+                books.Add(book with { AbsId = row.AbsId, HasOwnFolder = !libraries[index].IsSeriesLayout, PublishedYear = years.GetValueOrDefault(row.Id) });
             }
         }
 

@@ -34,8 +34,11 @@ public static class CatalogSort
     /// <summary>By the size of the book's files together, largest first.</summary>
     public const string Size = "size";
 
+    /// <summary>By the year first published, oldest first; books without a year last, the newest added first among them.</summary>
+    public const string Published = "published";
+
     /// <summary>Whether <paramref name="sort"/> is one of the orders.</summary>
-    public static bool IsKnown(string? sort) => sort is Recent or Title or Author or Series or Type or Language or Library or Size;
+    public static bool IsKnown(string? sort) => sort is Recent or Title or Author or Series or Type or Language or Library or Size or Published;
 
     /// <summary>Whether <paramref name="sort"/>'s natural direction is largest or newest first.</summary>
     public static bool IsNaturallyDescending(string? sort) => sort is Recent or Size;
@@ -79,6 +82,8 @@ public static class CatalogSort
             Type => Order(books, book => (int)book.MediaType, down),
             Language => Order(books, book => LanguageNameResolver.DisplayName(book.Language), down, text),
             Library => Order(books, book => libraryName?.Invoke(book.LibraryIndex) ?? string.Empty, down, text),
+            Published => [.. Order(books.Where(book => book.PublishedYear is not null), book => book.PublishedYear, down),
+                .. books.Where(book => book.PublishedYear is null).OrderByDescending(book => book.AddedAt)],
             _ => Order(books, SizeOf, down),
         };
     }

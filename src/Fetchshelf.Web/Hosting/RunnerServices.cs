@@ -50,6 +50,10 @@ public static class RunnerServices
         services.AddScoped(sp => new CoverWriter(
             sp.GetRequiredService<FetchshelfDbContext>(), sp.GetRequiredService<IReadOnlyList<Library>>(), sp.GetRequiredService<CoverWriterOptions>(),
             sp.GetService<ICoverSource>(), sp.GetRequiredService<LibraryWriteGate>(), sp.GetRequiredService<ILogger<CoverWriter>>()));
+        services.AddSingleton(new BookLookupOptions(settings.MetadataLookups));
+        services.AddScoped(sp => new BookLookupWriter(
+            sp.GetRequiredService<FetchshelfDbContext>(), sp.GetRequiredService<BookLookupOptions>(), sp.GetService<IBookLookupSource>(),
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<BookLookupWriter>>()));
         services.AddSingleton<LibraryCheckResults>();
         services.AddScoped<LibraryChecker>();
         services.AddScoped<DownloadProgressChecker>();

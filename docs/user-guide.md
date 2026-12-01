@@ -863,7 +863,9 @@ Along the top:
 Below them, where books are shown, a line of choices that apply as soon as one is chosen:
 
 - **Sort**: the view's own order first, the default (**Recent**, newest first, for all books; **Series order** for an
-  author, a narrator or a series; **List order** for a list), then **Recent** and **Title**.
+  author, a narrator or a series; **List order** for a list), then **Recent**, **Title**, and **Published, oldest
+  first** and **Published, newest first**, by the year each book was [first published](#first-published-years).
+  Books without a year come last, the newest added first among them.
 - **Main category**, with [`genres = true`](#sorting-books-by-genre): only fiction, nonfiction or neither.
 - **Media type**, by MAM's names: Audiobook, Ebook, Comic Book / Graphic Novel, Manga, Periodical Ebook and so on. A
   book is of its torrent's media type, so an audiobook with a companion PDF is an audiobook.
@@ -908,14 +910,40 @@ The two icons at the end of the filter box's line switch how the books are shown
 default, or the **list**, a table with a row per book. The browser remembers the choice, so the page opens in it next
 time, and each keeps its own page size (the list shows 100 a page until another size is chosen). The list's columns
 are a small cover, **Title** (opening the book as a cover does), **Authors** and **Series** (each leading to their
-books), **Narrators** (when a book has one), **Type**, **Formats**, **Language**, **Genres** (with `genres = true`,
-the first three; the rest on pointing at them), **Library** (when more than one library has books, and not on one
-library's books), **Size** and **Added**.
+books), **Narrators** (when a book has one), **Published** (the year it was [first published](#first-published-years)),
+**Type**, **Formats**, **Language**, **Genres** (with `genres = true`, the first three; the rest on pointing at them),
+**Library** (when more than one library has books, and not on one library's books), **Size** and **Added**. On a
+tablet in portrait, **Narrators**, **Type**, **Language**, **Genres** and **Library** give way; the book shows them
+all.
 
 Click a column heading to sort by it, and again to reverse it: text A-Z first, **Size** and **Added** largest and
 newest first. **Sort** then says what the books are sorted by, such as *Size* or *Title, reversed*, and switching to
 the gallery keeps the order. Choosing in **Sort** goes back to that choice's own direction. Books without an author or
 series come last when sorting by them.
+
+### First published years
+
+MAM knows when a torrent was uploaded, not when the book was written. With
+[`metadata_lookups`](configuration.md#top-level-settings) set, each Link run looks that many linked books up, newest
+first: at Hardcover (with the [`[hardcover]`](configuration.md#hardcover) token) by the edition's ISBN or, for an
+audiobook, its ASIN, else by title and first author; then at Open Library, by ISBN or by title and author. Only those
+details are sent. A title search counts only when the title and one of the authors match the book's. What is found is
+kept apart from MAM's metadata, and changes no library files:
+
+- **The year the book was first published**, not the edition's: a 2012 paperback of *The Hobbit* is 1937. When
+  Hardcover finds the book without a year, Open Library is asked for the year alone. The Books page sorts by it and
+  shows it, and a book's details say *First published 1937*.
+- **Its series and number, pages, genres and ISBN**, from Hardcover; the pages and ISBN only from Open Library. A
+  torrent's page shows them under **Looked up**, with where the book was found and how, and a link to it there.
+
+Ebooks, audiobooks, comics and manga are looked up, each book of a split collection by its own title and author. A
+comic is looked up by its ISBN only: the sources list collected volumes and graphic novels, not single issues, which
+seldom have one. A
+collection torrent and an omnibus entry (*1-3*) aren't, as the answer would be one of their books', nor are
+periodicals. A book not found is looked up again after 90 days, one found after a year, and one refreshed from MAM
+(**Refresh**, **Refresh and relink**) on the next run, as is a split collection's book whose place a relink gives to
+another book. **Look up again** on its page forgets what was found, so the
+next run looks it up afresh. The Link job's result counts the lookups.
 
 ## Finding and downloading books
 

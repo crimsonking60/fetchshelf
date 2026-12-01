@@ -493,6 +493,13 @@ public sealed class LinkRunner(
             }
             else
             {
+                // A book's id is its place in the collection: another book in that place is looked up again, rather than
+                // keeping what was found for the one before.
+                if (IsAnotherBook(TorrentMetadataSerializer.Deserialize(record.MetadataJson), bookMetadata))
+                {
+                    await dbContext.BookLookups.Where(l => l.TorrentId == id).ExecuteDeleteAsync(cancellationToken);
+                }
+
                 record.MetadataJson = TorrentMetadataSerializer.Serialize(bookMetadata);
                 record.Title = bookMetadata.Title;
                 record.NormalizedTitleKey = TitleNormalizer.Normalize(bookMetadata.Title);
@@ -956,6 +963,8 @@ public sealed class LinkRunner(
 
         var changed = await ApplyRefreshedMetadataAsync(existing, KeepLoneIssueNumber(existing, looked), cancellationToken);
         existing.CoverCheckedAt = null; // MAM's cover may have changed or come since: the next Link run tries again
+        // Looked up again with the new metadata, as it may now find another book, or one it didn't.
+        await BookLookupWriter.ForgetAsync(dbContext, torrentId, cancellationToken);
         if (changed && absClient is not null && existing.AbsId is not null)
         {
             await absClient.UpdateItemMetadataAsync(existing.AbsId, looked, cancellationToken);
@@ -1038,6 +1047,8 @@ public sealed class LinkRunner(
             }
 
             metadata = looked is null ? stored : HandEdits.KeepOver(stored, looked);
+            // Looked up again with the new metadata, as Refresh does.
+            await BookLookupWriter.ForgetAsync(dbContext, torrentId, cancellationToken);
         }
 
         // By the metadata it is linked with, refreshed or not: its genres pick among the libraries.
@@ -1276,6 +1287,11 @@ public sealed class LinkRunner(
 
         return new RelinkResult(true, $"Linked {collection.Title} as {books.Count} books.");
     }
+
+    /// <summary>Whether a split book's details are another book's: a different title key, or a different first author.</summary>
+    public static bool IsAnotherBook(TorrentMetadata before, TorrentMetadata after) =>
+        TitleNormalizer.Normalize(before.Title) != TitleNormalizer.Normalize(after.Title)
+        || PersonNameKey.Of(before.Authors.FirstOrDefault() ?? string.Empty) != PersonNameKey.Of(after.Authors.FirstOrDefault() ?? string.Empty);
 
     /// <summary>
     /// A collection linked as its books before, now relinked as one: the books' files and records go, as the collection's

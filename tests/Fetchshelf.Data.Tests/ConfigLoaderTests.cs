@@ -274,6 +274,25 @@ public sealed class ConfigLoaderTests : IDisposable
     [Theory]
     [InlineData(-1)]
     [InlineData(101)]
+    public void Load_MetadataLookupsOutOfRange_Throws(int value)
+    {
+        File.WriteAllText(ConfigPath, $"mam_id = \"\"\nmetadata_lookups = {value}\n");
+        Assert.Contains("'metadata_lookups' must be between 0 and 100", Assert.Throws<ConfigurationException>(() => ConfigLoader.Load(ConfigPath)).Message);
+    }
+
+    [Fact]
+    public void Load_MetadataLookups_ZeroByDefault()
+    {
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\n");
+        Assert.Equal(0, ConfigLoader.Load(ConfigPath).MetadataLookups);
+
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\nmetadata_lookups = 25\n");
+        Assert.Equal(25, ConfigLoader.Load(ConfigPath).MetadataLookups);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
     public void Load_CoversOutOfRange_Throws_NamingTheSettingUsed(int value)
     {
         File.WriteAllText(ConfigPath, $"mam_id = \"\"\ncovers = {value}\n");
