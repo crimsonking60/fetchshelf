@@ -198,7 +198,7 @@ public sealed class GenreFilterPageTests : IDisposable
         Assert.Equal(["", "Audiobook"], Values(all, "MediaType"));
         Assert.Equal(["", "Audiobook", "Ebook"], Values(ebooks, "MediaType"));
         // Typing in the box brings the choices back with the books.
-        Assert.Contains("hx-select-oob=\"#books-filters\"", all);
+        Assert.Contains("hx-select-oob=\"#books-filters,#books-layout\"", all);
     }
 
     [Fact]

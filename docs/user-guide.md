@@ -836,7 +836,7 @@ See [Security and privacy](#security-and-privacy).
 ## Browsing your books
 
 The **Books** page, first in the **Library** menu, shows every book Fetchshelf has linked, audiobooks included, as
-a grid of covers with title, authors and series. It is for finding a book and opening it where it is best read or
+a grid of covers with title, authors and series, or as a [list](#the-gallery-and-the-list) to sort by column. It is for finding a book and opening it where it is best read or
 heard; it doesn't play or show books itself. The **Torrents** page is for managing the same books, and the
 **Series** page for completing series.
 
@@ -901,6 +901,21 @@ a book has several.
   download the files one by one instead.
 - **An audiobook in one file** has a **Preview**: the browser's own player, to hear what it sounds like. It
   remembers no position and shows no chapters, so for listening use Audiobookshelf, or download the file.
+
+### The gallery and the list
+
+The two icons at the end of the filter box's line switch how the books are shown: the **gallery** of covers, the
+default, or the **list**, a table with a row per book. The browser remembers the choice, so the page opens in it next
+time, and each keeps its own page size (the list shows 100 a page until another size is chosen). The list's columns
+are a small cover, **Title** (opening the book as a cover does), **Authors** and **Series** (each leading to their
+books), **Narrators** (when a book has one), **Type**, **Formats**, **Language**, **Genres** (with `genres = true`,
+the first three; the rest on pointing at them), **Library** (when more than one library has books, and not on one
+library's books), **Size** and **Added**.
+
+Click a column heading to sort by it, and again to reverse it: text A-Z first, **Size** and **Added** largest and
+newest first. **Sort** then says what the books are sorted by, such as *Size* or *Title, reversed*, and switching to
+the gallery keeps the order. Choosing in **Sort** goes back to that choice's own direction. Books without an author or
+series come last when sorting by them.
 
 ## Finding and downloading books
 

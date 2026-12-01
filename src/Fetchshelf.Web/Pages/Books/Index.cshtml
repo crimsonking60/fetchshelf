@@ -35,12 +35,14 @@
     @if (Model.ShowsBooks)
     {
         <div class="toolbar" id="books-filters">
-            <select name="Sort" aria-label="Sort" onchange="this.form.requestSubmit()">
-                @foreach (var (value, label) in Model.SortOptions)
+            @* A choice here is in its natural direction: the column headings' direction is dropped with it. *@
+            <select name="Sort" aria-label="Sort" onchange="this.form.elements.Dir.value = ''; this.form.requestSubmit()">
+                @foreach (var (value, label, selected) in Model.SortOptions)
                 {
-                    <option value="@value" selected="@((Model.Sort ?? string.Empty) == value)">@label</option>
+                    <option value="@value" selected="@selected">@label</option>
                 }
             </select>
+            <input type="hidden" name="Dir" value="@Model.Dir" />
             @if (Model.GenresOn)
             {
                 <select name="Fiction" aria-label="Main category" onchange="this.form.requestSubmit()">
@@ -73,7 +75,21 @@
     <div class="toolbar search-line" id="books-filter-line">
         <input type="text" name="Q" value="@Model.Q" placeholder="@Model.FilterPlaceholder" aria-label="@Model.FilterPlaceholder"
                hx-get="@Url.Page("/Books/Index")" hx-trigger="input changed delay:300ms" hx-include="#books-search"
-               hx-target="#books-results" hx-select="#books-results" hx-select-oob="@(Model.ShowsBooks ? "#books-filters" : null)" hx-swap="outerHTML" hx-push-url="true" />
+               hx-target="#books-results" hx-select="#books-results" hx-select-oob="@(Model.ShowsBooks ? "#books-filters,#books-layout" : null)" hx-swap="outerHTML" hx-push-url="true" />
+        @if (Model.ShowsBooks)
+        {
+            @* How the books are shown, remembered in a cookie; the links keep what is shown and its sort. *@
+            <span id="books-layout" class="layout-switch">
+                <a id="layout-gallery" class="layout-option@(Model.IsList ? "" : " current")" aria-label="Gallery" title="Gallery" aria-current="@(Model.IsList ? null : "true")"
+                   asp-page="/Books/Index" asp-all-route-data="Model.LayoutRoute(Fetchshelf.Web.Pages.BooksLayoutCookie.Gallery)">
+                    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1" /><rect x="9" y="1" width="6" height="6" rx="1" /><rect x="1" y="9" width="6" height="6" rx="1" /><rect x="9" y="9" width="6" height="6" rx="1" /></svg>
+                </a>
+                <a id="layout-list" class="layout-option@(Model.IsList ? " current" : "")" aria-label="List" title="List" aria-current="@(Model.IsList ? "true" : null)"
+                   asp-page="/Books/Index" asp-all-route-data="Model.LayoutRoute(Fetchshelf.Web.Pages.BooksLayoutCookie.List)">
+                    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="1" y="2" width="14" height="2" rx="1" /><rect x="1" y="7" width="14" height="2" rx="1" /><rect x="1" y="12" width="14" height="2" rx="1" /></svg>
+                </a>
+            </span>
+        }
     </div>
     @* What is shown stays shown when a choice changes. *@
     @foreach (var (name, value) in Model.ShownRouteValues)
@@ -153,6 +169,88 @@ else if (Model.Books is { } books)
             No books found.
             <a id="empty-clear-filters" asp-page="/Books/Index" asp-route-PageSize="@Model.PageSize">Show every book</a>
         </p>
+    }
+    else if (Model.Rows is { } rows)
+    {
+        var sortState = Model.HeadingSort;
+        var sortRoute = Model.RouteValues;
+        <table id="books-table" class="books-table phone-cards phone-labels">
+            <thead>
+                <tr>
+                    <th class="col-fit" aria-label="Cover"></th>
+                    <th class="phone-title" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Title" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Title</th>
+                    <th sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Author" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Authors</th>
+                    <th sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Series" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Series</th>
+                    @if (Model.HasNarrators)
+                    {
+                        <th class="col-wide">Narrators</th>
+                    }
+                    <th sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Type" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Type</th>
+                    <th>Formats</th>
+                    <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Language" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Language</th>
+                    @if (Model.GenresOn)
+                    {
+                        <th class="col-wide">Genres</th>
+                    }
+                    @if (Model.ShowsLibraryColumn)
+                    {
+                        <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Library" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Library</th>
+                    }
+                    <th class="col-fit" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Size" sort-first-descending="true" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Size</th>
+                    <th class="col-fit" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Recent" sort-first-descending="true" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Added</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in rows)
+                {
+                    <tr>
+                        <td class="book-row-cover">
+                            <span class="book-cover" data-initial="@row.Initial">
+                                @if (row.CoverHref is { } cover)
+                                {
+                                    <img src="@cover" alt="" loading="lazy" />
+                                }
+                            </span>
+                        </td>
+                        <td class="book-row-title"><a class="book-open" href="@Url.Page("/Books/Detail", new { id = row.Id })"
+                               hx-get="@Url.Page("/Books/Detail", "Partial", new { id = row.Id })" hx-target="#book-dialog-body" hx-swap="innerHTML">@row.Title</a></td>
+                        <td class="book-row-authors">@for (var i = 0; i < row.Authors.Count; i++)
+                        {
+                            @if (i > 0)
+                            {
+                                <text>, </text>
+                            }
+                            <a asp-page="/Books/Index" asp-route-Author="@row.Authors[i]">@row.Authors[i]</a>
+                        }</td>
+                        <td class="book-row-series">@if (row.SeriesName is { } seriesName)
+                        {
+                            <a asp-page="/Books/Index" asp-route-Series="@seriesName">@row.SeriesText</a>
+                        }</td>
+                        @if (Model.HasNarrators)
+                        {
+                            <td class="col-wide book-row-narrators">@string.Join(", ", row.Narrators)</td>
+                        }
+                        <td class="book-row-type">@row.MediaType</td>
+                        <td class="book-row-formats">@foreach (var format in row.Formats)
+                        {
+                            <span class="status-badge">@format</span>
+                        }</td>
+                        <td class="col-wide book-row-language">@row.Language</td>
+                        @if (Model.GenresOn)
+                        {
+                            <td class="col-wide book-row-genres" title="@(row.Genres.Count > Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown ? string.Join(", ", row.Genres) : null)">@string.Join(", ", row.Genres.Take(Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown))@(row.Genres.Count > Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown ? ", ..." : "")</td>
+                        }
+                        @if (Model.ShowsLibraryColumn)
+                        {
+                            <td class="col-wide book-row-library">@row.LibraryName</td>
+                        }
+                        <td class="nowrap book-row-size">@Fetchshelf.Core.AutoDownloader.DownloadBudget.FormatBytes(row.SizeBytes)</td>
+                        <td class="nowrap book-row-added"><local-time value="row.AddedAt" date /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @await Html.PartialAsync("_Pager", Model.Pager)
     }
     else
     {

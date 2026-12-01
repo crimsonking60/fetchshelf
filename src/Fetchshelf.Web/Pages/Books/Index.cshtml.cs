@@ -123,6 +123,49 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     [BindProperty(SupportsGet = true)]
     public string? Sort { get; set; }
 
+    /// <summary>For books, "asc" or "desc"; unset for the sort's natural direction (A-Z, or largest and newest first).</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Dir { get; set; }
+
+    /// <summary>
+    /// <see cref="BooksLayoutCookie.Gallery"/> or <see cref="BooksLayoutCookie.List"/> from the layout switch; remembered,
+    /// so it is only in the switch's links.
+    /// </summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Layout { get; set; }
+
+    /// <summary>Whether the books are shown as the list, a table with a row per book, rather than the gallery.</summary>
+    public bool IsList { get; private set; }
+
+    /// <summary>The list layout's page size when none was chosen: rows are smaller than cards.</summary>
+    public const int ListPageSize = 100;
+
+    /// <summary>The direction asked for; null for the sort's natural one.</summary>
+    public bool? SortDescending => Dir switch
+    {
+        SortState.Ascending => false,
+        SortState.DescendingValue => true,
+        _ => null,
+    };
+
+    /// <summary>Whether the view's own order is newest first: every book's, and a library's.</summary>
+    private bool OwnOrderIsRecent => string.IsNullOrEmpty(Author) && string.IsNullOrEmpty(Narrator) && string.IsNullOrEmpty(Series) && string.IsNullOrEmpty(List);
+
+    /// <summary>
+    /// The sort as the column headings mark it: the one chosen, or, with none, Added for a view whose own order is newest
+    /// first, and no heading for the others.
+    /// </summary>
+    public SortState HeadingSort =>
+        CatalogSort.IsKnown(Sort) ? new SortState(Sort!, SortDescending ?? CatalogSort.IsNaturallyDescending(Sort))
+        : OwnOrderIsRecent ? new SortState(CatalogSort.Recent, true)
+        : new SortState(string.Empty, false);
+
+    /// <summary>The books on this page as the list's rows, when <see cref="IsList"/>.</summary>
+    public IReadOnlyList<BookRowViewModel>? Rows { get; private set; }
+
+    /// <summary>Whether the list has a Library column: more than one library has books, and the view isn't one library's.</summary>
+    public bool ShowsLibraryColumn => HasLibraries && string.IsNullOrEmpty(Library);
+
     /// <summary>On the Series view, how many series with one book are hidden; 0 when they are shown, or there are none.</summary>
     public int SinglesHidden { get; private set; }
 
@@ -166,18 +209,46 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// The Sort choices for the books shown: first the view's own order, the default, then the others. Every book's own
     /// order is the newest first, so it isn't offered twice.
     /// </summary>
-    public IReadOnlyList<(string Value, string Label)> SortOptions
+    public IReadOnlyList<(string Value, string Label, bool Selected)> SortOptions
     {
         get
         {
             var own = !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Narrator) || !string.IsNullOrEmpty(Series) ? "Series order"
                 : !string.IsNullOrEmpty(List) ? "List order"
                 : null;
-            return own is null
+            List<(string Value, string Label)> options = own is null
                 ? [("", "Recent"), (CatalogSort.Title, "Title")]
                 : [("", own), (CatalogSort.Recent, "Recent"), (CatalogSort.Title, "Title")];
+            // The choice in use: the view's own order (also a newest-first sort on a view whose own order it is), or the
+            // sort, in its natural direction.
+            var selected = !CatalogSort.IsKnown(Sort) || (Sort == CatalogSort.Recent && OwnOrderIsRecent && !Reversed) ? string.Empty : Sort!;
+            var listed = !Reversed && options.Any(option => option.Value == selected);
+            var shown = options.Select(option => (option.Value, option.Label, listed && option.Value == selected)).ToList();
+            // A column heading's sort the dropdown doesn't list, or one reversed, is shown as a choice of its own, so the
+            // dropdown always says what the books are sorted by. Its value is the sort; the form's Dir keeps the direction.
+            if (!listed)
+            {
+                shown.Add((selected, SortLabel(Sort!) + (Reversed ? ", reversed" : string.Empty), true));
+            }
+
+            return shown;
         }
     }
+
+    /// <summary>Whether the sort is against its natural direction.</summary>
+    private bool Reversed => CatalogSort.IsKnown(Sort) && SortDescending is { } descending && descending != CatalogSort.IsNaturallyDescending(Sort);
+
+    private static string SortLabel(string sort) => sort switch
+    {
+        CatalogSort.Recent => "Recent",
+        CatalogSort.Title => "Title",
+        CatalogSort.Author => "Author",
+        CatalogSort.Series => "Series",
+        CatalogSort.Type => "Type",
+        CatalogSort.Language => "Language",
+        CatalogSort.Library => "Library",
+        _ => "Size",
+    };
 
     /// <summary>The series shown, for the link to its row on the Series page.</summary>
     public string? SeriesShown { get; private set; }
@@ -212,6 +283,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             [nameof(List)] = List ?? string.Empty,
             [nameof(Library)] = Library ?? string.Empty,
             [nameof(Sort)] = Sort ?? string.Empty,
+            [nameof(Dir)] = ShowsBooks ? Dir ?? string.Empty : string.Empty,
             [nameof(MediaType)] = ShowsBooks ? MediaType ?? string.Empty : string.Empty,
             [nameof(Genre)] = ShowsBooks && GenresOn ? Genre ?? string.Empty : string.Empty,
             [nameof(Fiction)] = ShowsBooks && GenresOn ? Fiction ?? string.Empty : string.Empty,
@@ -255,11 +327,27 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         return route;
     }
 
+    /// <summary>
+    /// The layout switch's link to <paramref name="layout"/>: this view with its filters, filter text and sort, from the
+    /// first page, at that layout's own remembered page size.
+    /// </summary>
+    public Dictionary<string, string> LayoutRoute(string layout)
+    {
+        var route = new Dictionary<string, string>(RouteValues) { [nameof(Layout)] = layout };
+        route.Remove(nameof(PageSize));
+        return route;
+    }
+
     public PagerViewModel Pager => new("/Books/Index", RouteValues, PageNumber, TotalPages, ShownCount, TotalCount, PageSize, "books-pager", "Book pages");
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        PageSize = PageSizeCookie.Apply(HttpContext, "books", PageSize);
+        var layout = BooksLayoutCookie.Apply(HttpContext, Layout);
+        IsList = ShowsBooks && layout == BooksLayoutCookie.List;
+        // Each layout has its own remembered page size; the list's is larger, as its rows are smaller than cards.
+        PageSize = IsList
+            ? PageSizeCookie.Apply(HttpContext, "books-list", Request.Query.ContainsKey(nameof(PageSize)) ? PageSize : ListPageSize)
+            : PageSizeCookie.Apply(HttpContext, "books", PageSize);
         var all = await catalogCache.GetAsync(cancellationToken);
         LibraryEmpty = all.Books.Count == 0;
         HasNarrators = all.Books.Any(book => book.Narrators.Count > 0);
@@ -331,10 +419,17 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
                 forGenres.SelectMany(book => book.GenreCategories).Distinct(), Genre, noGenre: forGenres.Any(book => book.GenreCategories.Count == 0));
         }
 
-        books = CatalogSort.Apply(books.Where(book => MediaTypeMatches(book) && FictionMatches(book) && GenreMatches(book)).ToList(), Sort);
+        var libraryNames = all.Libraries.ToDictionary(library => library.Index, library => library.Name);
+        books = CatalogSort.Apply(
+            books.Where(book => MediaTypeMatches(book) && FictionMatches(book) && GenreMatches(book)).ToList(), Sort, SortDescending, Series,
+            index => libraryNames.GetValueOrDefault(index, string.Empty));
         TotalCount = books.Count;
         (var page, PageNumber, TotalPages) = Paging.Slice(books, TotalCount, PageNumber, PageSize);
         Books = page.Select(book => BookCardViewModel.From(book, Series)).ToList();
+        if (IsList)
+        {
+            Rows = page.Select(book => BookRowViewModel.From(book, Series, libraryNames.GetValueOrDefault(book.LibraryIndex))).ToList();
+        }
     }
 
     /// <summary>The Authors, Narrators, Series, Lists or Libraries view, of every book: the media type and genre filters are for books.</summary>
