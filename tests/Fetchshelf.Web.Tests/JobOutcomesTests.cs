@@ -295,4 +295,13 @@ public class JobOutcomesTests
         Assert.EndsWith(
             "; 40 series would have been added from Audiobookshelf",
             JobOutcomes.Follow(new FollowRunSummary(3, 1, 2, 0, DryRun: true, AddedFromAudiobookshelf: 40)).Summary);
+
+    [Fact]
+    public void Audiobookshelf_SaysWhatWasDoneToTheShelfCollections_OnlyWhenSomethingWas()
+    {
+        Assert.Equal("1 book matched", JobOutcomes.Audiobookshelf(new AbsMatchSummary(1, 0, 0), AbsCollectionSummary.None).Summary);
+        Assert.Equal(
+            "No linked books waiting to be matched; shelf collections: 1 made, 2 updated, 1 failed, see the log",
+            JobOutcomes.Audiobookshelf(new AbsMatchSummary(0, 0, 0), new AbsCollectionSummary(1, 2, 0, 1)).Summary);
+    }
 }

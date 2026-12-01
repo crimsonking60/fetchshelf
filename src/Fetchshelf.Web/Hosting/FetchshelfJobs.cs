@@ -77,8 +77,11 @@ public static class FetchshelfJobs
             {
                 using var scope = scopeFactory.CreateScope();
                 var matcher = scope.ServiceProvider.GetRequiredService<AbsMatcher>();
-                return JobOutcomes.Audiobookshelf(await matcher.RunAsync(ct));
-            }, "Matches linked torrents to their Audiobookshelf library item.");
+                var matched = await matcher.RunAsync(ct);
+                // Then the shelves kept in Audiobookshelf, with the books matched so far.
+                var collections = await scope.ServiceProvider.GetRequiredService<AbsCollectionSync>().RunAsync(ct);
+                return JobOutcomes.Audiobookshelf(matched, collections);
+            }, "Matches linked torrents to their Audiobookshelf library item, and keeps the shelves marked In Audiobookshelf as collections there.");
         }
 
         if (settings.Seeding is not null)

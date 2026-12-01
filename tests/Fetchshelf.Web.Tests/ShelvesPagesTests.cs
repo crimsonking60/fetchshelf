@@ -161,6 +161,43 @@ public sealed partial class ShelvesPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task InAudiobookshelf_IsOfferedOnlyWithAudiobookshelf_AndKeptOnTheShelf()
+    {
+        using (var without = new FetchshelfWebAppFixture(Config))
+        {
+            var plain = await ShelfAsync(without, "Read next");
+            Assert.DoesNotContain("shelf-in-audiobookshelf", await without.CreateClient().GetStringAsync($"/books?Shelf={plain}"));
+        }
+
+        using var fixture = new FetchshelfWebAppFixture(Config + """
+
+
+            [audiobookshelf]
+            url = "http://abs.local"
+            token = "token"
+            interval = 0
+            """);
+        var shelf = await ShelfAsync(fixture, "Read next");
+        var client = fixture.CreateClient();
+        var page = $"/books?Shelf={shelf}";
+        var id = shelf.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains("shelf-in-audiobookshelf", await client.GetStringAsync(page));
+
+        var on = await PostAsync(client, page, "InAudiobookshelf", ("shelfId", id), ("inAudiobookshelf", "true"), ("inAudiobookshelf", "false"));
+        Assert.Contains("makes the shelf a collection there", WebUtility.HtmlDecode(await on.Content.ReadAsStringAsync()));
+        Assert.True(await InAudiobookshelfAsync());
+
+        await PostAsync(client, page, "InAudiobookshelf", ("shelfId", id), ("inAudiobookshelf", "false"));
+        Assert.False(await InAudiobookshelfAsync());
+
+        async Task<bool> InAudiobookshelfAsync()
+        {
+            using var scope = fixture.CreateScope();
+            return (await scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().Shelves.SingleAsync()).InAudiobookshelf;
+        }
+    }
+
+    [Fact]
     public async Task NewShelf_MakesItAndOpensIt_OrSaysWhyNot()
     {
         using var fixture = new FetchshelfWebAppFixture(Config);

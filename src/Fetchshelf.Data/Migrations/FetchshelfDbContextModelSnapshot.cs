@@ -660,6 +660,31 @@ namespace Fetchshelf.Data.Migrations
                     b.ToTable("SelectedTorrents");
                 });
 
+            modelBuilder.Entity("Fetchshelf.Data.Entities.ShelfAbsCollectionEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AbsLibraryId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CollectionId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ShelfId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShelfId", "AbsLibraryId")
+                        .IsUnique();
+
+                    b.ToTable("ShelfAbsCollections");
+                });
+
             modelBuilder.Entity("Fetchshelf.Data.Entities.ShelfEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -668,6 +693,9 @@ namespace Fetchshelf.Data.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("InAudiobookshelf")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Kind")
                         .IsRequired()

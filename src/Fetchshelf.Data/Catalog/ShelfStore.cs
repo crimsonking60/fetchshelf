@@ -8,9 +8,10 @@ namespace Fetchshelf.Data.Catalog;
 /// A shelf as the pages show it: its details and its items, with the replacements of the books on it; for a magic shelf,
 /// its rules instead, or why they couldn't be read.
 /// </summary>
+/// <param name="InAudiobookshelf">Whether the Audiobookshelf job keeps it as a collection there.</param>
 public sealed record ShelfData(
     int Id, string Name, string? Sort, int Position, IReadOnlyList<ShelfItem> Items,
-    string Kind = ShelfKind.Manual, ShelfRuleGroup? Rules = null, string? RulesError = null)
+    string Kind = ShelfKind.Manual, ShelfRuleGroup? Rules = null, string? RulesError = null, bool InAudiobookshelf = false)
 {
     /// <summary>Whether the shelf's books are chosen by its rules, rather than put on it.</summary>
     public bool IsMagic => Kind == ShelfKind.Magic;
@@ -125,16 +126,18 @@ public sealed class ShelfStore(
     {
         if (shelf.Kind != ShelfKind.Magic)
         {
-            return new ShelfData(shelf.Id, shelf.Name, shelf.Sort, shelf.Position, items);
+            return new ShelfData(shelf.Id, shelf.Name, shelf.Sort, shelf.Position, items, InAudiobookshelf: shelf.InAudiobookshelf);
         }
 
         try
         {
-            return new ShelfData(shelf.Id, shelf.Name, shelf.Sort, shelf.Position, [], ShelfKind.Magic, ShelfRulesJson.Read(shelf.RulesJson ?? "{}"));
+            return new ShelfData(
+                shelf.Id, shelf.Name, shelf.Sort, shelf.Position, [], ShelfKind.Magic, ShelfRulesJson.Read(shelf.RulesJson ?? "{}"),
+                InAudiobookshelf: shelf.InAudiobookshelf);
         }
         catch (ShelfRuleException ex)
         {
-            return new ShelfData(shelf.Id, shelf.Name, shelf.Sort, shelf.Position, [], ShelfKind.Magic, RulesError: ex.Message);
+            return new ShelfData(shelf.Id, shelf.Name, shelf.Sort, shelf.Position, [], ShelfKind.Magic, RulesError: ex.Message, InAudiobookshelf: shelf.InAudiobookshelf);
         }
     }
 
@@ -236,6 +239,23 @@ public sealed class ShelfStore(
         }
 
         (shelf.Sort, shelf.UpdatedAt) = (ShelfSorts.IsKnown(sort) ? sort : null, _time.GetUtcNow());
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// Sets whether the Audiobookshelf job keeps the shelf as a collection there; turned off, its next run deletes the
+    /// collections it made. False when the shelf is gone.
+    /// </summary>
+    public async Task<bool> SetInAudiobookshelfAsync(int id, bool inAudiobookshelf, CancellationToken cancellationToken = default)
+    {
+        var shelf = await dbContext.Shelves.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+        if (shelf is null)
+        {
+            return false;
+        }
+
+        (shelf.InAudiobookshelf, shelf.UpdatedAt) = (inAudiobookshelf, _time.GetUtcNow());
         await dbContext.SaveChangesAsync(cancellationToken);
         return true;
     }

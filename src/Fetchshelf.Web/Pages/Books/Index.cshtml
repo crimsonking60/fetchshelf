@@ -61,6 +61,19 @@
                     </select>
                 </label>
             </form>
+            @if (Model.AudiobookshelfOn)
+            {
+                <form method="post" asp-page-handler="InAudiobookshelf" class="inline" id="shelf-in-audiobookshelf">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="shelfId" value="@shelf.Id" />
+                    <label title="Kept by the Audiobookshelf job as a collection of the same name in each Audiobookshelf library holding its books. Changes made to that collection in Audiobookshelf are undone.">
+                        <input type="checkbox" name="inAudiobookshelf" value="true" checked="@shelf.InAudiobookshelf" onchange="this.form.requestSubmit()" />
+                        In Audiobookshelf
+                    </label>
+                    @* After the checkbox: the first value is the one bound, so an unticked box sends this. *@
+                    <input type="hidden" name="inAudiobookshelf" value="false" />
+                </form>
+            }
             <form method="post" asp-page-handler="DeleteShelf" class="inline" data-confirm="Delete the shelf @shelf.Name? Its books stay in the library." data-confirm-label="Delete">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="shelfId" value="@shelf.Id" />

@@ -120,5 +120,75 @@ public sealed class AbsClient
         };
     }
 
+    /// <summary>A collection, with its books in its order; null when Audiobookshelf has none by that id (deleted there).</summary>
+    public async Task<AbsCollectionInfo?> GetCollectionAsync(string collectionId, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.GetAsync(BuildUrl($"/api/collections/{Uri.EscapeDataString(collectionId)}"), cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        return await ReadCollectionAsync(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Makes a collection in a library with these books (item ids of that library), in this order. Audiobookshelf makes
+    /// no empty collection, so <paramref name="bookIds"/> must hold one at least.
+    /// </summary>
+    public async Task<AbsCollectionInfo> CreateCollectionAsync(
+        string libraryId, string name, IReadOnlyList<string> bookIds, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsync(
+            BuildUrl("/api/collections"), JsonContent.Create(new { libraryId, name, books = bookIds }), cancellationToken);
+        return await ReadCollectionAsync(response, cancellationToken);
+    }
+
+    /// <summary>Adds books to a collection, after those in it; ones in it already, or of another library, are skipped by Audiobookshelf.</summary>
+    public async Task<AbsCollectionInfo> AddToCollectionAsync(string collectionId, IReadOnlyList<string> bookIds, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsync(
+            BuildUrl($"/api/collections/{Uri.EscapeDataString(collectionId)}/batch/add"), JsonContent.Create(new { books = bookIds }), cancellationToken);
+        return await ReadCollectionAsync(response, cancellationToken);
+    }
+
+    /// <summary>Takes books out of a collection.</summary>
+    public async Task<AbsCollectionInfo> RemoveFromCollectionAsync(string collectionId, IReadOnlyList<string> bookIds, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsync(
+            BuildUrl($"/api/collections/{Uri.EscapeDataString(collectionId)}/batch/remove"), JsonContent.Create(new { books = bookIds }), cancellationToken);
+        return await ReadCollectionAsync(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Renames a collection and puts its books in this order. Audiobookshelf only orders the books it has with
+    /// <paramref name="bookIds"/>: it neither adds nor takes out any.
+    /// </summary>
+    public async Task<AbsCollectionInfo> UpdateCollectionAsync(
+        string collectionId, string name, IReadOnlyList<string> bookIds, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PatchAsync(
+            BuildUrl($"/api/collections/{Uri.EscapeDataString(collectionId)}"), JsonContent.Create(new { name, books = bookIds }), cancellationToken);
+        return await ReadCollectionAsync(response, cancellationToken);
+    }
+
+    /// <summary>Deletes a collection; one Audiobookshelf no longer has is gone already.</summary>
+    public async Task DeleteCollectionAsync(string collectionId, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.DeleteAsync(BuildUrl($"/api/collections/{Uri.EscapeDataString(collectionId)}"), cancellationToken);
+        if (response.StatusCode != System.Net.HttpStatusCode.NotFound)
+        {
+            response.EnsureSuccessStatusCode();
+        }
+    }
+
+    private static async Task<AbsCollectionInfo> ReadCollectionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        response.EnsureSuccessStatusCode();
+        var collection = await response.Content.ReadFromJsonAsync<AbsCollectionResponse>(cancellationToken: cancellationToken)
+            ?? throw new HttpRequestException("Audiobookshelf answered with no collection.");
+        return new AbsCollectionInfo(collection.Id, collection.LibraryId, collection.Name, collection.Books.Select(book => book.Id).ToList());
+    }
+
     private string BuildUrl(string path) => $"{_options.BaseUrl.TrimEnd('/')}{path}";
 }

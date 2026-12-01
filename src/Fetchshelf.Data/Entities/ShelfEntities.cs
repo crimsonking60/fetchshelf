@@ -33,6 +33,12 @@ public sealed class ShelfEntity
     /// <summary>The shelf's place among the shelves, as they are listed.</summary>
     public int Position { get; set; }
 
+    /// <summary>
+    /// Whether the Audiobookshelf job keeps the shelf as a collection in each Audiobookshelf library holding its books
+    /// (<see cref="ShelfAbsCollectionEntity"/>).
+    /// </summary>
+    public bool InAudiobookshelf { get; set; }
+
     public required DateTimeOffset CreatedAt { get; set; }
 
     public required DateTimeOffset UpdatedAt { get; set; }
@@ -49,4 +55,19 @@ public sealed class ShelfItemEntity
     public required string TorrentId { get; set; }
 
     public required DateTimeOffset AddedAt { get; set; }
+}
+
+/// <summary>
+/// An Audiobookshelf collection made for a shelf: one per Audiobookshelf library its books are in, as a collection holds
+/// one library's books. Not deleted with the shelf: the Audiobookshelf job deletes the collection first, then the row.
+/// </summary>
+public sealed class ShelfAbsCollectionEntity
+{
+    public int Id { get; set; }
+
+    public required int ShelfId { get; set; }
+
+    public required string AbsLibraryId { get; set; }
+
+    public required string CollectionId { get; set; }
 }

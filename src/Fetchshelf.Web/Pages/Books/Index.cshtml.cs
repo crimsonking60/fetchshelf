@@ -433,12 +433,27 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         return RedirectToPage(new { Shelf = shelfId });
     }
 
+    /// <summary>Whether `[audiobookshelf]` is set, which offers keeping a shelf as a collection there.</summary>
+    public bool AudiobookshelfOn => settings.Audiobookshelf is not null;
+
+    /// <summary>Keeps the shelf as an Audiobookshelf collection, or stops; the Audiobookshelf job does the rest.</summary>
+    public async Task<IActionResult> OnPostInAudiobookshelfAsync(int shelfId, bool inAudiobookshelf)
+    {
+        await shelfStore.SetInAudiobookshelfAsync(shelfId, inAudiobookshelf, HttpContext.RequestAborted);
+        Message = inAudiobookshelf
+            ? "The Audiobookshelf job's next run makes the shelf a collection there, of its books Audiobookshelf has."
+            : "The Audiobookshelf job's next run deletes the shelf's collections there.";
+        return RedirectToPage(new { Shelf = shelfId });
+    }
+
     /// <summary>Deletes the shelf; its books are untouched.</summary>
     public async Task<IActionResult> OnPostDeleteShelfAsync(int shelfId)
     {
-        var name = (await shelfStore.ReadAsync(HttpContext.RequestAborted)).Find(shelfId)?.Name;
+        var shelf = (await shelfStore.ReadAsync(HttpContext.RequestAborted)).Find(shelfId);
         await shelfStore.DeleteAsync(shelfId, HttpContext.RequestAborted);
-        Message = name is null ? null : $"Deleted the shelf {name}. Its books are still in the library.";
+        Message = shelf is null ? null
+            : $"Deleted the shelf {shelf.Name}. Its books are still in the library."
+                + (shelf.InAudiobookshelf ? " Its Audiobookshelf collections are deleted at the Audiobookshelf job's next run." : "");
         return RedirectToPage(new { View = ViewShelves });
     }
 
