@@ -798,8 +798,8 @@ The catalog offers:
   lists them all.
 - **Lists**, when a [`[[hardcover_list]]`](#books-you-want-from-hardcover), `[[file_list]]` or `[[bookmarks_list]]` has an ebook in the
   catalog: each list's ebooks in the library, in the list's order. A list of only audiobooks isn't shown.
-- **Shelves**, when a [shelf](#shelves) has an ebook in the catalog: each shelf's ebooks, in the shelf's order. A
-  shelf of only audiobooks isn't shown.
+- **Shelves**, when a [shelf](#shelves) has an ebook in the catalog: each shelf's ebooks, in the shelf's order, a
+  [magic shelf](#magic-shelves)'s those its rules match. A shelf of only audiobooks isn't shown.
 - **Search** by title, author or series, the same way as on the **Torrents** page. It always searches every
   served library.
 - **Each book** with its title, authors, language and genres from MAM. Its series and number are shown at
@@ -862,7 +862,7 @@ Along the top:
   Books no longer on the list are left out; books no longer searched for (**Stop searching**) stay.
 - **Libraries**, when more than one `[[library]]` has books, lists them A-Z, each leading to its books, newest first.
 - **Shelves** lists the [shelves](#shelves), each with how many of its books are in the library now, and has **New
-  shelf**.
+  shelf** and **New magic shelf**.
 
 Below them, where books are shown, a line of choices that apply as soon as one is chosen:
 
@@ -946,6 +946,30 @@ kept in Fetchshelf's database, not in `config.toml`, and backed up with it.
 A book replaced by a better copy shows on its shelves as that copy. An unlinked one isn't shown, and is back on its
 shelves if it is linked again. **Remove record** takes a book off every shelf. A split collection's books stay on
 their shelves when it is relinked; put back together as one book, they are gone, and so are they from their shelves.
+
+#### Magic shelves
+
+A magic shelf's books aren't put on it: they are the books its rules match, such as *Audiobooks added in the last
+6 months* or *Fantasy not on Read next*. The rules are tested each time the shelf is opened, so it stays up to date as
+books are added. **New magic shelf** on the **Shelves** view, or **Edit rules** on a magic shelf's page, opens the
+rule editor:
+
+- **Rules** each test one thing about a book: its title, author, narrator, series or number in it, media type,
+  language, file format, size, library, when it was added, whether it is on one of the plain shelves, or its
+  description; with [`genres = true`](configuration.md#top-level-settings) also its genres and main category. A rule
+  can look for any of several names or values (*Author is any of*), none of them, or with a genre all of them.
+- **Groups** join rules: *all of these* or *any of these*. **Add a group** puts a group inside another, as deep as
+  needed, such as *Audiobooks* and (*added this year* or *on Read next*). A group with no rules matches every book.
+- **The preview** beside the rules says how many books match, and names the newest, at every change. Nothing is kept
+  until **Save**.
+
+A rule that can't be tested matches no book, and is marked: a value left empty, or a library or shelf it names that
+has since been renamed or deleted. The editor won't save one with a value missing; on the shelf's page, a rule whose
+library or shelf is gone is named above the books.
+
+A magic shelf's page has no **Take off this shelf**, and its books' **Shelves** rows don't list it. Its own order is
+the newest added first; the others are as a plain shelf's. Magic shelves are listed with the plain ones, in the Books
+page's **Shelves** view and in the OPDS catalog.
 
 ### First published years
 

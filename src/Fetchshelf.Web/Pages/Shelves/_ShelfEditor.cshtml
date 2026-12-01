@@ -1,0 +1,134 @@
+@using Fetchshelf.Core.Catalog
+@model Fetchshelf.Web.Pages.Shelves.EditModel
+@*
+    The rules as a form of lines, a group's rules one deeper than the group. A button, or a field or operator chosen,
+    posts the form and gets the editor back (htmx), unsaved; a value changed gets the preview back. Without scripts the
+    buttons do the same with the whole page.
+*@
+@{
+    var changeUrl = Url.Page("/Shelves/Edit", "Change");
+    var previewUrl = Url.Page("/Shelves/Edit", "Preview");
+}
+<div id="shelf-editor" class="shelf-editor">
+    <form id="shelf-form" method="post" novalidate action="@changeUrl" hx-post="@changeUrl" hx-target="#shelf-editor" hx-swap="outerHTML">
+        @Html.AntiForgeryToken()
+        @* The first button, so Enter in a box shows the matches rather than adding a rule. *@
+        <button type="submit" name="Op" value="" class="visually-hidden" tabindex="-1">Show the matches</button>
+        @if (Model.Id is { } id)
+        {
+            <input type="hidden" name="Id" value="@id" />
+        }
+        @if (Model.Error is { } error)
+        {
+            <p id="shelf-error" class="notice error" role="alert">@error</p>
+        }
+        <p class="toolbar">
+            <label>Name <input type="text" name="Name" value="@Model.Name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" /></label>
+        </p>
+
+        <div id="shelf-rules" class="shelf-rules" hx-post="@previewUrl" hx-target="#shelf-preview" hx-swap="outerHTML"
+             hx-trigger="input[target.matches('.rule-value')] delay:400ms, change[target.matches('.rule-value')]">
+            @for (var i = 0; i < Model.Rows.Count; i++)
+            {
+                var row = Model.Rows[i];
+                <div class="shelf-rule@(row.IsGroup ? " shelf-rule-group" : "")@(Model.Problems.ContainsKey(i) ? " has-problem" : "")" style="--depth: @row.Depth" id="rule-@i">
+                    <input type="hidden" name="Rows[@i].Depth" value="@row.Depth" />
+                    <input type="hidden" name="Rows[@i].IsGroup" value="@(row.IsGroup ? "true" : "false")" />
+                    @if (row.IsGroup)
+                    {
+                        <select name="Rows[@i].Join" class="rule-value" aria-label="How the rules are joined">
+                            <option value="@ShelfRuleJoin.And" selected="@(row.Join != ShelfRuleJoin.Or)">@(i == 0 ? "Books matching all of these" : "All of these")</option>
+                            <option value="@ShelfRuleJoin.Or" selected="@(row.Join == ShelfRuleJoin.Or)">@(i == 0 ? "Books matching any of these" : "Any of these")</option>
+                        </select>
+                        <button type="submit" name="Op" value="@ShelfRuleOutline.AddRule:@i">Add a rule</button>
+                        <button type="submit" name="Op" value="@ShelfRuleOutline.AddGroup:@i">Add a group</button>
+                        @if (i > 0)
+                        {
+                            <button type="submit" name="Op" value="@ShelfRuleOutline.Remove:@i" class="link-button">Remove the group</button>
+                        }
+                    }
+                    else
+                    {
+                        var field = ShelfRuleFields.Find(row.Field)!;
+                        var op = field.Operator(row.Operator)!;
+                        var values = row.Values.OfType<string>().Where(value => value.Length > 0).ToList();
+                        <select name="Rows[@i].Field" aria-label="Field" hx-post="@changeUrl" hx-target="#shelf-editor" hx-swap="outerHTML"
+                                hx-vals='{"Op": "@ShelfRuleOutline.FieldChanged:@i"}'>
+                            @foreach (var choice in Model.Fields.Concat(Model.Fields.Contains(field) ? [] : [field]))
+                            {
+                                <option value="@choice.Name" selected="@(choice == field)">@choice.Label</option>
+                            }
+                        </select>
+                        <select name="Rows[@i].Operator" aria-label="Operator" hx-post="@changeUrl" hx-target="#shelf-editor" hx-swap="outerHTML" hx-vals='{"Op": ""}'>
+                            @foreach (var choice in field.Operators)
+                            {
+                                <option value="@choice.Name" selected="@(choice == op)">@choice.Label</option>
+                            }
+                        </select>
+                        @switch (op.Shape)
+                        {
+                            case ShelfRuleShape.One when field.Input == ShelfRuleInput.Pick:
+                                <select name="Rows[@i].Values" class="rule-value" aria-label="Value">
+                                    <option value="">Choose…</option>
+                                    @foreach (var (value, label) in Model.ChoicesFor(row))
+                                    {
+                                        <option value="@value" selected="@(values.FirstOrDefault() == value)">@label</option>
+                                    }
+                                </select>
+                                break;
+                            case ShelfRuleShape.One:
+                                <input type="@(field.Input == ShelfRuleInput.Number ? "number" : "text")" step="any" name="Rows[@i].Values" value="@values.FirstOrDefault()"
+                                       class="rule-value" aria-label="Value" list="@(op.Name == ShelfRuleFields.Contains ? null : Fetchshelf.Web.Pages.Shelves.EditModel.SuggestionsFor(field.Name))" />
+                                break;
+                            case ShelfRuleShape.Many when field.Input == ShelfRuleInput.Pick:
+                                <span class="rule-choices">
+                                    @foreach (var (value, label) in Model.ChoicesFor(row))
+                                    {
+                                        <label class="book-shelf"><input type="checkbox" name="Rows[@i].Values" value="@value" class="rule-value"
+                                                                         checked="@values.Contains(value, StringComparer.OrdinalIgnoreCase)" /> @label</label>
+                                    }
+                                </span>
+                                break;
+                            case ShelfRuleShape.Many:
+                                @foreach (var value in values.Count == 0 || row.AnotherValue ? values.Append(string.Empty) : values)
+                                {
+                                    <input type="text" name="Rows[@i].Values" value="@value" class="rule-value" aria-label="Name"
+                                           list="@Fetchshelf.Web.Pages.Shelves.EditModel.SuggestionsFor(field.Name)" />
+                                }
+                                <button type="submit" name="Op" value="@ShelfRuleOutline.AddValue:@i">Another name</button>
+                                break;
+                            case ShelfRuleShape.Range:
+                                var inputType = field.Input == ShelfRuleInput.Date ? "date" : "number";
+                                <input type="@inputType" step="any" name="Rows[@i].Values" value="@values.FirstOrDefault()" class="rule-value" aria-label="From" />
+                                <span>and</span>
+                                <input type="@inputType" step="any" name="Rows[@i].ValueEnd" value="@row.ValueEnd" class="rule-value" aria-label="To" />
+                                break;
+                            case ShelfRuleShape.Duration:
+                                <input type="number" min="1" step="1" name="Rows[@i].Values" value="@values.FirstOrDefault()" class="rule-value rule-count" aria-label="How many" />
+                                <select name="Rows[@i].Unit" class="rule-value" aria-label="Unit">
+                                    @foreach (var (value, label) in ShelfRuleFields.Units)
+                                    {
+                                        <option value="@value" selected="@(row.Unit == value)">@label</option>
+                                    }
+                                </select>
+                                break;
+                        }
+                        <button type="submit" name="Op" value="@ShelfRuleOutline.Remove:@i" class="link-button">Remove</button>
+                        @if (Model.Problems.TryGetValue(i, out var problem))
+                        {
+                            <span class="rule-problem notice error">@problem</span>
+                        }
+                    }
+                </div>
+            }
+        </div>
+
+        <p class="toolbar">
+            <button type="submit" name="Op" value="@Fetchshelf.Web.Pages.Shelves.EditModel.Save" id="save-shelf">Save</button>
+            <a href="@Model.BackUrl">Cancel</a>
+            <noscript><button type="submit" name="Op" value="">Show the matches</button></noscript>
+        </p>
+    </form>
+
+    @await Html.PartialAsync("_ShelfPreview", Model)
+</div>

@@ -1,0 +1,19 @@
+@model Fetchshelf.Web.Pages.Shelves.EditModel
+@* The books the rules match now: how many, and the newest few. *@
+<section id="shelf-preview" class="shelf-preview" aria-live="polite">
+    <h3>Preview</h3>
+    <p id="shelf-preview-count">@(Model.MatchCount == 1 ? "1 book matches." : $"{Model.MatchCount} books match.")@(Model.MatchCount > Model.Sample.Count ? $" The newest {Model.Sample.Count}:" : "")</p>
+    @if (Model.Problems.Count > 0)
+    {
+        <p class="notice error">@(Model.Problems.Count == 1 ? "A rule isn't complete, and matches no book." : $"{Model.Problems.Count} rules aren't complete, and match no book.")</p>
+    }
+    @if (Model.Sample.Count > 0)
+    {
+        <ul id="shelf-preview-books">
+            @foreach (var book in Model.Sample)
+            {
+                <li>@book.Title <span class="muted">@string.Join(", ", book.Authors)</span></li>
+            }
+        </ul>
+    }
+</section>

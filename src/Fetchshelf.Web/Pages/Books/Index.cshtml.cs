@@ -47,8 +47,11 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>Where a button on the page comes back to: this page, with its filters, sort and page.</summary>
     public string ReturnUrl => Request.Path + Request.QueryString;
 
-    /// <summary>Whether a shelf exists, to choose from when putting books on one.</summary>
-    public bool HasShelves => Shelves.Shelves.Count > 0;
+    /// <summary>Whether a plain shelf exists, to choose from when putting books on one.</summary>
+    public bool HasShelves => Shelves.Manual.Count > 0;
+
+    /// <summary>On a magic shelf's page, why its rules match fewer books than they say; empty otherwise.</summary>
+    public IReadOnlyList<string> ShelfProblems { get; private set; } = [];
 
     /// <summary>Every book the view shows, all pages, in its order: what <b>Put these on a shelf</b> puts on one.</summary>
     private IReadOnlyList<CatalogBook> _allShown = [];
@@ -257,7 +260,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         {
             var own = !string.IsNullOrEmpty(Author) || !string.IsNullOrEmpty(Narrator) || !string.IsNullOrEmpty(Series) ? "Series order"
                 : !string.IsNullOrEmpty(List) ? "List order"
-                : !string.IsNullOrEmpty(Shelf) ? $"Shelf order ({ShelfSorts.LabelOf(ShelfShown?.Sort).ToLowerInvariant()})"
+                : !string.IsNullOrEmpty(Shelf) ? $"Shelf order ({ShelfSorts.LabelOf(ShelfShown?.Sort, ShelfShown?.IsMagic == true).ToLowerInvariant()})"
                 : null;
             // Each choice with the direction it sets (empty for the sort's natural one); the list's column headings set the
             // others.
@@ -462,7 +465,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
                 var made = await shelfStore.CreateAsync(newShelf, HttpContext.RequestAborted);
                 (shelfId, shelfName) = (made.Id, made.Name);
             }
-            else if ((await shelfStore.ReadAsync(HttpContext.RequestAborted)).Find(targetShelf ?? 0) is { } chosen)
+            else if ((await shelfStore.ReadAsync(HttpContext.RequestAborted)).Find(targetShelf ?? 0) is { IsMagic: false } chosen)
             {
                 (shelfId, shelfName) = (chosen.Id, chosen.Name);
             }
@@ -544,6 +547,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         {
             ShelfShown = int.TryParse(Shelf, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? Shelves.Find(id) : null;
             Heading = ShelfShown?.Name ?? "Shelf";
+            ShelfProblems = ShelfShown is { } shown ? Shelves.ProblemsOf(shown, all) : [];
             // In the shelf's own order, unless the page asks for another.
             books = ShelfShown is { } shelf
                 ? (string.IsNullOrEmpty(Sort) ? CatalogSort.Apply(Shelves.BooksOf(shelf, all), shelf.Sort) : Shelves.BooksOf(shelf, all))
@@ -628,7 +632,10 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             var words = CatalogSearch.Words(query);
             groups = Shelves.Shelves
                 .Where(shelf => query.Length == 0 || CatalogSearch.Matches(shelf.Name, words))
-                .Select(shelf => new BookGroupLink(shelf.Name, Shelves.BooksOf(shelf, catalog).Count, RouteFor(nameof(Shelf), shelf.Id.ToString(CultureInfo.InvariantCulture))))
+                .Select(shelf => (Shelf: shelf, Count: Shelves.BooksOf(shelf, catalog).Count))
+                .Select(item => new BookGroupLink(
+                    item.Shelf.Name, item.Count, RouteFor(nameof(Shelf), item.Shelf.Id.ToString(CultureInfo.InvariantCulture)),
+                    item.Shelf.IsMagic ? $"{item.Count} {(item.Count == 1 ? "book" : "books")}, magic shelf" : null))
                 .ToList();
         }
         else if (View == ViewLibraries)
