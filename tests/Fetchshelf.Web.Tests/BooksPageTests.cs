@@ -652,4 +652,138 @@ public sealed class BooksPageTests : IDisposable
         Assert.Contains("<a href=\"/books/dune\">In the library</a>", html);
         Assert.Contains("<a href=\"/books/justice\">In the library</a>", html);
     }
+
+    private static string Table(string html) =>
+        html[IndexOf(html, "<table id=\"books-table\"")..IndexOf(html, "</table>")];
+
+    private static int RowAt(string html, string title) => IndexOf(html, $">{title}</a></td>");
+
+    [Fact]
+    public async Task Layout_TheGalleryByDefault_TheListRemembered_UntilTheGalleryIsChosen()
+    {
+        using var fixture = await LibraryAsync();
+        var client = fixture.CreateClient();
+
+        var first = await client.GetStringAsync("/books");
+        Assert.Contains("id=\"books\" class=\"book-grid\"", first);
+        Assert.DoesNotContain("id=\"books-table\"", first);
+
+        var list = await client.GetAsync("/books?Layout=list");
+        Assert.Contains("fs-books-layout=list", string.Join(";", list.Headers.GetValues("Set-Cookie")));
+        Assert.Contains("id=\"books-table\"", await list.Content.ReadAsStringAsync());
+        // The cookie alone keeps the list, and an unknown layout changes nothing.
+        Assert.Contains("id=\"books-table\"", await client.GetStringAsync("/books?MediaType=Audiobook"));
+        Assert.Contains("id=\"books-table\"", await client.GetStringAsync("/books?Layout=cards"));
+
+        await client.GetStringAsync("/books?Layout=gallery");
+        Assert.DoesNotContain("id=\"books-table\"", await client.GetStringAsync("/books"));
+    }
+
+    [Fact]
+    public async Task LayoutSwitch_OnBookViewsOnly_KeepsWhatIsShownAndItsSort_ButNotThePageSize()
+    {
+        using var fixture = await LibraryAsync();
+        var client = fixture.CreateClient();
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/books?Author=Ann%20Leckie&Q=ancillary&Sort=title&Dir=desc&PageSize=50"));
+        var authors = await client.GetStringAsync("/books?View=authors");
+
+        var link = html[IndexOf(html, "id=\"layout-list\"")..];
+        link = link[..IndexOf(link, ">")];
+        Assert.Contains("Layout=list", link);
+        Assert.Contains("Author=Ann%20Leckie", link);
+        Assert.Contains("Q=ancillary", link);
+        Assert.Contains("Sort=title", link);
+        Assert.Contains("Dir=desc", link);
+        Assert.DoesNotContain("PageSize", link);
+        Assert.Contains("id=\"layout-gallery\" class=\"layout-option current\"", html);
+        Assert.DoesNotContain("id=\"books-layout\"", authors);
+    }
+
+    [Fact]
+    public async Task List_HasARowPerBook_WithItsColumns_AndLinks()
+    {
+        using var fixture = await LibraryAsync();
+        var client = fixture.CreateClient();
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/books?Layout=list"));
+        var table = Table(html);
+
+        foreach (var heading in new[] { "Title", "Authors", "Series", "Narrators", "Type", "Formats", "Language", "Library", "Size", "Added" })
+        {
+            Assert.Contains($">{heading}", table);
+        }
+
+        Assert.DoesNotContain(">Genres", table); // genres = false
+        Assert.Contains("hx-get=\"/books/sword?handler=Partial\"", table);
+        Assert.Contains("<a href=\"/Books?Author=Ann%20Leckie\">Ann Leckie</a>", table);
+        Assert.Contains("<a href=\"/Books?Series=Imperial%20Radch\">Imperial Radch #2</a>", table);
+        Assert.Contains("Adjoa Andoh, Celeste Ciulla", table);
+        Assert.Contains("<td class=\"book-row-library\">Audiobooks</td>", table);
+        Assert.Contains("class=\"books-table phone-cards phone-labels\"", html);
+        // One library's books have no Library column.
+        Assert.DoesNotContain(">Library", Table(WebUtility.HtmlDecode(await client.GetStringAsync("/books?Library=0"))));
+    }
+
+    [Fact]
+    public async Task List_ColumnHeadings_SortBothWays_AndTheSortDropdownSaysSo()
+    {
+        using var fixture = await LibraryAsync();
+        var client = fixture.CreateClient();
+        await client.GetStringAsync("/books?Layout=list");
+
+        var byTitle = WebUtility.HtmlDecode(await client.GetStringAsync("/books?Sort=title&Dir=asc"));
+        var byTitleReversed = WebUtility.HtmlDecode(await client.GetStringAsync("/books?Sort=title&Dir=desc"));
+        var bySize = WebUtility.HtmlDecode(await client.GetStringAsync("/books?Sort=size"));
+        var byAuthor = WebUtility.HtmlDecode(await client.GetStringAsync("/books?Sort=author"));
+
+        Assert.True(RowAt(byTitle, "Ancillary Justice") < RowAt(byTitle, "Dune"));
+        Assert.True(RowAt(byTitleReversed, "Dune") < RowAt(byTitleReversed, "Ancillary Justice"));
+        // Sword has two files, so it is the largest.
+        Assert.True(RowAt(bySize, "Ancillary Sword") < RowAt(bySize, "Dune"));
+        Assert.True(RowAt(byAuthor, "Ancillary Sword") < RowAt(byAuthor, "Dune"));
+
+        Assert.Contains("<option value=\"title\" selected=\"selected\">Title</option>", byTitle);
+        Assert.Contains("<option value=\"title\" selected=\"selected\">Title, reversed</option>", byTitleReversed);
+        Assert.Contains("<option value=\"size\" selected=\"selected\">Size</option>", bySize);
+        Assert.Contains("<input type=\"hidden\" name=\"Dir\" value=\"desc\" />", byTitleReversed);
+        Assert.Contains("onchange=\"this.form.elements.Dir.value = ''; this.form.requestSubmit()\"", byTitle);
+        // The heading sorted by is marked, and leads to the other direction; with no sort, Added is newest first.
+        Assert.Contains("aria-sort=\"descending\"><a class=\"sort\" href=\"/Books?Sort=title&Dir=asc", byTitleReversed);
+        var unsorted = WebUtility.HtmlDecode(await client.GetStringAsync("/books"));
+        Assert.Matches("aria-sort=\"descending\"><a class=\"sort\" href=\"/Books\\?[^\"]*Sort=recent&Dir=asc", unsorted);
+        Assert.Contains("<option value=\"\" selected=\"selected\">Recent</option>", unsorted);
+    }
+
+    [Fact]
+    public async Task List_AndGallery_RememberTheirPageSizesApart()
+    {
+        using var fixture = await LibraryAsync();
+        var client = fixture.CreateClient();
+
+        await client.GetStringAsync("/books?Layout=list&PageSize=500");
+        await client.GetStringAsync("/books?Layout=gallery&PageSize=50");
+
+        Assert.Contains("<input type=\"hidden\" name=\"PageSize\" value=\"50\" />", await client.GetStringAsync("/books"));
+        Assert.Contains("<input type=\"hidden\" name=\"PageSize\" value=\"500\" />", await client.GetStringAsync("/books?Layout=list"));
+        // Without a choice, the list shows 100.
+        using var fresh = await LibraryAsync();
+        Assert.Contains("<input type=\"hidden\" name=\"PageSize\" value=\"100\" />", await fresh.CreateClient().GetStringAsync("/books?Layout=list"));
+    }
+
+    [Fact]
+    public async Task TheFilterBoxsRequest_AnswersWithTheList_WhenTheCookieSaysSo()
+    {
+        using var fixture = await LibraryAsync();
+        var client = fixture.CreateClient();
+        await client.GetStringAsync("/books?Layout=list");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/books?Q=dune");
+        request.Headers.Add("HX-Request", "true");
+
+        var html = await (await client.SendAsync(request)).Content.ReadAsStringAsync();
+
+        Assert.Contains("id=\"books-table\"", html);
+        Assert.Contains(">Dune</a></td>", html);
+        Assert.DoesNotContain(">Ancillary Sword</a></td>", html);
+    }
 }
