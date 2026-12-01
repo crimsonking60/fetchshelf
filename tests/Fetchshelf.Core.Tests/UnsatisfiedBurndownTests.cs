@@ -125,4 +125,49 @@ public sealed class UnsatisfiedBurndownTests
 
         Assert.All(rows, row => Assert.Equal(0, row.Unsatisfied));
     }
+
+    [Fact]
+    public void ProjectFromReported_StartsWhenMamWasRead_AndStopsAtTheFirstHourAtZero()
+    {
+        var readAt = Now.AddMinutes(-45).AddSeconds(20);
+        // 3 and 5 hours to go from now, and MAM counting just these two.
+        var rows = UnsatisfiedBurndown.ProjectFromReported(
+            2, readAt, [Torrent(SeedingState.SeedingUnsatisfied, 69), Torrent(SeedingState.SeedingUnsatisfied, 67)], Requirement);
+
+        Assert.Equal(UnsatisfiedBurndown.ToTheMinute(readAt), rows[0].At);
+        Assert.Equal(2, rows[0].Unsatisfied);
+        Assert.Equal(0, rows[^1].Unsatisfied);
+        Assert.Equal(1, rows.Count(row => row.Unsatisfied == 0));
+        Assert.Equal(rows[0].At.AddHours(rows.Count - 1), rows[^1].At);
+        Assert.Equal(7, rows.Count); // read 46 minutes ago, to the minute; the last satisfied 5 hours from now
+    }
+
+    [Fact]
+    public void ProjectFromReported_ACountThatDoesntGetToZero_StopsWhereItNoLongerChanges()
+    {
+        // MAM counts 10, of which qBittorrent has one, seeding with 3 hours to go.
+        var rows = UnsatisfiedBurndown.ProjectFromReported(10, Now, [Torrent(SeedingState.SeedingUnsatisfied, 69)], Requirement);
+
+        Assert.Equal([10, 10, 10, 9], rows.Select(row => row.Unsatisfied));
+        Assert.True(rows[^1].Fewer);
+    }
+
+    [Fact]
+    public void ProjectFromReported_RunsAtMostFourWeeks()
+    {
+        // Not seeding, with its period ending 29 days from now.
+        var rows = UnsatisfiedBurndown.ProjectFromReported(
+            5, Now, [Torrent(SeedingState.NotSeedingUnsatisfied, 1, daysAgo: 1)], new SeedingRequirement(72, 30));
+
+        Assert.Equal(Now.Add(UnsatisfiedBurndown.LongestProjection), rows[^1].At);
+        Assert.All(rows, row => Assert.Equal(5, row.Unsatisfied));
+    }
+
+    [Fact]
+    public void ProjectFromReported_NothingToCount_IsTheOneRowAtZero()
+    {
+        var row = Assert.Single(UnsatisfiedBurndown.ProjectFromReported(0, Now, [], Requirement));
+
+        Assert.Equal((Now, 0), (row.At, row.Unsatisfied));
+    }
 }
