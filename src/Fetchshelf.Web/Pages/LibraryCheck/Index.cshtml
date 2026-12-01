@@ -4,11 +4,6 @@
 @using Fetchshelf.Core.Organizer
 @{
     ViewData["Title"] = "Library check";
-    var unknownFolders = Model.Of(LibraryFindingKind.UnknownFolder);
-    var unknownFiles = Model.Of(LibraryFindingKind.UnknownFile);
-    var foldersMissing = Model.Of(LibraryFindingKind.FolderMissing);
-    var filesMissing = Model.Of(LibraryFindingKind.FilesMissing);
-    var notSplit = Model.Of(LibraryFindingKind.CollectionNotSplit);
 }
 
 <h2>Library check</h2>
@@ -20,6 +15,15 @@
 }
 
 @await Html.PartialAsync("_BulkOperationsPartial", Model.BulkOperations)
+@{
+    // The findings after the bulk operations are shown: a Delete or Relink the panel shows as ended changed them before
+    // they are read here, so the page never shows one as done beside the findings from before it.
+    var unknownFolders = Model.Of(LibraryFindingKind.UnknownFolder);
+    var unknownFiles = Model.Of(LibraryFindingKind.UnknownFile);
+    var foldersMissing = Model.Of(LibraryFindingKind.FolderMissing);
+    var filesMissing = Model.Of(LibraryFindingKind.FilesMissing);
+    var notSplit = Model.Of(LibraryFindingKind.CollectionNotSplit);
+}
 
 <form method="post" asp-page-handler="Run" class="actions">
     @Html.AntiForgeryToken()
