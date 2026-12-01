@@ -2,6 +2,10 @@
 
 Not an issue yet: written 2026-11-29.
 
+**Phase 1 done** (#269, 2026-12-01). Beyond what is planned below: the Shelves view is always shown, so the first
+shelf is found; and the Books page's name lists run down one column until each would hold 20 names. Left out: a book's
+details offering its other format alongside, and the media type and genre filters in the Shelves view's counts.
+
 ## Context
 
 The Books page groups the library by author, series, list and library, but there is no way to keep a collection of
