@@ -24,16 +24,17 @@ unchanged, and the switch isn't shown on them.
 
 ## The switch
 
-- Two icon buttons at the right end of the filter box's line (`#books-filter-line`), not in the views row along the
-  top, which names what is shown rather than how: a grid of four squares for the gallery, lines for the list. Inline SVG like the theme toggle's in `_Layout.cshtml`, no icon library. Each is a link with
-  `aria-label` (*Gallery*, *List*) and `aria-current` on the one in use, and a `title` for the tooltip.
+- Two icon buttons at the right end of the filter box's line (`#books-filter-line`), not in the views row along the top,
+  which names what is shown rather than how: a grid of four squares for the gallery, lines for the list. Inline SVG like
+  the theme toggle's in `_Layout.cshtml`, no icon library. Each is a link with `aria-label` (*Gallery*, *List*) and
+  `aria-current` on the one in use, and a `title` for the tooltip.
 - A link carries `Layout=gallery` or `Layout=list`, keeping the view, the filters, the filter box's text and the sort
   (`RouteValues`), and starting from page 1. It leaves out `PageSize`, so each layout opens at its own remembered page
   size (below) rather than storing the other's.
-- **Remembered:** `BooksLayoutCookie` (beside `PageSizeCookie`, same rules): a `Layout` in the address wins and is stored
-  in `fs-books-layout` (path `/`, a year, `SameSite=Lax`, essential); without one, the cookie decides; without that,
-  the gallery. An unknown value is ignored. `Layout` isn't added to the page's other links, so the cookie alone carries
-  it from then on and an address shared from the list opens as the receiver's own choice.
+- **Remembered:** `BooksLayoutCookie` (beside `PageSizeCookie`, same rules): a `Layout` in the address wins and is
+  stored in `fs-books-layout` (path `/`, a year, `SameSite=Lax`, essential); without one, the cookie decides; without
+  that, the gallery. An unknown value is ignored. `Layout` isn't added to the page's other links, so the cookie alone
+  carries it from then on and an address shared from the list opens as the receiver's own choice.
 - The filter box's htmx request (`hx-select="#books-results"`) and the dropdowns' form submits read the same cookie,
   so the layout holds while filtering. The table goes inside `#books-results`, as the grid does.
 
@@ -89,8 +90,8 @@ The **Sort** dropdown (`SortOptions`: the view's own order, *Recent*, *Title*) a
 
 The same pager (`_Pager`) and page-size choice. Rows are smaller than cards, so the list has its own remembered page
 size: `PageSizeCookie` under `books-list`, beside the gallery's `books` (default `Paging.DefaultPageSize`), defaulting
-to 100. The form's hidden `PageSize` is the current layout's, so it never changes the other layout's. A page size chosen in one
-layout doesn't change the other.
+to 100. The form's hidden `PageSize` is the current layout's, so it never changes the other layout's. A page size chosen
+in one layout doesn't change the other.
 
 ## Other parts
 
