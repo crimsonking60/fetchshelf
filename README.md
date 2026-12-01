@@ -56,15 +56,7 @@ setup. If you use one, please report how it went, good or bad (see
   for a selection that was removed. Another user's list is confirmed.
 - `[follow] audiobookshelf_series` leaving the books Audiobookshelf has out of the Follow job's finds. Following the
   series and stopping one are confirmed.
-- The password for the web pages (`password_hash`) and `--hash-password`.
-- Tracks beside an audiobook's disc folders linked into a disc folder of their own after the last one.
-- **Split collections** on the Torrents page, and its **Split choice** filter.
-- The Books page's list layout, with its sortable columns.
-- `metadata_lookups`: first published years and more from Hardcover and Open Library, and the Books page's
-  *Published* sorts.
 - Shelves on the Books page, in a book's details and in the OPDS catalog.
-- Followed lists (`mode = "follow"` on a `[[hardcover_list]]`, `[[file_list]]` or `[[bookmarks_list]]`): found books
-  listed on the list's page to download or dismiss.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.
