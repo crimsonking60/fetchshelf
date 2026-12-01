@@ -6,8 +6,8 @@
 
 <h2>@Model.ListName</h2>
 @await Html.PartialAsync("_PageExplanation", Model.IsBookmarks
-    ? "This page shows the torrents bookmarked on MAM and what happened to each. A bookmark not yet selected or in the library is looked at again on every run of the list, so one that turns freeleech is taken. Mark a bookmark done to leave it alone."
-    : $"This page shows the books {(Model.IsFile ? "in this list file" : "on this Hardcover shelf or list")} and what Fetchshelf found on MAM for each format. A book still missing a format is searched for again once a day for its first week on the list, then once a week. Mark a book done to stop searching for it.")
+    ? "This page shows the torrents bookmarked on MAM and what happened to each. A bookmark not yet selected or in the library is looked at again on every run of the list, so one that turns freeleech is taken. Stop searching for a bookmark to leave it alone."
+    : $"This page shows the books {(Model.IsFile ? "in this list file" : "on this Hardcover shelf or list")} and what Fetchshelf found on MAM for each format. A book still missing a format is searched for again once a day for its first week on the list, then once a week. Stop searching for a book with its Stop searching button.")
 @if (Model.FilePath is not null)
 {
     <p class="muted">File: <code>@Model.FilePath</code></p>
@@ -68,7 +68,7 @@ else
                     }
                     @if (item.MarkedDone)
                     {
-                        <span class="muted">(done)</span>
+                        <span class="muted">(not searched for)</span>
                     }
                 </h3>
                 <p class="author">by @string.Join(", ", item.Authors)</p>
@@ -168,7 +168,7 @@ else
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="externalId" value="@item.ExternalId" />
                         <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
-                        <button type="submit">@(item.MarkedDone ? "Undo done" : "Mark done")</button>
+                        <button type="submit">@(item.MarkedDone ? "Search for it again" : "Stop searching")</button>
                     </form>
                     @if (item.CanSearchAgain)
                     {

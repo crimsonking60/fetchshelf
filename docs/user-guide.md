@@ -857,7 +857,7 @@ Along the top:
   audiobook and an ebook counts once). A list's own page has the rest. A list's book is the one Fetchshelf found for
   it: its torrent, the copy in the library it was a duplicate of, or the better copy that replaced it; else, for a
   format the list found in the library or selected, a book in that format with the same title and one of its authors.
-  Books no longer on the list are left out; books marked done stay.
+  Books no longer on the list are left out; books no longer searched for (**Stop searching**) stay.
 - **Libraries**, when more than one `[[library]]` has books, lists them A-Z, each leading to its books, newest first.
 
 Below them, where books are shown, a line of choices that apply as soon as one is chosen:
@@ -2550,13 +2550,13 @@ the **Search** page and **Download** and **Wedge download**; a found one also **
 **Undo dismiss**. Tick formats to do the same to several at once: the bar at the bottom of the window does it in the
 background, one format at a time, with its progress above the books. A book still missing a format says when it is next searched, and since when
 MAM has had nothing for it: such a book is searched daily for a week, then weekly. Every book has a **Search MAM**
-link, for a Hardcover list a link to the book on Hardcover, and **Mark done**, which stops Fetchshelf searching for it; **Undo done** takes
-that back. A list with `prefer_format` marks a book done by itself once it is selected, in the library or found in that
-format; a found one keeps its **Download** buttons. A book still missing a format also has **Search again**, which has the list's next run search MAM for it
+link, for a Hardcover list a link to the book on Hardcover, and **Stop searching**, which marks it *(not searched for)*;
+**Search for it again** takes that back. A list with `prefer_format` stops searching for a book by itself once it is
+selected, in the library or found in that format; a found one keeps its **Download** buttons. A book still missing a format also has **Search again**, which has the list's next run search MAM for it
 whenever it was last searched. Show only the books missing a format, or *To look at* for those with a format
 found, with the dropdown, and tick **Include books no longer on the list** to see those too.
 
-![A list file's page: each book with what was found for its audiobook and its ebook, and the Mark done and Search again buttons](images/list-details.png)
+![A list file's page: each book with what was found for its audiobook and its ebook, and the Stop searching and Search again buttons](images/list-details.png)
 
 The bookmarks list's page shows the bookmarks newest first. Each has one format, the torrent's own, and a
 **Torrent details** link to it on the **Search** page instead of **Search MAM**. A bookmark can also show *On MAM,

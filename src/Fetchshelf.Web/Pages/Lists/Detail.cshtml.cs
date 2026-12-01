@@ -19,7 +19,7 @@ namespace Fetchshelf.Web.Pages.Lists;
 
 /// <summary>
 /// One list's books in the list's own order, with what was found for each format, a filter for books still missing
-/// a format, and Mark done / Undo. A format in the library links to the book on the Books page. A format found by a
+/// a format, and Stop searching / Search for it again (marking the book done, or not). A format in the library links to the book on the Books page. A format found by a
 /// followed list, or too dear for its grab blocks, has <b>Download</b> and <b>Wedge download</b>, a found one
 /// <b>Dismiss</b>, and the ticked formats get the same in the background (<see cref="ListItemsBulkRunner"/>).
 /// </summary>

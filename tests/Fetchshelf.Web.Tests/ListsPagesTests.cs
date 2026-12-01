@@ -471,7 +471,7 @@ public class ListsPagesTests
         var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync($"{DetailUrl}?Show=found"));
         var lists = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Lists"));
 
-        Assert.Contains("(done)", html);
+        Assert.Contains("(not searched for)", html);
         var audio = html[html.IndexOf("data-side=\"audio\"", StringComparison.Ordinal)..html.IndexOf("data-side=\"ebook\"", StringComparison.Ordinal)];
         Assert.Contains(">Download</button>", audio);
         Assert.Matches(@"<td class=""list-to-look-at"">\s*<a href=""[^""]*Show=found"">1</a>", lists);
