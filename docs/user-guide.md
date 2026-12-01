@@ -753,6 +753,23 @@ every book. With it, Fetchshelf also:
 `interval` is how many minutes pass between matching runs. Remove the whole section to switch the
 integration off.
 
+### Turn off *Store metadata with item*
+
+In Audiobookshelf, open **Settings** and turn off **Store metadata with item**. This is recommended with or
+without the `[audiobookshelf]` section, to prevent a race between the two apps over each book's
+`metadata.json`:
+
+- With the setting on, Audiobookshelf writes its own `metadata.json` into the book's folder, in place of the one
+  Fetchshelf wrote, and reads it back first on every later scan, so it outranks the audio files and their tags.
+- Audiobookshelf scans a folder a few seconds after its files stop changing. A **Relink** removes a book's files
+  and then places them again, so a scan can land halfway through. The `metadata.json` written from that scan
+  describes the half-placed book (missing files, chapters in the wrong order), and later scans keep reading it
+  even after the relink has finished.
+
+With the setting off, Audiobookshelf keeps its own metadata in its `/metadata` folder, and the `metadata.json` in
+the book's folder stays the one Fetchshelf writes. A book that already has a stale one comes right after a
+**Relink** in Fetchshelf followed by a scan in Audiobookshelf.
+
 ## Reading on an e-reader (OPDS)
 
 Fetchshelf can serve your ebook libraries as an OPDS catalog, the format e-readers and reading apps use to
@@ -2919,6 +2936,14 @@ The log says what happened to each book:
   and the book is listed on the **Errors** page.
 - *Could not list the Audiobookshelf libraries* (an error): Fetchshelf cannot reach Audiobookshelf, or
   `token` is wrong. Check `url` and `token` in `[audiobookshelf]`.
+
+### Audiobookshelf shows old chapters or files after a relink
+
+Audiobookshelf's **Store metadata with item** is probably on, and it scanned the book halfway through the relink. Turn
+it off (see [Turn off *Store metadata with item*](#turn-off-store-metadata-with-item)), **Relink** the book in
+Fetchshelf, and then scan the library in Audiobookshelf. The relink writes a fresh `metadata.json`. If the item still
+lists files that are gone, delete the item in Audiobookshelf (not its files) and scan again: it comes back from the
+book's folder as it is now.
 
 ### Torrents wait to be linked
 
