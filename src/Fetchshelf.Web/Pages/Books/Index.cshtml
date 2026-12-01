@@ -183,18 +183,18 @@ else if (Model.Books is { } books)
                     <th sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Series" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Series</th>
                     @if (Model.HasNarrators)
                     {
-                        <th>Narrators</th>
+                        <th class="col-wide">Narrators</th>
                     }
                     <th sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Type" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Type</th>
                     <th>Formats</th>
-                    <th sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Language" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Language</th>
+                    <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Language" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Language</th>
                     @if (Model.GenresOn)
                     {
-                        <th>Genres</th>
+                        <th class="col-wide">Genres</th>
                     }
                     @if (Model.ShowsLibraryColumn)
                     {
-                        <th sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Library" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Library</th>
+                        <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Library" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Library</th>
                     }
                     <th class="col-fit" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Size" sort-first-descending="true" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Size</th>
                     <th class="col-fit" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Recent" sort-first-descending="true" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Added</th>
@@ -228,21 +228,21 @@ else if (Model.Books is { } books)
                         }</td>
                         @if (Model.HasNarrators)
                         {
-                            <td class="book-row-narrators">@string.Join(", ", row.Narrators)</td>
+                            <td class="col-wide book-row-narrators">@string.Join(", ", row.Narrators)</td>
                         }
                         <td class="book-row-type">@row.MediaType</td>
                         <td class="book-row-formats">@foreach (var format in row.Formats)
                         {
                             <span class="status-badge">@format</span>
                         }</td>
-                        <td class="book-row-language">@row.Language</td>
+                        <td class="col-wide book-row-language">@row.Language</td>
                         @if (Model.GenresOn)
                         {
-                            <td class="book-row-genres" title="@(row.Genres.Count > Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown ? string.Join(", ", row.Genres) : null)">@string.Join(", ", row.Genres.Take(Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown))@(row.Genres.Count > Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown ? ", ..." : "")</td>
+                            <td class="col-wide book-row-genres" title="@(row.Genres.Count > Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown ? string.Join(", ", row.Genres) : null)">@string.Join(", ", row.Genres.Take(Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown))@(row.Genres.Count > Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown ? ", ..." : "")</td>
                         }
                         @if (Model.ShowsLibraryColumn)
                         {
-                            <td class="book-row-library">@row.LibraryName</td>
+                            <td class="col-wide book-row-library">@row.LibraryName</td>
                         }
                         <td class="nowrap book-row-size">@Fetchshelf.Core.AutoDownloader.DownloadBudget.FormatBytes(row.SizeBytes)</td>
                         <td class="nowrap book-row-added"><local-time value="row.AddedAt" date /></td>

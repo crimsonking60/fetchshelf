@@ -719,7 +719,7 @@ public sealed class BooksPageTests : IDisposable
         Assert.Contains("<a href=\"/Books?Author=Ann%20Leckie\">Ann Leckie</a>", table);
         Assert.Contains("<a href=\"/Books?Series=Imperial%20Radch\">Imperial Radch #2</a>", table);
         Assert.Contains("Adjoa Andoh, Celeste Ciulla", table);
-        Assert.Contains("<td class=\"book-row-library\">Audiobooks</td>", table);
+        Assert.Contains("<td class=\"col-wide book-row-library\">Audiobooks</td>", table);
         Assert.Contains("class=\"books-table phone-cards phone-labels\"", html);
         // One library's books have no Library column.
         Assert.DoesNotContain(">Library", Table(WebUtility.HtmlDecode(await client.GetStringAsync("/books?Library=0"))));

@@ -943,6 +943,11 @@ table.burndown { width: auto; min-width: 20rem; }
 .books-table .book-row-cover { width: 1%; }
 .books-table .book-cover { width: 27px; height: 40px; }
 .books-table .book-cover::before { font-size: 1rem; }
+/* A tablet in portrait has no room for every column: those a book's dialog also shows give way. A phone shows each book
+   as a card, which has room for them again. */
+@media (min-width: 40.01rem) and (max-width: 64rem) {
+    .books-table .col-wide { display: none; }
+}
 .book-formats { margin-top: 0.15rem; }
 .book-files { padding-left: 1.2rem; }
 .book-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.5rem 0 1rem; }
