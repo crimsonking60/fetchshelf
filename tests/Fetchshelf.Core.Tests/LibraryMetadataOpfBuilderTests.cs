@@ -137,4 +137,16 @@ public class LibraryMetadataOpfBuilderTests
 
         Assert.Equal(["General Fiction", "Fiction", "Fantasy"], opf.Root!.Element(Opf + "metadata")!.Elements(Dc + "subject").Select(s => s.Value));
     }
+
+    [Fact]
+    public void Build_LookedUp_WritesTheYearAsDate_AndTheDescription()
+    {
+        var lookedUp = new LookedUpDetails { PublishedYear = 1937, Description = "Hardcover's description.", Genres = ["Classics"] };
+        var metadata = XDocument.Parse(LibraryMetadataOpfBuilder.Build(Build(), mamGenreNames: true, lookedUp)).Root!.Element(Opf + "metadata")!;
+
+        Assert.Equal("1937", (string?)metadata.Element(Dc + "date"));
+        Assert.Equal("Hardcover's description.", (string?)metadata.Element(Dc + "description"));
+        Assert.Contains("Classics", metadata.Elements(Dc + "subject").Select(e => e.Value));
+        Assert.Null(Metadata(Build()).Element(Dc + "date"));
+    }
 }

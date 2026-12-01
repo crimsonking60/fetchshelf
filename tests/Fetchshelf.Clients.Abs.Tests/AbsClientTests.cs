@@ -158,6 +158,26 @@ public sealed class AbsClientTests
     }
 
     [Fact]
+    public async Task UpdateItemMetadataAsync_LookedUp_SendsTheYearAndDescription_AndNoYearWhenThereIsNone()
+    {
+        var bodies = new List<string>();
+        var client = CreateClient(request =>
+        {
+            bodies.Add(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+
+        await client.UpdateItemMetadataAsync("item1", BuildMetadata(), new LookedUpDetails { PublishedYear = 2010, Description = "Looked up." });
+        await client.UpdateItemMetadataAsync("item1", BuildMetadata());
+
+        var found = System.Text.Json.JsonDocument.Parse(bodies[0]).RootElement.GetProperty("metadata");
+        Assert.Equal("2010", found.GetProperty("publishedYear").GetString());
+        Assert.Equal("Looked up.", found.GetProperty("description").GetString());
+        // No year: the one Audiobookshelf has is left as it is.
+        Assert.False(System.Text.Json.JsonDocument.Parse(bodies[1]).RootElement.GetProperty("metadata").TryGetProperty("publishedYear", out _));
+    }
+
+    [Fact]
     public async Task DeleteItemAsync_ItemId_TargetsThatItem()
     {
         HttpRequestMessage? capturedRequest = null;

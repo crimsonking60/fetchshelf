@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Fetchshelf.Core.Metadata;
 using Fetchshelf.Core.Organizer;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Entities;
@@ -115,7 +116,8 @@ public sealed class CoverWriter(
                     continue;
                 }
 
-                if (coverSource is null || !MayFetch(torrent) || !coverSource.CanFind(CoverQuery.For(torrent)))
+                var bookQuery = coverSource is null ? null : await QueryAsync(torrent, cancellationToken);
+                if (coverSource is null || !MayFetch(torrent) || !coverSource.CanFind(bookQuery!))
                 {
                     // Nothing more to try: settled without a cover.
                     torrent.CoverCheckedAt = DateTimeOffset.UtcNow;
@@ -130,7 +132,7 @@ public sealed class CoverWriter(
                 }
 
                 fetches++;
-                var (outcome, source) = await FetchAndWriteAsync(torrent, cancellationToken);
+                var (outcome, source) = await FetchAndWriteAsync(torrent, bookQuery!, cancellationToken);
                 if (outcome is FetchOutcome.Refused or FetchOutcome.Deferred)
                 {
                     // Refused: every later request would fail too, so the rest wait for the next run. Deferred: the
@@ -227,12 +229,12 @@ public sealed class CoverWriter(
     /// and not tried again); Refused when the source refused, which ends fetching for this run; Deferred when the sources
     /// that could find this book refused, and it waits.
     /// </summary>
-    private async Task<(FetchOutcome Outcome, string? Source)> FetchAndWriteAsync(TorrentEntity torrent, CancellationToken cancellationToken)
+    private async Task<(FetchOutcome Outcome, string? Source)> FetchAndWriteAsync(TorrentEntity torrent, CoverQuery query, CancellationToken cancellationToken)
     {
         CoverImage? image;
         try
         {
-            image = await coverSource!.FetchAsync(CoverQuery.For(torrent), cancellationToken);
+            image = await coverSource!.FetchAsync(query, cancellationToken);
         }
         catch (CoverSourceRefusedException ex)
         {
@@ -257,6 +259,24 @@ public sealed class CoverWriter(
 
         var source = image.Source ?? "the cover source";
         return await WriteAsync(torrent, image, source, cancellationToken) ? (FetchOutcome.Written, source) : (FetchOutcome.NotWritten, null);
+    }
+
+    /// <summary>
+    /// What the cover source is asked for: the book's details, with the ISBN a book lookup found when MAM gives none
+    /// (<see cref="LookedUpIsbn"/>).
+    /// </summary>
+    private async Task<CoverQuery> QueryAsync(TorrentEntity torrent, CancellationToken cancellationToken)
+    {
+        var metadata = TorrentMetadataSerializer.Deserialize(torrent.MetadataJson);
+        var query = CoverQuery.For(torrent.MamId, metadata);
+        if (query.Isbn is not null)
+        {
+            return query;
+        }
+
+        var lookup = await dbContext.BookLookups.AsNoTracking().FirstOrDefaultAsync(l => l.TorrentId == torrent.Id && l.Source != null, cancellationToken);
+        var filled = lookup is null ? null : LookedUpIsbn.Fill(metadata.MediaType, metadata.Isbn, lookup.MatchedBy, lookup.Isbn);
+        return CoverQuery.Of(torrent.MamId, string.Empty, [], filled, null, audiobook: false) is { Isbn: { } isbn } ? query with { Isbn = isbn } : query;
     }
 
     /// <summary>

@@ -110,8 +110,14 @@ public class DetailModel(
     /// <summary>What a lookup at Hardcover or Open Library found about the book; null when it hasn't been looked up.</summary>
     public Data.Entities.BookLookupEntity? Lookup { get; private set; }
 
-    /// <summary>Whether the Link job looks books up (`metadata_lookups` above 0), or this one has been.</summary>
-    public bool ShowsLookup => settings.MetadataLookups > 0 || Lookup is not null;
+    /// <summary>Whether the Link job looks books up (`metadata_lookups` above 0), or this one has been, or has a year set by hand.</summary>
+    public bool ShowsLookup => settings.MetadataLookups > 0 || Lookup is not null || EditedYear is not null;
+
+    /// <summary>The first published year set by hand on the Edit page, which comes before the looked-up one.</summary>
+    public int? EditedYear { get; private set; }
+
+    /// <summary>`description = "lookup"`: the looked-up description is used in place of MAM's.</summary>
+    public bool UsesLookedUpDescription => settings.LookedUpDescription;
 
     /// <summary>The lookup's series, "Discworld #4"; empty for none.</summary>
     public IReadOnlyList<string> LookupSeries =>
@@ -437,6 +443,7 @@ public class DetailModel(
         }
 
         UpgradeNote = Torrents.UpgradeNote.For(entity, formatPreferenceLists);
+        EditedYear = entity.EditedPublishedYear;
         if (settings.Upgrade is { } upgrade && Fetchshelf.Data.AutoDownloader.UpgradeQueue.Searches(entity, upgrade, formatPreferenceLists))
         {
             UpgradeSearch = (entity.UpgradeSearchedAt, Fetchshelf.Data.AutoDownloader.UpgradeQueue.DueAt(entity.UpgradeSearchedAt, upgrade));

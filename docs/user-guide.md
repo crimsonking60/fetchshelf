@@ -981,7 +981,7 @@ MAM knows when a torrent was uploaded, not when the book was written. With
 first: at Hardcover (with the [`[hardcover]`](configuration.md#hardcover) token) by the edition's ISBN or, for an
 audiobook, its ASIN, else by title and first author; then at Open Library, by ISBN or by title and author. Only those
 details are sent. A title search counts only when the title and one of the authors match the book's. What is found is
-kept apart from MAM's metadata, and changes no library files:
+kept apart from MAM's metadata:
 
 - **The year the book was first published**, not the edition's: a 2012 paperback of *The Hobbit* is 1937. When
   Hardcover finds the book without a year, Open Library is asked for the year alone. A year is checked for sense: one
@@ -989,8 +989,28 @@ kept apart from MAM's metadata, and changes no library files:
   too, as it is more often a slip (*19* for a novel of 1889) than an old text. Open Library's year is used instead
   when it is a likely one; otherwise the book has no year. The Books page sorts by it and shows it, and a book's
   details say *First published 1937*.
-- **Its series and number, pages, genres and ISBN**, from Hardcover; the pages and ISBN only from Open Library. A
-  torrent's page shows them under **Looked up**, with where the book was found and how, and a link to it there.
+- **Its series and number, pages, genres, description and ISBN**, from Hardcover; the pages and ISBN only from Open
+  Library. A torrent's page shows them under **Looked up**, with where the book was found and how, and a link to it
+  there.
+
+Where it is used:
+
+- **Metadata files, Audiobookshelf and OPDS.** The year goes into `metadata.json` as `publishedYear`, into
+  `metadata.opf` as `dc:date`, to the book's Audiobookshelf item, and into OPDS as `dc:issued`. With
+  [`genres = true`](configuration.md#top-level-settings) the looked-up genres follow MAM's in the metadata files and
+  Audiobookshelf. When a lookup changes any of these, the book's `metadata.json` and `metadata.opf` are written again
+  and its Audiobookshelf item is updated, without waiting for a relink.
+- **The description**, with [`description = "lookup"`](configuration.md#top-level-settings): Hardcover's description
+  in place of MAM's (the uploader's, often with release notes mixed in) in the metadata files, Audiobookshelf, OPDS and
+  the Books page; MAM's where none was found. A torrent's page shows both under **Looked up**, saying which is used.
+- **An ISBN MAM lacks.** An ebook found by its title, or an audiobook found by its ASIN, gets the ISBN found: the
+  [cover](#covers) is looked for again with it, and a [list](#books-you-want-from-hardcover)'s book with that ISBN is
+  taken as already in the library, whatever its title there. An audiobook found by title doesn't, as the ISBN found
+  would be a printed edition's.
+- **A year set by hand.** A torrent's **Edit** page has *First published*: a year entered there is used in place of the
+  looked-up one everywhere, and kept through **Refresh** and later lookups; emptied, the looked-up year is used again.
+  Setting the year alone doesn't mark MAM's details as edited by hand. It reaches the metadata files and
+  Audiobookshelf at the book's next relink, as other edits do.
 
 Ebooks, audiobooks, comics and manga are looked up, each book of a split collection by its own title and author. A
 comic is looked up by its ISBN only: the sources list collected volumes and graphic novels, not single issues, which

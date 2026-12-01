@@ -887,6 +887,29 @@ public sealed class LinkRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task SetEditedPublishedYearAsync_KeepsTheYear_RecordingEachChangeByHand_AndLeavesMamsDetailsAsTheyWere()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await OrganizerTestSupport.SeedTorrentAsync(context, "hash1", 1);
+        var runner = CreateRunner(context, new FakeMetadataLookup(null), []);
+
+        Assert.True(await runner.SetEditedPublishedYearAsync("hash1", 1937));
+        Assert.True(await runner.SetEditedPublishedYearAsync("hash1", 1937)); // no change, no event
+        Assert.True(await runner.SetEditedPublishedYearAsync("hash1", null));
+        Assert.False(await runner.SetEditedPublishedYearAsync("unknown", 1937));
+
+        var torrent = await context.Torrents.AsNoTracking().SingleAsync();
+        Assert.Null(torrent.EditedPublishedYear);
+        Assert.False(HandEdits.AreIn(TorrentMetadataSerializer.Deserialize(torrent.MetadataJson)));
+        var changes = (await context.Events.AsNoTracking().OrderBy(e => e.Id).ToListAsync())
+            .Select(e => (e.EditedByHand, System.Text.Json.JsonSerializer.Deserialize<List<FieldChange>>(e.FieldChangesJson!)!.Single()))
+            .ToList();
+        Assert.Equal(
+            [((bool?)true, new FieldChange("FirstPublished", "", "1937")), ((bool?)true, new FieldChange("FirstPublished", "1937", ""))],
+            changes);
+    }
+
+    [Fact]
     public async Task SetManualMetadataAsync_ATorrentWithoutARecord_IsComparedWithTheDetailsTheEditStartedFrom()
     {
         using var context = OrganizerTestSupport.CreateContext(DbPath);

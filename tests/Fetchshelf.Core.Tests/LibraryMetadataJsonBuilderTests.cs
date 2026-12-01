@@ -86,4 +86,31 @@ public class LibraryMetadataJsonBuilderTests
         using var document = JsonDocument.Parse(LibraryMetadataJsonBuilder.Build(metadata, mamGenreNames: true));
         Assert.Contains("Politics/Sociology", document.RootElement.GetProperty("genres").EnumerateArray().Select(e => e.GetString()));
     }
+
+    [Fact]
+    public void Build_LookedUp_WritesTheYear_TheDescription_AndWithMamGenreNamesTheGenres()
+    {
+        var lookedUp = new LookedUpDetails { PublishedYear = 2010, Description = "Hardcover's description.", Genres = ["Epic Fantasy", "fantasy"] };
+
+        using var plain = JsonDocument.Parse(LibraryMetadataJsonBuilder.Build(Build(), lookedUp: lookedUp));
+        Assert.Equal("2010", plain.RootElement.GetProperty("publishedYear").GetString());
+        Assert.Equal("Hardcover's description.", plain.RootElement.GetProperty("description").GetString());
+        // Without `genres = true` the genres stay as they always were.
+        Assert.DoesNotContain("Epic Fantasy", plain.RootElement.GetProperty("genres").EnumerateArray().Select(e => e.GetString()));
+
+        using var named = JsonDocument.Parse(LibraryMetadataJsonBuilder.Build(Build(), mamGenreNames: true, lookedUp));
+        var genres = named.RootElement.GetProperty("genres").EnumerateArray().Select(e => e.GetString()).ToList();
+        // After MAM's, and a genre MAM has already, in another case, isn't repeated.
+        Assert.Equal(["General Fiction", "Fantasy", "Epic Fantasy"], genres);
+    }
+
+    [Fact]
+    public void Build_NothingLookedUp_HasNoYear_AndMamsDescription()
+    {
+        using var document = JsonDocument.Parse(LibraryMetadataJsonBuilder.Build(Build(), lookedUp: new LookedUpDetails { PublishedYear = 1937 }));
+        Assert.Equal("An epic fantasy novel.", document.RootElement.GetProperty("description").GetString());
+
+        using var none = JsonDocument.Parse(LibraryMetadataJsonBuilder.Build(Build()));
+        Assert.Equal(JsonValueKind.Null, none.RootElement.GetProperty("publishedYear").ValueKind);
+    }
 }

@@ -71,6 +71,28 @@ public sealed class BookCatalogReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadAsync_TheYearSetByHand_ComesBeforeTheLookedUpOne_AndTheLookedUpDescriptionOnlyWhenAskedFor()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await SeedAsync(context, "looked", "/library/ebooks/Author/Looked");
+        await SeedAsync(context, "edited", "/library/ebooks/Author/Edited");
+        (await context.Torrents.SingleAsync(t => t.Id == "edited")).EditedPublishedYear = 1950;
+        foreach (var id in new[] { "looked", "edited" })
+        {
+            context.BookLookups.Add(new BookLookupEntity { TorrentId = id, Source = "Hardcover", PublishedYear = 1937, Description = "Looked up.", CheckedAt = DateTimeOffset.UtcNow });
+        }
+
+        await context.SaveChangesAsync();
+
+        var catalog = await ReadAsync(context);
+        Assert.Equal((1937, 1950), (catalog.Find("looked")!.PublishedYear, catalog.Find("edited")!.PublishedYear));
+        Assert.NotEqual("Looked up.", catalog.Find("looked")!.Description);
+
+        var withLookedUpDescription = await new BookCatalogReader(context, Libraries, lookedUpDescription: true).ReadAsync();
+        Assert.Equal("Looked up.", withLookedUpDescription.Find("looked")!.Description);
+    }
+
+    [Fact]
     public async Task ReadAsync_SplitCollection_HasEachBookButNotTheCollection()
     {
         using var context = OrganizerTestSupport.CreateContext(DbPath);

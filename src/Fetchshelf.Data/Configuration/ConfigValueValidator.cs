@@ -49,6 +49,11 @@ internal static partial class ConfigValueValidator
             throw Invalid($"'metadata_lookups' must be between 0 and {FetchshelfSettings.MaxMetadataLookups}; got {settings.MetadataLookups}.");
         }
 
+        if (settings.Description is not (FetchshelfSettings.DescriptionFromMam or FetchshelfSettings.DescriptionFromLookup))
+        {
+            throw Invalid($"'description' must be \"{FetchshelfSettings.DescriptionFromMam}\" or \"{FetchshelfSettings.DescriptionFromLookup}\"; got \"{settings.Description}\".");
+        }
+
         if (settings.CoversFromMam is not null)
         {
             settings.Warnings.Add("'covers_from_mam' is now called 'covers'; rename it in the configuration. It works the same until then.");

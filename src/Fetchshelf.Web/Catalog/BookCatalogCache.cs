@@ -47,7 +47,7 @@ public sealed class BookCatalogCache(IServiceScopeFactory scopeFactory, Fetchshe
 
             using var scope = scopeFactory.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
-            var catalog = await new BookCatalogReader(dbContext, settings.Library, settings.Genres).ReadAsync(cancellationToken);
+            var catalog = await new BookCatalogReader(dbContext, settings.Library, settings.Genres, settings.LookedUpDescription).ReadAsync(cancellationToken);
             var lists = ListDefinition.AllOf(settings).Select(list => (list.ListId, list.DisplayName)).ToList();
             catalog = catalog.WithLists(await new ListShelfReader(dbContext).ReadAsync(lists, catalog, cancellationToken));
             var served = (settings.Opds ?? new OpdsSettings()).ServedLibraryIndexes(settings.Library);

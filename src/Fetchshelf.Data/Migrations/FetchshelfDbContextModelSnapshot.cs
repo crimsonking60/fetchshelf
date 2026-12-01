@@ -758,6 +758,9 @@ namespace Fetchshelf.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("EditedPublishedYear")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("FictionCategory")
                         .HasColumnType("TEXT");
 

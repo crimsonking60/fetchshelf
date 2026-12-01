@@ -80,9 +80,11 @@ public sealed class AbsClient
             HasEbook: !string.IsNullOrEmpty(book.Media?.EbookFormat),
             string.IsNullOrWhiteSpace(book.Media?.Metadata?.Language) ? null : book.Media.Metadata.Language.Trim())).ToList());
 
-    public async Task UpdateItemMetadataAsync(string itemId, TorrentMetadata metadata, CancellationToken cancellationToken = default)
+    /// <param name="lookedUp">What the book lookups found, as `metadata.json` takes it (<see cref="LibraryMetadataJsonBuilder.Build"/>).</param>
+    public async Task UpdateItemMetadataAsync(
+        string itemId, TorrentMetadata metadata, LookedUpDetails? lookedUp = null, CancellationToken cancellationToken = default)
     {
-        var request = new AbsMetadataUpdateRequest { Metadata = ToAbsMetadata(metadata) };
+        var request = new AbsMetadataUpdateRequest { Metadata = ToAbsMetadata(metadata, lookedUp ?? LookedUpDetails.None) };
         using var response = await _httpClient.PatchAsync(
             BuildUrl($"/api/items/{Uri.EscapeDataString(itemId)}/media"), JsonContent.Create(request), cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -94,7 +96,7 @@ public sealed class AbsClient
         response.EnsureSuccessStatusCode();
     }
 
-    private AbsMetadata ToAbsMetadata(TorrentMetadata metadata)
+    private AbsMetadata ToAbsMetadata(TorrentMetadata metadata, LookedUpDetails lookedUp)
     {
         var (title, subtitle) = LibraryMetadataJsonBuilder.SplitTitle(metadata.Title);
 
@@ -107,10 +109,11 @@ public sealed class AbsClient
             Series = metadata.Series
                 .Select(series => new AbsSeries { Name = series.Name, Sequence = LibraryMetadataJsonBuilder.FormatSequence(series) })
                 .ToList(),
-            Description = metadata.Description,
+            Description = lookedUp.Description ?? metadata.Description,
+            PublishedYear = LibraryMetadataJsonBuilder.PublishedYearText(lookedUp.PublishedYear),
             Isbn = metadata.Isbn,
             Asin = metadata.Asin,
-            Genres = LibraryMetadataJsonBuilder.BuildGenres(metadata, _options.MamGenreNames),
+            Genres = LibraryMetadataJsonBuilder.BuildGenres(metadata, _options.MamGenreNames, lookedUp.Genres),
             Language = LanguageNameResolver.DisplayName(metadata.Language),
             Explicit = metadata.Flags.HasFlag(BookFlags.Explicit),
             Abridged = metadata.Flags.HasFlag(BookFlags.Abridged),

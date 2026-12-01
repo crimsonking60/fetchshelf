@@ -19,9 +19,9 @@ public class MetadataDiffTests
     };
 
     [Fact]
-    public void Fields_AreEveryFieldBetweenRecords_InItsOrder() =>
+    public void Fields_AreEveryFieldBetweenRecords_InItsOrder_ThenFirstPublished() =>
         Assert.Equal(
-            MetadataDiff.Fields,
+            MetadataDiff.Fields.Except([MetadataDiff.FirstPublished]),
             MetadataDiff.Between(Original, Original with
             {
                 Title = "Dune Messiah",

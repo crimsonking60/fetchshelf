@@ -17,8 +17,13 @@ public static class LibraryMetadataOpfBuilder
     private const string MamIdentifierId = "mam_id";
 
     /// <param name="mamGenreNames">`genres = true`: the subjects are the genres by MAM's names, with Fiction or Nonfiction.</param>
-    public static string Build(TorrentMetadata metadata, bool mamGenreNames = false)
+    /// <param name="lookedUp">
+    /// What the book lookups found: the first published year as <c>dc:date</c>, the description in place of MAM's when
+    /// there is one, and with <paramref name="mamGenreNames"/> the genres after MAM's. Calibre has no field for pages.
+    /// </param>
+    public static string Build(TorrentMetadata metadata, bool mamGenreNames = false, LookedUpDetails? lookedUp = null)
     {
+        lookedUp ??= LookedUpDetails.None;
         var settings = new XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false) };
         using var stream = new MemoryStream();
         using (var writer = XmlWriter.Create(stream, settings))
@@ -50,9 +55,15 @@ public static class LibraryMetadataOpfBuilder
                 WriteCreator(writer, narrator, "nrt");
             }
 
-            if (!string.IsNullOrWhiteSpace(metadata.Description))
+            var description = lookedUp.Description ?? metadata.Description;
+            if (!string.IsNullOrWhiteSpace(description))
             {
-                writer.WriteElementString("dc", "description", Dc, XmlSafeText.Clean(metadata.Description));
+                writer.WriteElementString("dc", "description", Dc, XmlSafeText.Clean(description));
+            }
+
+            if (LibraryMetadataJsonBuilder.PublishedYearText(lookedUp.PublishedYear) is { } year)
+            {
+                writer.WriteElementString("dc", "date", Dc, year);
             }
 
             if (LanguageCodes.For(metadata.Language) is { } language)
@@ -62,7 +73,7 @@ public static class LibraryMetadataOpfBuilder
 
             WriteIdentifier(writer, "ISBN", metadata.Isbn);
             WriteIdentifier(writer, "ASIN", metadata.Asin);
-            foreach (var genre in LibraryMetadataJsonBuilder.BuildGenres(metadata, mamGenreNames))
+            foreach (var genre in LibraryMetadataJsonBuilder.BuildGenres(metadata, mamGenreNames, lookedUp.Genres))
             {
                 writer.WriteElementString("dc", "subject", Dc, XmlSafeText.Clean(genre));
             }

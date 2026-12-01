@@ -10,12 +10,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fetchshelf.Web.Pages.Torrents;
 
-public class EditModel(FetchshelfDbContext dbContext, LinkRunner linkRunner, FetchshelfSettings settings) : PageModel
+public class EditModel(FetchshelfDbContext dbContext, LinkRunner linkRunner, FetchshelfSettings settings, TimeProvider timeProvider) : PageModel
 {
     public string Id { get; private set; } = string.Empty;
 
     [BindProperty]
     public EditInputModel Input { get; set; } = new();
+
+    /// <summary>The first published year set by hand; empty lets the book lookups find one.</summary>
+    [BindProperty]
+    public string? FirstPublished { get; set; }
+
+    /// <summary>The year the book lookups found, shown beside the field.</summary>
+    public int? LookedUpYear { get; private set; }
+
+    /// <summary>Why the year wasn't saved.</summary>
+    public string? YearError { get; private set; }
+
+    /// <summary>The latest year that can be entered: next year, for a book announced ahead.</summary>
+    public int LatestYear => timeProvider.GetUtcNow().Year + 1;
 
     public IEnumerable<Language> Languages => Enum.GetValues<Language>();
 
@@ -50,6 +63,7 @@ public class EditModel(FetchshelfDbContext dbContext, LinkRunner linkRunner, Fet
         if (await OriginalMetadataAsync(id) is { } metadata)
         {
             Input = EditInputModel.From(metadata);
+            FirstPublished = (await LoadYearAsync(id))?.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (await dbContext.BookLookups.AsNoTracking().FirstOrDefaultAsync(l => l.TorrentId == id && l.Source != null) is { } lookup)
             {
                 Suggestions = SeriesSuggestions.Find(metadata.Series, SeriesSuggestions.Read(lookup.SeriesJson));
@@ -67,10 +81,40 @@ public class EditModel(FetchshelfDbContext dbContext, LinkRunner linkRunner, Fet
     public async Task<IActionResult> OnPostAsync(string id)
     {
         Id = id;
-        var original = await OriginalMetadataAsync(id);
-        await linkRunner.SetManualMetadataAsync(id, Input.ToMetadata(original), original);
+        int? year = null;
+        if (!string.IsNullOrWhiteSpace(FirstPublished))
+        {
+            if (!int.TryParse(FirstPublished.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                || PublishedYears.Check(parsed, LatestYear - 1) == PublishedYearCheck.Impossible)
+            {
+                YearError = $"First published must be a year from 1 to {LatestYear}, or empty.";
+                await LoadYearAsync(id);
+                return Page();
+            }
 
+            year = parsed;
+        }
+
+        var original = await OriginalMetadataAsync(id);
+        var edited = Input.ToMetadata(original);
+        var stored = await dbContext.Torrents.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
+        var yearChanged = stored is not null && stored.EditedPublishedYear != year;
+        // A year changed on its own doesn't make MAM's details hand-edited: a refresh still updates them.
+        if (!yearChanged || original is null || MetadataDiff.Between(original, edited).Count > 0)
+        {
+            await linkRunner.SetManualMetadataAsync(id, edited, original);
+        }
+
+        await linkRunner.SetEditedPublishedYearAsync(id, year);
         return RedirectToPage("/Torrents/Detail", new { id });
+    }
+
+    /// <summary>Reads the looked-up year shown beside the field.</summary>
+    /// <returns>The year set by hand, if any.</returns>
+    private async Task<int?> LoadYearAsync(string id)
+    {
+        LookedUpYear = (await dbContext.BookLookups.AsNoTracking().FirstOrDefaultAsync(l => l.TorrentId == id))?.PublishedYear;
+        return (await dbContext.Torrents.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id))?.EditedPublishedYear;
     }
 
     /// <summary>

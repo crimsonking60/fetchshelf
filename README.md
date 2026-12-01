@@ -58,6 +58,9 @@ setup. If you use one, please report how it went, good or bad (see
   series and stopping one are confirmed.
 - Shelves on the Books page, in a book's details and in the OPDS catalog, and magic shelves with their rule editor.
 - Series suggestions from the book lookups, on a torrent's page and its Edit page, and as a Torrents page filter.
+- What the book lookups find, in `metadata.json`, `metadata.opf`, Audiobookshelf and OPDS (the year, and the genres
+  with `genres = true`), `description = "lookup"`, an ISBN MAM lacks for covers and list matching, and the first
+  published year set by hand on the Edit page.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.

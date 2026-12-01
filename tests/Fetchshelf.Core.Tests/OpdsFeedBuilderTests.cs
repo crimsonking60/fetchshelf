@@ -172,4 +172,15 @@ public class OpdsFeedBuilderTests
     [InlineData("djvu", "application/octet-stream")]
     public void MediaTypeFor_KnownAndUnknownFormats(string extension, string mediaType) =>
         Assert.Equal(mediaType, OpdsFeedBuilder.MediaTypeFor(extension));
+
+    [Fact]
+    public void Acquisition_BookWithAYear_HasItAsIssued()
+    {
+        var entry = OpdsFeedBuilder.Acquisition("urn:x", "Recent", "/opds/recent", Now, [Book() with { PublishedYear = 1965 }], Page(1, 1)).Root!
+            .Element(Atom + "entry")!;
+        Assert.Equal("1965", (string?)entry.Element(Dc + "issued"));
+
+        var without = OpdsFeedBuilder.Acquisition("urn:x", "Recent", "/opds/recent", Now, [Book()], Page(1, 1)).Root!.Element(Atom + "entry")!;
+        Assert.Null(without.Element(Dc + "issued"));
+    }
 }

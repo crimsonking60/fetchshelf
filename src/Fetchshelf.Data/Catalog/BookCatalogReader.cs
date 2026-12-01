@@ -14,19 +14,22 @@ namespace Fetchshelf.Data.Catalog;
 /// has none and is left out.
 /// </summary>
 /// <param name="mamGenreNames">`genres = true`: the books' genres by MAM's names, with Fiction or Nonfiction.</param>
-public sealed class BookCatalogReader(FetchshelfDbContext dbContext, IReadOnlyList<Library> libraries, bool mamGenreNames = false)
+/// <param name="lookedUpDescription">`description = "lookup"`: a book's looked-up description in place of MAM's.</param>
+public sealed class BookCatalogReader(
+    FetchshelfDbContext dbContext, IReadOnlyList<Library> libraries, bool mamGenreNames = false, bool lookedUpDescription = false)
 {
     public async Task<BookCatalog> ReadAsync(CancellationToken cancellationToken = default)
     {
         var rows = await dbContext.Torrents.AsNoTracking()
             .Where(t => t.LibraryPath != null && (t.ChosenAudioExtension != null || t.ChosenEbookExtension != null))
-            .Select(t => new { t.Id, t.MetadataJson, t.LibraryPath, t.LinkedFilesJson, t.ChosenAudioExtension, t.ChosenEbookExtension, t.CreatedAt, t.AbsId, t.CollectionTorrentId })
+            .Select(t => new { t.Id, t.MetadataJson, t.LibraryPath, t.LinkedFilesJson, t.ChosenAudioExtension, t.ChosenEbookExtension, t.CreatedAt, t.AbsId, t.CollectionTorrentId, t.EditedPublishedYear })
             .ToListAsync(cancellationToken);
 
-        // The years the book lookups found, kept apart from MAM's metadata.
-        var years = await dbContext.BookLookups.AsNoTracking()
-            .Where(l => l.PublishedYear != null)
-            .ToDictionaryAsync(l => l.TorrentId, l => l.PublishedYear, cancellationToken);
+        // The years the book lookups found, kept apart from MAM's metadata, and their descriptions when those are used.
+        var found = await dbContext.BookLookups.AsNoTracking()
+            .Where(l => l.PublishedYear != null || (lookedUpDescription && l.Description != null))
+            .Select(l => new { l.TorrentId, l.PublishedYear, Description = lookedUpDescription ? l.Description : null })
+            .ToDictionaryAsync(l => l.TorrentId, cancellationToken);
         // What grabbed each torrent, by its latest Grabbed event; a split collection's books by the collection's.
         var grabbed = (await dbContext.Events.AsNoTracking()
                 .Where(e => e.Kind == Entities.EventKind.Grabbed && e.TorrentId != null && e.GrabberName != null)
@@ -48,11 +51,13 @@ public sealed class BookCatalogReader(FetchshelfDbContext dbContext, IReadOnlyLi
                 row.ChosenAudioExtension, row.ChosenEbookExtension, files.Select(file => (file.RelativePath, file.SizeBytes)), mamGenreNames);
             if (book is not null)
             {
+                var lookup = found.GetValueOrDefault(row.Id);
                 books.Add(book with
                 {
                     AbsId = row.AbsId,
                     HasOwnFolder = !libraries[index].IsSeriesLayout,
-                    PublishedYear = years.GetValueOrDefault(row.Id),
+                    PublishedYear = row.EditedPublishedYear ?? lookup?.PublishedYear,
+                    Description = string.IsNullOrWhiteSpace(lookup?.Description) ? book.Description : lookup.Description,
                     GrabbedBy = grabbed.GetValueOrDefault(row.CollectionTorrentId ?? row.Id),
                 });
             }

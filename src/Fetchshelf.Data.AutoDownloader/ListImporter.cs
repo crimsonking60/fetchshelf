@@ -741,9 +741,17 @@ public sealed class ListImporter(
         return true;
     }
 
-    /// <summary>The MAM id of a recorded torrent that is the book in this format, by its title; null when there is none.</summary>
+    /// <summary>
+    /// The MAM id of a recorded torrent that is the book in this format: by an ISBN of the book's that a lookup found for
+    /// it (<see cref="LookedUpIsbn"/>, or the edition of MAM's own ISBN), else by its title; null when there is none.
+    /// </summary>
     private async Task<long?> FindLibraryMatchAsync(ListItemEntity item, IReadOnlyList<string> authors, FilterMainType side, CancellationToken cancellationToken)
     {
+        if (await FindLibraryMatchByIsbnAsync(item, side, cancellationToken) is { } byIsbn)
+        {
+            return byIsbn;
+        }
+
         var normalizedTitle = TitleNormalizer.Normalize(item.BookTitle);
         var candidates = await dbContext.Torrents.AsNoTracking()
             .Where(t => t.NormalizedTitleKey == normalizedTitle)
@@ -753,6 +761,33 @@ public sealed class ListImporter(
         return ListLibraryMatcher.FindMatch(
             item.BookTitle, authors, side,
             candidates.Select(c => new ListCandidate<long> { Metadata = TorrentMetadataSerializer.Deserialize(c.MetadataJson), Payload = c.MamId }))?.Payload;
+    }
+
+    private async Task<long?> FindLibraryMatchByIsbnAsync(ListItemEntity item, FilterMainType side, CancellationToken cancellationToken)
+    {
+        var identifiers = item.IdentifiersJson is { } json ? JsonSerializer.Deserialize<List<string>>(json) ?? [] : [];
+        if (identifiers.Count == 0)
+        {
+            return null;
+        }
+
+        var found = await (
+                from lookup in dbContext.BookLookups.AsNoTracking()
+                where lookup.Source != null && lookup.Isbn != null && identifiers.Contains(lookup.Isbn)
+                join torrent in dbContext.Torrents.AsNoTracking() on lookup.TorrentId equals torrent.Id
+                select new { torrent.MamId, torrent.MetadataJson, lookup.MatchedBy, lookup.Isbn })
+            .ToListAsync(cancellationToken);
+        foreach (var candidate in found)
+        {
+            var metadata = TorrentMetadataSerializer.Deserialize(candidate.MetadataJson);
+            var isBook = candidate.MatchedBy == "isbn" || LookedUpIsbn.Fill(metadata.MediaType, metadata.Isbn, candidate.MatchedBy, candidate.Isbn) is not null;
+            if (isBook && FilterMainTypeMapper.FromMediaType(metadata.MediaType) == side)
+            {
+                return candidate.MamId;
+            }
+        }
+
+        return null;
     }
 
     private void SetSide(ListItemEntity item, FilterMainType side, string status, long? mamId)

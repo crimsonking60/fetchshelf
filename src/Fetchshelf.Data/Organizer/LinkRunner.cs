@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using Fetchshelf.Clients.Abs;
 using Fetchshelf.Clients.Mam;
@@ -49,7 +50,10 @@ public enum RefreshOutcome
 /// given. Tests whose lookups answer at once pass zero: there a batch ends at nearly every torrent.
 /// </param>
 /// <param name="MamGenreNames">`genres = true`: metadata.json and metadata.opf name the genres as MAM does, with Fiction or Nonfiction.</param>
-public sealed record LinkRunnerOptions(bool ExcludeNarratorInLibraryDir, Language? FirstLanguage = null, TimeSpan? BatchYield = null, bool MamGenreNames = false);
+/// <param name="LookedUpDescription">`description = "lookup"`: the metadata files and Audiobookshelf get the looked-up description.</param>
+public sealed record LinkRunnerOptions(
+    bool ExcludeNarratorInLibraryDir, Language? FirstLanguage = null, TimeSpan? BatchYield = null, bool MamGenreNames = false,
+    bool LookedUpDescription = false);
 
 /// <summary>
 /// Runs the link run, linking, library mismatch detection, refresh, and manual metadata override.
@@ -344,7 +348,8 @@ public sealed class LinkRunner(
 
         metadata = WithLoneIssueNumber(library, metadata, ChosenFiles(files, bestAudioExtension, bestEbookExtension));
         var bookFolder = await BookFolderAsync(library, metadata, torrent.Hash, Directory.Exists, cancellationToken);
-        var placement = PlaceFiles(library, metadata, files, mappedSavePath, bestAudioExtension, bestEbookExtension, bookFolder);
+        var lookedUp = existing is null ? LookedUpDetails.None : await LookedUpAsync(existing, metadata, cancellationToken);
+        var placement = PlaceFiles(library, metadata, files, mappedSavePath, bestAudioExtension, bestEbookExtension, bookFolder, lookedUp);
 
         // The files are in the library now: recording them must not be cut short by a cancellation.
         cancellationToken = CancellationToken.None;
@@ -366,7 +371,7 @@ public sealed class LinkRunner(
 
         if (absClient is not null && existing.AbsId is not null)
         {
-            await absClient.UpdateItemMetadataAsync(existing.AbsId, metadata, cancellationToken);
+            await absClient.UpdateItemMetadataAsync(existing.AbsId, metadata, lookedUp, cancellationToken);
         }
 
         await AppendLinkedEventAsync(existing, library, placement.Folder, cancellationToken);
@@ -475,7 +480,11 @@ public sealed class LinkRunner(
                 ? HandEdits.KeepOver(TorrentMetadataSerializer.Deserialize(record.MetadataJson), book.Metadata)
                 : book.Metadata;
             var folder = await BookFolderAsync(library, bookMetadata, id, Directory.Exists, cancellationToken);
-            var placement = PlaceFiles(library, bookMetadata, chosen, mappedSavePath, null, book.Format, folder);
+            // A book's id is its place in the collection: another book in that place is looked up again, rather than
+            // keeping what was found (or the year set by hand) for the one before.
+            var anotherBook = record is not null && IsAnotherBook(TorrentMetadataSerializer.Deserialize(record.MetadataJson), bookMetadata);
+            var lookedUp = record is null || anotherBook ? LookedUpDetails.None : await LookedUpAsync(record, bookMetadata, cancellationToken);
+            var placement = PlaceFiles(library, bookMetadata, chosen, mappedSavePath, null, book.Format, folder, lookedUp);
             LinkCover(library, book, placement.Folder, mappedSavePath);
 
             if (record is null)
@@ -493,11 +502,10 @@ public sealed class LinkRunner(
             }
             else
             {
-                // A book's id is its place in the collection: another book in that place is looked up again, rather than
-                // keeping what was found for the one before.
-                if (IsAnotherBook(TorrentMetadataSerializer.Deserialize(record.MetadataJson), bookMetadata))
+                if (anotherBook)
                 {
                     await dbContext.BookLookups.Where(l => l.TorrentId == id).ExecuteDeleteAsync(cancellationToken);
+                    record.EditedPublishedYear = null;
                 }
 
                 record.MetadataJson = TorrentMetadataSerializer.Serialize(bookMetadata);
@@ -720,9 +728,10 @@ public sealed class LinkRunner(
     /// asks for. In a series library the folder is the series', shared by its books (<see cref="PlaceInSeriesFolder"/>).
     /// </summary>
     /// <param name="bookFolder">The book's folder in a book-layout library (<see cref="BookFolderAsync"/>).</param>
+    /// <param name="lookedUp">What the book lookups found, for the metadata files.</param>
     private Placement PlaceFiles(
         Library library, TorrentMetadata metadata, IReadOnlyList<QBittorrentFile> files, string mappedSavePath, string? audio, string? ebook,
-        string? bookFolder, Action<int, int>? filePlaced = null)
+        string? bookFolder, LookedUpDetails lookedUp, Action<int, int>? filePlaced = null)
     {
         if (library.IsSeriesLayout)
         {
@@ -736,15 +745,7 @@ public sealed class LinkRunner(
             var chosen = ChosenFiles(files, audio, ebook);
             LinkChosen(placement, chosen, LinkFilePlacer.DestinationPaths(destinationFolder, chosen.Select(f => f.Name).ToList()), mappedSavePath, library.Method, filePlaced);
 
-            if (library.MetadataJson)
-            {
-                File.WriteAllText(Path.Combine(destinationFolder, "metadata.json"), LibraryMetadataJsonBuilder.Build(metadata, options.MamGenreNames));
-            }
-
-            if (library.MetadataOpf)
-            {
-                File.WriteAllText(Path.Combine(destinationFolder, "metadata.opf"), LibraryMetadataOpfBuilder.Build(metadata, options.MamGenreNames));
-            }
+            LibraryMetadataFiles.Write(library, destinationFolder, metadata, options.MamGenreNames, lookedUp);
         }
 
         return placement;
@@ -940,6 +941,10 @@ public sealed class LinkRunner(
             && int.TryParse(relativePath[(stem.Length + 2)..^(extension.Length + 1)], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _);
     }
 
+    /// <summary>What the book's lookup found and the year set by hand on it, for its metadata files and Audiobookshelf.</summary>
+    private Task<LookedUpDetails> LookedUpAsync(TorrentEntity torrent, TorrentMetadata metadata, CancellationToken cancellationToken) =>
+        BookLookupDetails.ForAsync(dbContext, torrent, metadata, options.LookedUpDescription, cancellationToken);
+
     /// <summary>The library whose folder holds <paramref name="libraryPath"/>, the deepest one if folders nest.</summary>
     private Library? LibraryContaining(string libraryPath) =>
         LibraryFolders.IndexContaining(libraries, libraryPath) is { } index ? libraries[index] : null;
@@ -967,7 +972,7 @@ public sealed class LinkRunner(
         await BookLookupWriter.ForgetAsync(dbContext, torrentId, cancellationToken);
         if (changed && absClient is not null && existing.AbsId is not null)
         {
-            await absClient.UpdateItemMetadataAsync(existing.AbsId, looked, cancellationToken);
+            await absClient.UpdateItemMetadataAsync(existing.AbsId, looked, await LookedUpAsync(existing, looked, cancellationToken), cancellationToken);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -1111,7 +1116,7 @@ public sealed class LinkRunner(
             // After the old files went: a folder the book itself left is no narrator collision.
             var bookFolder = await BookFolderAsync(library, metadata, existing.Id, Directory.Exists, cancellationToken);
             placement = PlaceFiles(
-                library, metadata, files, mappedSavePath, audio, ebook, bookFolder,
+                library, metadata, files, mappedSavePath, audio, ebook, bookFolder, await LookedUpAsync(existing, metadata, cancellationToken),
                 placed is null ? null : (count, total) => placed(new PlacementProgress(count, total, PlacementUnit.File)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -1431,7 +1436,7 @@ public sealed class LinkRunner(
 
         if (!folderChanged)
         {
-            await absClient.UpdateItemMetadataAsync(existing.AbsId, metadata, cancellationToken);
+            await absClient.UpdateItemMetadataAsync(existing.AbsId, metadata, await LookedUpAsync(existing, metadata, cancellationToken), cancellationToken);
             return;
         }
 
@@ -1505,6 +1510,40 @@ public sealed class LinkRunner(
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Sets or clears the first published year set by hand (<see cref="TorrentEntity.EditedPublishedYear"/>), recorded as
+    /// an Updated event edited by hand. The metadata files get it at the book's next relink, as for any edit.
+    /// </summary>
+    /// <returns>False when the torrent has no record.</returns>
+    public async Task<bool> SetEditedPublishedYearAsync(string torrentId, int? year, CancellationToken cancellationToken = default)
+    {
+        if (await dbContext.Torrents.FirstOrDefaultAsync(t => t.Id == torrentId, cancellationToken) is not { } existing)
+        {
+            return false;
+        }
+
+        if (existing.EditedPublishedYear == year)
+        {
+            return true;
+        }
+
+        var change = new FieldChange(
+            MetadataDiff.FirstPublished, existing.EditedPublishedYear?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            year?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
+        existing.EditedPublishedYear = year;
+        await eventStore.AppendAsync(new EventEntity
+        {
+            OccurredAt = DateTimeOffset.UtcNow,
+            TorrentId = existing.Id,
+            MamId = existing.MamId,
+            Kind = EventKind.Updated,
+            FieldChangesJson = JsonSerializer.Serialize(new[] { change }),
+            EditedByHand = true,
+        }, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     /// <param name="lookedUpMetadataJson">The torrent's metadata from MAM, kept on the error for a torrent without a record.</param>

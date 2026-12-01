@@ -101,6 +101,37 @@ public sealed class LinkRunnerAbsPushTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_ABookLookedUp_GetsTheYearInItsMetadataJson_AndInAudiobookshelf()
+    {
+        WriteSourceFile("book.m4b");
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        var libraries = new List<Library> { CreateLibrary(LibraryDir) };
+        await CreateRunner(context, new FakeMetadataLookup(), libraries, absClient: null)
+            .SetManualMetadataAsync("hash1", OrganizerTestSupport.BuildMetadata(title: "Looked Up"));
+        (await context.Torrents.SingleAsync()).AbsId = "item1";
+        context.BookLookups.Add(new Entities.BookLookupEntity { TorrentId = "hash1", Source = "Hardcover", PublishedYear = 1937, CheckedAt = DateTimeOffset.UtcNow });
+        await context.SaveChangesAsync();
+
+        var bodies = new List<string>();
+        var absClient = new AbsClient(
+            new HttpClient(new FakeHttpMessageHandler(request =>
+            {
+                bodies.Add(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            })),
+            new AbsClientOptions { BaseUrl = "http://abs.local", Token = "token" });
+        var client = OrganizerTestSupport.CreateQBittorrentClient(
+            [FinishedTorrent("hash1", DownloadsDir)], new Dictionary<string, List<QBittorrentFile>> { ["hash1"] = [new() { Name = "book.m4b", Size = 4 }] });
+
+        await CreateRunner(context, new FakeMetadataLookup(), libraries, absClient).RunAsync(new QBittorrentConnection(), client);
+
+        var folder = (await context.Torrents.AsNoTracking().SingleAsync()).LibraryPath!;
+        using var json = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(folder, "metadata.json")));
+        Assert.Equal("1937", json.RootElement.GetProperty("publishedYear").GetString());
+        Assert.Contains("\"publishedYear\":\"1937\"", Assert.Single(bodies), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task RunAsync_UntrackedNewTorrent_NoPushSinceNoAbsIdYet()
     {
         WriteSourceFile("book.m4b");

@@ -1,3 +1,4 @@
+using Fetchshelf.Clients.Abs;
 using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Core.Organizer;
@@ -42,7 +43,8 @@ public static class RunnerServices
         services.AddSingleton(new LinkRunnerOptions(
             settings.ExcludeNarratorInLibraryDir,
             settings.Languages.Count > 0 && LanguageNameResolver.TryResolve(settings.Languages[0], out var firstLanguage) ? firstLanguage : null,
-            MamGenreNames: settings.Genres));
+            MamGenreNames: settings.Genres,
+            LookedUpDescription: settings.LookedUpDescription));
         services.AddScoped<ClientStatusChecker>();
         services.AddScoped<LinkRunner>();
         services.AddSingleton(new CoverWriterOptions(settings.CoversPerRun));
@@ -50,10 +52,11 @@ public static class RunnerServices
         services.AddScoped(sp => new CoverWriter(
             sp.GetRequiredService<FetchshelfDbContext>(), sp.GetRequiredService<IReadOnlyList<Library>>(), sp.GetRequiredService<CoverWriterOptions>(),
             sp.GetService<ICoverSource>(), sp.GetRequiredService<LibraryWriteGate>(), sp.GetRequiredService<ILogger<CoverWriter>>()));
-        services.AddSingleton(new BookLookupOptions(settings.MetadataLookups));
+        services.AddSingleton(new BookLookupOptions(settings.MetadataLookups, settings.Genres, settings.LookedUpDescription));
         services.AddScoped(sp => new BookLookupWriter(
             sp.GetRequiredService<FetchshelfDbContext>(), sp.GetRequiredService<BookLookupOptions>(), sp.GetService<IBookLookupSource>(),
-            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<BookLookupWriter>>()));
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<BookLookupWriter>>(),
+            sp.GetRequiredService<IReadOnlyList<Library>>(), sp.GetRequiredService<LibraryWriteGate>(), sp.GetService<AbsClient>()));
         services.AddSingleton<LibraryCheckResults>();
         services.AddScoped<LibraryChecker>();
         services.AddScoped<DownloadProgressChecker>();

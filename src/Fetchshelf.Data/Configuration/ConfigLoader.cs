@@ -53,6 +53,7 @@ public static partial class ConfigLoader
         ["covers"] = (s, n, v) => s.Covers = ParseInt(n, v),
         ["covers_from_mam"] = (s, n, v) => s.CoversFromMam = ParseInt(n, v),
         ["metadata_lookups"] = (s, n, v) => s.MetadataLookups = ParseInt(n, v),
+        ["description"] = (s, _, v) => s.Description = v,
         ["metrics"] = (s, n, v) => s.Metrics = ParseBool(n, v),
         ["split_collections"] = (s, n, v) => s.SplitCollections = ParseBool(n, v),
         ["link_method"] = (s, n, v) => s.LinkMethod = ParseLinkMethod(n, v),
