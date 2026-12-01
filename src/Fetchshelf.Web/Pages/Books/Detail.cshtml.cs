@@ -77,7 +77,7 @@ public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings setti
     {
         var data = await shelfStore.ReadAsync(cancellationToken);
         var on = ShelfStore.ShelvesOf(data, Book!.Id);
-        Shelves = data.Shelves.Select(shelf => (shelf.Id, shelf.Name, on.Contains(shelf.Id))).ToList();
+        Shelves = data.Manual.Select(shelf => (shelf.Id, shelf.Name, on.Contains(shelf.Id))).ToList();
     }
 
     private async Task<bool> LoadAsync(string id, CancellationToken cancellationToken)

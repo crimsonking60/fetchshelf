@@ -1,3 +1,4 @@
+using Fetchshelf.Core.Catalog;
 using Fetchshelf.Data.Catalog;
 using Fetchshelf.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -103,5 +104,63 @@ public sealed class ShelfStoreTests : IDisposable
         Assert.Equal("title", (await store.ReadAsync()).Shelves[0].Sort);
         await store.SetSortAsync(shelf.Id, "rating");
         Assert.Null((await store.ReadAsync()).Shelves[0].Sort);
+    }
+
+    [Fact]
+    public async Task AMagicShelf_KeepsItsRules_TakesNoBooks_AndIsLeftOutOfABooksShelves()
+    {
+        using var context = Context();
+        await OrganizerTestSupport.SeedTorrentAsync(context, "a", 1);
+        var store = new ShelfStore(context);
+        var plain = await store.CreateAsync("Read next");
+        var rules = new ShelfRuleGroup(ShelfRuleJoin.And, [new ShelfRule(ShelfRuleFields.Title, ShelfRuleFields.Contains, ["Moon"])]);
+        var magic = await store.CreateMagicAsync("Moons", rules);
+
+        Assert.Equal(0, await store.PutAsync(magic.Id, ["a"]));
+        await store.SetShelvesAsync("a", new HashSet<int> { plain.Id, magic.Id });
+        await Assert.ThrowsAsync<ShelfNameException>(() => store.CreateMagicAsync("read next", rules));
+
+        var data = await store.ReadAsync();
+        var read = data.Find(magic.Id)!;
+        Assert.True(read.IsMagic);
+        Assert.Equal("Moon", Assert.IsType<ShelfRule>(Assert.Single(read.Rules!.Rules)).Value);
+        Assert.Empty(read.Items);
+        Assert.Equal([plain.Id], data.Manual.Select(shelf => shelf.Id));
+        Assert.Equal(["a"], data.Find(plain.Id)!.Items.Select(item => item.TorrentId));
+    }
+
+    [Fact]
+    public async Task SaveMagic_ChangesNameAndRules_OfAMagicShelfOnly()
+    {
+        using var context = Context();
+        var store = new ShelfStore(context);
+        var plain = await store.CreateAsync("Read next");
+        var magic = await store.CreateMagicAsync("Moons", ShelfRuleGroup.Empty);
+        var rules = new ShelfRuleGroup(ShelfRuleJoin.Or, [new ShelfRule(ShelfRuleFields.Narrator, ShelfRuleFields.IsEmpty, [])]);
+
+        Assert.True(await store.SaveMagicAsync(magic.Id, "Unread", rules));
+        Assert.False(await store.SaveMagicAsync(plain.Id, "Plain", rules));
+
+        var read = (await store.ReadAsync()).Find(magic.Id)!;
+        Assert.Equal("Unread", read.Name);
+        Assert.True(read.Rules!.IsOr);
+    }
+
+    [Fact]
+    public async Task AMagicShelfsRulesThatCantBeRead_MatchNothing_AndSaySo()
+    {
+        using var context = Context();
+        var store = new ShelfStore(context);
+        var magic = await store.CreateMagicAsync("Moons", ShelfRuleGroup.Empty);
+        var entity = await context.Shelves.SingleAsync(s => s.Id == magic.Id);
+        entity.RulesJson = """{"rules":[{"field":"rating","operator":"equals","value":5}]}""";
+        await context.SaveChangesAsync();
+
+        var data = await store.ReadAsync();
+        var shelf = data.Find(magic.Id)!;
+
+        Assert.Null(shelf.Rules);
+        Assert.Equal(["Its rules couldn't be read: Unknown field: rating."], data.ProblemsOf(shelf, new BookCatalog([], [])));
+        Assert.Empty(data.BooksOf(shelf, new BookCatalog([], [])));
     }
 }

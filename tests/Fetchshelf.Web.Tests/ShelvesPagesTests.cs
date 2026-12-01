@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Fetchshelf.Core.Catalog;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data;
 using Fetchshelf.Data.Catalog;
@@ -255,5 +256,149 @@ public sealed partial class ShelvesPagesTests : IDisposable
         Assert.DoesNotContain("Listening", shelves);
         Assert.Contains("<title>Ancillary Justice</title>", books);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/opds/shelves/books?id=999")).StatusCode);
+    }
+
+    private static async Task<int> MagicShelfAsync(FetchshelfWebAppFixture fixture, string name, params ShelfRuleNode[] rules)
+    {
+        using var scope = fixture.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<ShelfStore>().CreateMagicAsync(name, new ShelfRuleGroup(ShelfRuleJoin.And, rules))).Id;
+    }
+
+    private static readonly ShelfRule AudiobookRule = new(ShelfRuleFields.MediaType, ShelfRuleFields.EqualsOp, ["Audiobook"]);
+
+    /// <summary>The editor's form posted as htmx posts it: the top group, one rule, and the button.</summary>
+    private static async Task<HttpResponseMessage> EditorPostAsync(HttpClient client, string handler, params (string Name, string Value)[] fields)
+    {
+        var token = TokenPattern().Match(await client.GetStringAsync("/Shelves/Edit")).Groups[1].Value;
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/Shelves/Edit?handler={handler}")
+        {
+            Content = new FormUrlEncodedContent(
+                fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value)).Append(new("__RequestVerificationToken", token))),
+        };
+        request.Headers.Add("HX-Request", "true");
+        return await client.SendAsync(request);
+    }
+
+    private static readonly (string, string)[] TopGroup = [("Rows[0].Depth", "0"), ("Rows[0].IsGroup", "true"), ("Rows[0].Join", "and")];
+
+    private static (string, string)[] RuleLine(int line, string field, string op, params string[] values) =>
+    [
+        ($"Rows[{line}].Depth", "1"), ($"Rows[{line}].IsGroup", "false"), ($"Rows[{line}].Field", field), ($"Rows[{line}].Operator", op),
+        .. values.Select(value => ($"Rows[{line}].Values", value)),
+    ];
+
+    [Fact]
+    public async Task AMagicShelf_ShowsTheBooksItsRulesMatch_AndOffersNoTakingOff()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config);
+        await SeedBookAsync(fixture, "justice", "Ancillary Justice", 2);
+        await SeedBookAsync(fixture, "audio", "An Audiobook", 1, MediaType.Audiobook);
+        var plain = await ShelfAsync(fixture, "Read next");
+        var magic = await MagicShelfAsync(fixture, "Listening", AudiobookRule);
+        var client = fixture.CreateClient();
+
+        var view = await client.GetStringAsync("/books?View=shelves");
+        Assert.Matches(@">Listening</a> <span class=""muted"">1 book, magic shelf</span>", view);
+        Assert.Contains("id=\"new-magic-shelf\"", view);
+
+        var html = await client.GetStringAsync($"/books?Shelf={magic}");
+        Assert.Contains("<span class=\"book-title\">An Audiobook</span>", html);
+        Assert.DoesNotContain("Ancillary Justice", html);
+        Assert.DoesNotContain(">Take off this shelf</button>", html);
+        Assert.Contains($"href=\"/Shelves/Edit/{magic}\"", html);
+        Assert.Contains("Shelf order (recently added to the library)", WebUtility.HtmlDecode(html));
+        // Books are put on the plain shelves only.
+        Assert.Contains($"<option value=\"{plain}\">Read next</option>", html);
+        Assert.DoesNotContain($"<option value=\"{magic}\">", html);
+        var dialog = await client.GetStringAsync("/books/justice?handler=Partial");
+        Assert.DoesNotContain($"name=\"shelfIds\" value=\"{magic}\"", dialog);
+    }
+
+    [Fact]
+    public async Task AMagicShelfsRuleNamingAShelfThatIsGone_SaysSo()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config);
+        await SeedBookAsync(fixture, "justice", "Ancillary Justice", 2);
+        var magic = await MagicShelfAsync(fixture, "Not read next", new ShelfRule(ShelfRuleFields.Shelf, ShelfRuleFields.ExcludesAll, ["999"]));
+
+        var html = WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync($"/books?Shelf={magic}"));
+
+        Assert.Contains("A rule matches no book: A shelf it names was deleted, or is a magic shelf.", html);
+        Assert.DoesNotContain("Ancillary Justice", html);
+    }
+
+    [Fact]
+    public async Task TheEditor_TriesChangesOutUnsaved_AndSaveMakesTheShelf()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config);
+        await SeedBookAsync(fixture, "justice", "Ancillary Justice", 2);
+        await SeedBookAsync(fixture, "audio", "An Audiobook", 1, MediaType.Audiobook);
+        var client = fixture.CreateClient();
+
+        var empty = await client.GetStringAsync("/Shelves/Edit");
+        Assert.Contains("name=\"Rows[1].Field\"", empty);
+        Assert.Contains("0 books match.", empty);
+
+        var added = await (await EditorPostAsync(client, "Change", [.. TopGroup, .. RuleLine(1, "title", "contains", "Ancillary"), ("Op", "add-rule:0")]))
+            .Content.ReadAsStringAsync();
+        Assert.StartsWith("<div id=\"shelf-editor\"", added.TrimStart());
+        Assert.Contains("name=\"Rows[2].Field\"", added);
+        // The new rule has no value yet, so it matches no book until it has.
+        Assert.Contains("0 books match.", added);
+        Assert.Contains("A rule isn&#x27;t complete", added);
+
+        var changed = await (await EditorPostAsync(client, "Change", [.. TopGroup, .. RuleLine(1, "media_type", "contains", "Ancillary"), ("Op", "field:1")]))
+            .Content.ReadAsStringAsync();
+        Assert.Contains("<option value=\"equals\" selected=\"selected\">is</option>", changed);
+        Assert.Contains("<option value=\"\">Choose…</option>", changed);
+
+        var preview = await (await EditorPostAsync(client, "Preview", [.. TopGroup, .. RuleLine(1, "media_type", "equals", "Audiobook")])).Content.ReadAsStringAsync();
+        Assert.StartsWith("<section id=\"shelf-preview\"", preview.TrimStart());
+        Assert.Contains("1 book matches.", preview);
+        Assert.Contains("An Audiobook", preview);
+
+        var incomplete = await (await EditorPostAsync(client, "Change", [.. TopGroup, .. RuleLine(1, "title", "contains"), ("Name", "Listening"), ("Op", "save")]))
+            .Content.ReadAsStringAsync();
+        Assert.Contains("A rule isn&#x27;t complete; it is marked below.", incomplete);
+
+        var saved = await EditorPostAsync(client, "Change", [.. TopGroup, .. RuleLine(1, "media_type", "equals", "Audiobook"), ("Name", "Listening"), ("Op", "save")]);
+        using var scope = fixture.CreateScope();
+        var shelf = (await scope.ServiceProvider.GetRequiredService<ShelfStore>().ReadAsync()).Shelves.Single();
+        Assert.Equal($"/Books?Shelf={shelf.Id}", saved.Headers.GetValues("HX-Redirect").Single());
+        Assert.True(shelf.IsMagic);
+        Assert.Equal(("Listening", "Audiobook"), (shelf.Name, Assert.IsType<ShelfRule>(Assert.Single(shelf.Rules!.Rules)).Value));
+    }
+
+    [Fact]
+    public async Task TheEditor_OpensAMagicShelfsRules_AndSendsAPlainShelfToItsPage()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config);
+        var plain = await ShelfAsync(fixture, "Read next");
+        var magic = await MagicShelfAsync(fixture, "Listening", AudiobookRule);
+        var client = fixture.CreateNoRedirectClient();
+
+        var html = await client.GetStringAsync($"/Shelves/Edit/{magic}");
+        Assert.Contains($"<input type=\"hidden\" name=\"Id\" value=\"{magic}\" />", html);
+        Assert.Contains("value=\"Listening\"", html);
+        Assert.Contains("<option value=\"Audiobook\" selected=\"selected\">Audiobook</option>", html);
+
+        var response = await client.GetAsync($"/Shelves/Edit/{plain}");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal($"/Books?Shelf={plain}", response.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task Opds_HasAMagicShelf_WithTheEbooksItMatches()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config);
+        await SeedBookAsync(fixture, "justice", "Ancillary Justice", 1);
+        await SeedBookAsync(fixture, "dune", "Dune", 1);
+        var magic = await MagicShelfAsync(fixture, "Ancillary", new ShelfRule(ShelfRuleFields.Title, ShelfRuleFields.StartsWith, ["Ancillary"]));
+        var client = fixture.CreateClient();
+
+        Assert.Contains("<title>Ancillary</title>", await client.GetStringAsync("/opds/shelves"));
+        var books = await client.GetStringAsync($"/opds/shelves/books?id={magic}");
+        Assert.Contains("<title>Ancillary Justice</title>", books);
+        Assert.DoesNotContain("<title>Dune</title>", books);
     }
 }

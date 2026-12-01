@@ -56,7 +56,7 @@ setup. If you use one, please report how it went, good or bad (see
   for a selection that was removed. Another user's list is confirmed.
 - `[follow] audiobookshelf_series` leaving the books Audiobookshelf has out of the Follow job's finds. Following the
   series and stopping one are confirmed.
-- Shelves on the Books page, in a book's details and in the OPDS catalog.
+- Shelves on the Books page, in a book's details and in the OPDS catalog, and magic shelves with their rule editor.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.

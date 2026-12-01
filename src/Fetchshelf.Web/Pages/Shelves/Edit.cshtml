@@ -1,0 +1,16 @@
+@page "/Shelves/Edit/{id:int?}"
+@model Fetchshelf.Web.Pages.Shelves.EditModel
+@{
+    ViewData["Title"] = Model.Id is null ? "New magic shelf" : $"Magic shelf {Model.Name}";
+}
+
+<p><a id="back-to-shelf" href="@Model.BackUrl">@(Model.Id is null ? "Back to the shelves" : "Back to the shelf")</a></p>
+<h2>@(Model.Id is null ? "New magic shelf" : Model.Name)</h2>
+@await Html.PartialAsync("_PageExplanation", "A magic shelf's books are the ones its rules match, worked out each time the shelf is opened, so it stays up to date as books are added. Changes here are tried out in the preview; Save keeps them.")
+
+@await Html.PartialAsync("_ShelfEditor", Model)
+
+@* Suggestions for the name boxes, kept outside the editor so they are sent once, not with every change. *@
+<datalist id="shelf-authors">@foreach (var name in Model.AuthorNames) { <option value="@name"></option> }</datalist>
+<datalist id="shelf-narrators">@foreach (var name in Model.NarratorNames) { <option value="@name"></option> }</datalist>
+<datalist id="shelf-series">@foreach (var name in Model.SeriesNames) { <option value="@name"></option> }</datalist>
