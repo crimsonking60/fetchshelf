@@ -115,20 +115,19 @@ public class DetailModel(
 
     /// <summary>The lookup's series, "Discworld #4"; empty for none.</summary>
     public IReadOnlyList<string> LookupSeries =>
-        Lookup?.SeriesJson is { } json
-            ? (System.Text.Json.JsonSerializer.Deserialize<List<LookupSeriesRow>>(json) ?? [])
-                .Select(s => s.Details is { } details ? $"{s.Name} #{details}" : s.Position is { } position ? $"{s.Name} #{position.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : s.Name)
-                .ToList()
+        SeriesSuggestions.Read(Lookup?.SeriesJson)
+            .Select(s => s.Details is { } details ? $"{s.Name} #{details}" : s.Position is { } position ? $"{s.Name} #{position.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : s.Name)
+            .ToList();
+
+    /// <summary>The lookup's series that MAM's metadata lacks or numbers otherwise, offered on the Edit page.</summary>
+    public IReadOnlyList<SeriesSuggestion> SeriesSuggestionsFound =>
+        Torrent is { } torrent && Lookup is { Source: not null } lookup
+            ? SeriesSuggestions.Find(torrent.Metadata.Series, SeriesSuggestions.Read(lookup.SeriesJson))
             : [];
 
     /// <summary>The lookup's genres, the most used first.</summary>
     public IReadOnlyList<string> LookupGenres =>
         Lookup?.GenresJson is { } json ? System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? [] : [];
-
-    private sealed record LookupSeriesRow(
-        [property: System.Text.Json.Serialization.JsonPropertyName("name")] string Name,
-        [property: System.Text.Json.Serialization.JsonPropertyName("position")] double? Position,
-        [property: System.Text.Json.Serialization.JsonPropertyName("details")] string? Details);
 
     public async Task<IActionResult> OnGetAsync(string id)
     {

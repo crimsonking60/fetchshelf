@@ -998,6 +998,20 @@ periodicals. A book not found is looked up again after 90 days, one found after 
 another book. **Look up again** on its page forgets what was found, so the
 next run looks it up afresh. The Link job's result counts the lookups.
 
+### Series suggestions
+
+A book's series decides its folder, so a looked-up series is never applied on its own. When Hardcover has a series
+that MAM's metadata lacks, or the same series with other numbers, the torrent's page shows it under **Looked up** as a
+*series suggestion*, and its **Edit** page offers *Use Hardcover's series: Discworld #4*. That fills in the series
+field (keeping MAM's spelling of a series it has, and its other series), and **Save** keeps it, with a relink as for
+any edit. A name spelled only a little differently counts as the same series, as does Hardcover's with a sub-series in
+brackets after MAM's (*Discworld (Rincewind)* for *Discworld*). A book found by its title and author is marked as such,
+as it is the likeliest to be another book.
+
+**Series suggestions**, under *Problems* on the **Torrents** page, lists the linked books with one, so that a
+collection's books, say, can be looked through together. *Any problem* leaves them out. Each is applied by hand, one by
+one.
+
 ## Finding and downloading books
 
 The **Search** page is also the home page. Use it to search MAM yourself and download a book by hand.
@@ -2403,7 +2417,8 @@ reported, so they cannot be chosen by hand.
     **Check qBittorrent**.
   - *Problems*: a library mismatch (the badge in the *Status* column), torrents **Check qBittorrent** found missing
     from qBittorrent, torrents removed from MAM (found by an autograb with
-    [`mark_removed`](configuration.md#mark_removed)), or any of these.
+    [`mark_removed`](configuration.md#mark_removed)), or any of these; and, not problems as such, *Could be upgraded*
+    and [*Series suggestions*](#series-suggestions).
   - *Media type* and *Language*. Clicking a media type or language in the list does the same.
   - *Fiction* and *Genre*, with [`genres = true`](#sorting-books-by-genre): *Fiction* or *Nonfiction*, and one of MAM's
     genres, or *No genre*. *Neither*, for books MAM gave neither main category, such as ones entered by hand, is offered

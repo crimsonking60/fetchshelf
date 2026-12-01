@@ -223,6 +223,17 @@
                     <li>An anthology or omnibus, as @lookup.Source marks it</li>
                 }
             </ul>
+            @for (var i = 0; i < Model.SeriesSuggestionsFound.Count; i++)
+            {
+                var suggestion = Model.SeriesSuggestionsFound[i];
+                <p class="series-suggestion">Series suggestion: <strong>@suggestion.Line</strong>@(suggestion.Replaces is null ? ", a series MAM's metadata doesn't have" : ", where MAM's metadata numbers it otherwise").
+                    <a asp-page="/Torrents/Edit" asp-route-id="@torrent.Id" asp-route-useSeries="@i">Use it on the Edit page</a>
+                    @if (lookup.MatchedBy == "title")
+                    {
+                        <span class="muted">Found by its title and author, so check it is this book.</span>
+                    }
+                </p>
+            }
         }
         @if (Model.Lookup is not null)
         {

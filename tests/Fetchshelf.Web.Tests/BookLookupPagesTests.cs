@@ -151,4 +151,54 @@ public sealed class BookLookupPagesTests : IDisposable
         Assert.Contains("<span class=\"label\">First published</span><span class=\"value\">1937</span>", await client.GetStringAsync("/books/hobbit"));
         Assert.DoesNotContain("First published", await client.GetStringAsync("/books/unknown"));
     }
+
+    [Fact]
+    public async Task TorrentPage_OffersASeriesMamLacks_AndTheEditPageFillsItIn()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config());
+        await SeedBookAsync(fixture, Hash, "The Hobbit", 1);
+        var lookup = Found(Hash, 1937);
+        lookup.MatchedBy = "title";
+        await AddLookupAsync(fixture, lookup);
+        var client = fixture.CreateClient();
+
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/torrents/{Hash}"));
+        Assert.Contains("Series suggestion: <strong>The Lord of the Rings #0</strong>, a series MAM's metadata doesn't have.", page);
+        Assert.Contains($"href=\"/torrents/{Hash}/edit?useSeries=0\"", page);
+        Assert.Contains("Found by its title and author, so check it is this book.", page);
+
+        var edit = WebUtility.HtmlDecode(await client.GetStringAsync($"/torrents/{Hash}/edit"));
+        Assert.Contains("Use Hardcover's series: The Lord of the Rings #0", edit);
+
+        var filled = WebUtility.HtmlDecode(await client.GetStringAsync($"/torrents/{Hash}/edit?useSeries=0"));
+        Assert.Contains("The series field has Hardcover's <strong>The Lord of the Rings #0</strong> filled in.", filled);
+        Assert.Matches(@"<textarea[^>]*name=""Input.Series""[^>]*>\s*The Lord of the Rings #0</textarea>", filled);
+    }
+
+    [Fact]
+    public async Task TorrentsPage_SeriesSuggestions_ListsTheLinkedBooksWithOne()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config());
+        await SeedBookAsync(fixture, "suggested", "The Hobbit", 1);
+        await SeedBookAsync(fixture, "agrees", "The Fellowship of the Ring", 2);
+        await SeedBookAsync(fixture, "unknown", "Farmer Giles of Ham", 3);
+        await AddLookupAsync(fixture, Found("suggested", 1937));
+        var agreeing = Found("agrees", 1954);
+        agreeing.SeriesJson = """[{"name":"The Lord of the Rings","position":1,"details":"1"}]""";
+        await AddLookupAsync(fixture, agreeing);
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            var agrees = await dbContext.Torrents.SingleAsync(t => t.Id == "agrees");
+            agrees.MetadataJson = Core.Organizer.TorrentMetadataSerializer.Serialize(
+                Core.Organizer.TorrentMetadataSerializer.Deserialize(agrees.MetadataJson) with { Series = [Core.Metadata.SeriesParser.ParseLine("The Lord of the Rings #1")] });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var html = await fixture.CreateClient().GetStringAsync("/torrents?Problem=series-suggestion");
+
+        Assert.Contains("The Hobbit", html);
+        Assert.DoesNotContain("The Fellowship of the Ring", html);
+        Assert.DoesNotContain("Farmer Giles of Ham", html);
+    }
 }
