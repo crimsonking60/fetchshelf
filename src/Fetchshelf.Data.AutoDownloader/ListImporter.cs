@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Fetchshelf.Data.AutoDownloader;
 
 /// <summary>What one run of a list did.</summary>
-/// <param name="Selected">Torrents selected; in a dry run, those that would have been.</param>
+/// <param name="Selected">Torrents selected; in a dry run, those that would have been. None for a watched list.</param>
 /// <param name="Failed">Books whose search failed.</param>
 /// <param name="Books">Books on the list.</param>
 /// <param name="Searched">Books searched for on MAM.</param>
@@ -23,8 +23,11 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// Whether the list is the MAM bookmarks: its books are bookmarks, and <paramref name="Searched"/> counts those looked at,
 /// as none is searched for.
 /// </param>
+/// <param name="Found">For a watched list, the torrents found and listed to be looked at; in a dry run, those that would have been.</param>
+/// <param name="Watched">Whether the list is watched, so it finds rather than selects.</param>
 public sealed record ListRunSummary(
-    int Selected, int Failed, int Books = 0, int Searched = 0, bool DryRun = false, int UnreadableLines = 0, bool Bookmarks = false)
+    int Selected, int Failed, int Books = 0, int Searched = 0, bool DryRun = false, int UnreadableLines = 0, bool Bookmarks = false,
+    int Found = 0, bool Watched = false)
 {
     /// <summary>The selections now waiting to be downloaded: none in a dry run.</summary>
     public int SelectedForDownload => DryRun ? 0 : Selected;
@@ -33,7 +36,8 @@ public sealed record ListRunSummary(
 /// <summary>
 /// Runs one list of wanted books, such as a `[[hardcover_list]]`: reads its books from its source, keeps one
 /// <see cref="ListItemEntity"/> per book, and searches MAM for the formats still missing, passing the best match through
-/// the usual selection rules.
+/// the usual selection rules. A watched list (`mode = "watch"`) records the best match as found instead, to be downloaded
+/// or dismissed on the list's page, and selects nothing, so no budget limits it.
 /// </summary>
 /// <remarks>
 /// The source is read before the MAM gate is taken, so a slow or failing source never holds up other MAM jobs. A
@@ -92,19 +96,25 @@ public sealed class ListImporter(
 
         using var _ = await accessGate.AcquireAsync($"List {name}", cancellationToken);
 
-        var account = await mamClient.GetAccountStateAsync(cancellationToken);
-        unsatBuffer = list.UnsatBuffer ?? unsatBuffer;
-        var currentActive = list.MaxActiveDownloads is null
-            ? 0
-            : await SelectionQueue.ActiveForGrabberAsync(dbContext, grabberName, cancellationToken: cancellationToken);
-        var budget = SelectionBudget.Compute(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
-        if (budget <= 0)
+        // A watched list selects nothing, so neither the account's unsatisfied slots nor `max_active_downloads` limit it.
+        var watched = list.Watched;
+        long budget = int.MaxValue;
+        if (!watched)
         {
-            var explanation = SelectionBudget.Explain(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
-            _logger.LogInformation(
-                "{Books}, nothing searched, this run's limit is 0 selections ({BudgetExplanation})",
-                Books(books.Count, bookmarks), explanation);
-            return new ListRunSummary(0, 0, books.Count, 0, _dryRun, unreadableLines, bookmarks);
+            var account = await mamClient.GetAccountStateAsync(cancellationToken);
+            unsatBuffer = list.UnsatBuffer ?? unsatBuffer;
+            var currentActive = list.MaxActiveDownloads is null
+                ? 0
+                : await SelectionQueue.ActiveForGrabberAsync(dbContext, grabberName, cancellationToken: cancellationToken);
+            budget = SelectionBudget.Compute(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
+            if (budget <= 0)
+            {
+                var explanation = SelectionBudget.Explain(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
+                _logger.LogInformation(
+                    "{Books}, nothing searched, this run's limit is 0 selections ({BudgetExplanation})",
+                    Books(books.Count, bookmarks), explanation);
+                return new ListRunSummary(0, 0, books.Count, 0, _dryRun, unreadableLines, bookmarks);
+            }
         }
 
         var selected = 0;
@@ -138,11 +148,21 @@ public sealed class ListImporter(
             }
         }
 
+        // A watched list's count is of the torrents found.
+        var verb = (watched, _dryRun) switch
+        {
+            (true, true) => "would have been found (dry run)",
+            (true, false) => "found",
+            (false, true) => "would have been selected (dry run)",
+            _ => "selected",
+        };
         _logger.LogInformation(
             "{Books}, {Searched} {SearchedVerb}, {Selected} {Verb}{Failures}",
-            Books(books.Count, bookmarks), searched, bookmarks ? "looked at" : "searched on MAM", selected, _dryRun ? "would have been selected (dry run)" : "selected",
+            Books(books.Count, bookmarks), searched, bookmarks ? "looked at" : "searched on MAM", selected, verb,
             failed == 0 ? string.Empty : $", {failed} failed");
-        return new ListRunSummary(selected, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks);
+        return watched
+            ? new ListRunSummary(0, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks, Found: selected, Watched: true)
+            : new ListRunSummary(selected, failed, books.Count, searched, _dryRun, unreadableLines, bookmarks);
     }
 
     private static string ErrorKey(ListItemEntity item) => ErrorLog.ListItemKey(item.ListId, item.ExternalId);
@@ -376,7 +396,11 @@ public sealed class ListImporter(
         }
 
         var now = _time.GetUtcNow();
-        if ((!needAudio && !needEbook) || !ListSearchSchedule.IsDue(item.LastSearchedAt, item.MissingSince, now))
+        // A side found while the list was watched is selected on the first run after it is switched to auto, whenever it
+        // was last searched.
+        var foundToSelect = !list.Watched
+            && ((needAudio && item.AudioStatus == ListItemSideStatus.Found) || (needEbook && item.EbookStatus == ListItemSideStatus.Found));
+        if ((!needAudio && !needEbook) || (!foundToSelect && !ListSearchSchedule.IsDue(item.LastSearchedAt, item.MissingSince, now)))
         {
             return (0, false);
         }
@@ -584,6 +608,16 @@ public sealed class ListImporter(
             return 0;
         }
 
+        if (list.Watched)
+        {
+            // Listed to be looked at; the Download button selects it, at the cost it has then.
+            SetSide(item, side, ListItemSideStatus.Found, winner.Payload.MamId);
+            _logger.Log(
+                Detail(), "\"{Title}\": {Format} MAM torrent {MamId} found, to be looked at on the list's page",
+                item.BookTitle, format, winner.Payload.MamId);
+            return 1;
+        }
+
         var outcome = await selectionRunner.ProcessCandidateAsync(
             winner.Payload, winner.Metadata, ignoreTorrents, grab!.Cost, placement: list.Placement, grabberName: grabberName,
             dryRun: _dryRun, cancellationToken: cancellationToken);
@@ -706,6 +740,12 @@ public sealed class ListImporter(
 
     private void SetSide(ListItemEntity item, FilterMainType side, string status, long? mamId)
     {
+        var (oldStatus, oldMamId) = side == FilterMainType.Audio ? (item.AudioStatus, item.AudioMamId) : (item.EbookStatus, item.EbookMamId);
+        if (status == ListItemSideStatus.Found && oldStatus == status && oldMamId == mamId)
+        {
+            return; // found again: it keeps the time it was first found
+        }
+
         var now = _time.GetUtcNow();
         if (side == FilterMainType.Audio)
         {

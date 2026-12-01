@@ -60,6 +60,10 @@ public sealed class BulkOperationQueue(TimeProvider timeProvider)
     public IReadOnlyList<BulkOperation> ShownForFinds(string? origin) =>
         Shown().Where(o => o.Page == BulkOperationPage.Finds && o.Origin == origin).ToList();
 
+    /// <summary>Those <see cref="Shown()"/> on a list's page, by its id.</summary>
+    public IReadOnlyList<BulkOperation> ShownForList(string listId) =>
+        Shown().Where(o => o.Page == BulkOperationPage.ListItems && o.Origin == listId).ToList();
+
     /// <summary>The operations running or waiting, oldest first.</summary>
     public IReadOnlyList<BulkOperation> Active()
     {

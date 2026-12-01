@@ -9,7 +9,10 @@ namespace Fetchshelf.Web.Pages.Lists;
 
 /// <summary>One row on the Lists page.</summary>
 /// <param name="Source">Where the books come from: "Hardcover", or "File" and the file's path.</param>
-public sealed record ListSummaryViewModel(string Id, string Name, string Source, int Books, int Missing, DateTimeOffset? UpdatedAt);
+/// <param name="ToLookAt">Books with a format found and waiting to be downloaded or dismissed, as a watched list leaves them.</param>
+/// <param name="Watched">Whether the list is configured with `mode = "watch"`.</param>
+public sealed record ListSummaryViewModel(
+    string Id, string Name, string Source, int Books, int Missing, DateTimeOffset? UpdatedAt, int ToLookAt = 0, bool Watched = false);
 
 /// <summary>
 /// The Lists page: every configured `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with how many of its books still miss a format, plus any
@@ -30,19 +33,22 @@ public class IndexModel(FetchshelfDbContext dbContext, FetchshelfSettings settin
             .ToListAsync();
         var counts = items.GroupBy(i => i.ListId).ToDictionary(
             g => g.Key,
-            g => (Books: g.Count(), Missing: g.Count(i => i.MarkedDoneAt == null
-                && ((i.AllowAudio && !ListItemSideStatus.IsResolved(i.AudioStatus)) || (i.AllowEbook && !ListItemSideStatus.IsResolved(i.EbookStatus))))));
+            g => (Books: g.Count(),
+                Missing: g.Count(i => i.MarkedDoneAt == null
+                    && ((i.AllowAudio && !ListItemSideStatus.IsResolved(i.AudioStatus)) || (i.AllowEbook && !ListItemSideStatus.IsResolved(i.EbookStatus)))),
+                ToLookAt: g.Count(i => i.MarkedDoneAt == null
+                    && ((i.AllowAudio && i.AudioStatus == ListItemSideStatus.Found) || (i.AllowEbook && i.EbookStatus == ListItemSideStatus.Found)))));
 
-        ListSummaryViewModel Summary(string id, string name, string source)
+        ListSummaryViewModel Summary(string id, string name, string source, bool watched = false)
         {
-            var (books, missing) = counts.GetValueOrDefault(id);
-            return new ListSummaryViewModel(id, name, source, books, missing, stored.GetValueOrDefault(id)?.UpdatedAt);
+            var (books, missing, toLookAt) = counts.GetValueOrDefault(id);
+            return new ListSummaryViewModel(id, name, source, books, missing, stored.GetValueOrDefault(id)?.UpdatedAt, toLookAt, watched);
         }
 
         var configured = ListDefinition.AllOf(settings);
         var configuredIds = configured.Select(l => l.ListId).ToHashSet(StringComparer.Ordinal);
         ConfiguredLists = configured
-            .Select(list => Summary(list.ListId, list.DisplayName, list.FilePath is { } path ? $"{list.ListType} {path}" : list.ListType))
+            .Select(list => Summary(list.ListId, list.DisplayName, list.FilePath is { } path ? $"{list.ListType} {path}" : list.ListType, list.Watched))
             .DistinctBy(l => l.Id)
             .ToList();
         InactiveLists = stored.Values

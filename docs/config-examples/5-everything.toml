@@ -260,6 +260,8 @@ password = "change-me"   # or password_file = "/run/secrets/opds_password", read
 [[hardcover_list]]
 name = "Want to Read"
 status = "want_to_read"  # want_to_read, currently_reading, read, paused, did_not_finish
+mode = "auto"            # "auto": select what is found; "watch": only list it on the list's page, to
+                         # download or dismiss by hand
 prefer_format = "audio"  # when both formats are found, download only this one; unset = both
 category = "audiobooks"  # qBittorrent category for everything this list downloads; overrides [[tag]] rules
 client = "Home"          # as for [[autograb]]
@@ -284,6 +286,7 @@ categories = { audio = true, ebook = false }
 [[hardcover_list]]
 name = "Books to fetch"
 list = "books-to-fetch"  # instead of status: the slug of one of your lists, from its address
+mode = "watch"           # look through what is found rather than download it all
 
 [[hardcover_list.grab]]
 cost = "free"
@@ -296,6 +299,7 @@ cost = "free"
 [[file_list]]
 name = "Wanted books"
 path = "wanted-books.txt"  # relative to this file's folder; see wanted-books.txt next to this example
+mode = "auto"
 # shelf = "to-read"        # for an export holding every shelf: keep only this one (Goodreads' Exclusive
                            # Shelf, StoryGraph's Read Status)
 prefer_format = "ebook"
@@ -320,6 +324,7 @@ languages = ["English"]
 # =====================================================================================================
 # [[bookmarks_list]]
 # name = "MAM bookmarks"
+# mode = "auto"
 # category = "audiobooks"
 # search_interval = 60
 # max_active_downloads = 5

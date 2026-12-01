@@ -1,7 +1,25 @@
 namespace Fetchshelf.Web.Pages.Lists;
 
 /// <summary>What was found for one format of a book, as shown on the list page.</summary>
-public sealed record ListItemSideViewModel(string Text, string? Link);
+public sealed record ListItemSideViewModel(string Text, string? Link)
+{
+    /// <summary>"audio" or "ebook", as the buttons post it.</summary>
+    public string Side { get; init; } = string.Empty;
+
+    /// <summary>The format's id for the tick box (<c>ListItemsBulkRunner.ItemId</c>).</summary>
+    public string ItemId { get; init; } = string.Empty;
+
+    /// <summary>Whether <b>Download</b> and <b>Wedge download</b> are offered: a torrent found, or one too dear for the grab blocks.</summary>
+    public bool CanDownload { get; init; }
+
+    /// <summary>Whether <b>Dismiss</b> is offered: a watched list's find.</summary>
+    public bool CanDismiss { get; init; }
+
+    public bool CanUndoDismiss { get; init; }
+
+    /// <summary>The found torrent's details on the Search page.</summary>
+    public string? DetailsLink { get; init; }
+}
 
 /// <summary>One book on a list page.</summary>
 public sealed record ListItemViewModel

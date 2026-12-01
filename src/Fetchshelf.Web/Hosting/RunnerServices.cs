@@ -70,6 +70,7 @@ public static class RunnerServices
         services.AddScoped<BulkActionRunner>();
         services.AddScoped<LibraryCheckBulkRunner>();
         services.AddScoped<FindsBulkRunner>();
+        services.AddScoped<ListItemsBulkRunner>();
         services.AddHostedService<BulkOperationWorker>();
         return services;
     }
@@ -95,6 +96,7 @@ public static class RunnerServices
         if (ListDefinition.AllOf(settings).Count > 0)
         {
             services.AddScoped<ListImporter>();
+            services.AddScoped<ListService>();
         }
 
         if (settings.Follow is { } followSettings)

@@ -29,6 +29,9 @@ public sealed class HardcoverListEntry
     /// <summary>Restricted to <see cref="FilterMainType.Audio"/>/<see cref="FilterMainType.Ebook"/> (enforced by `ConfigLoader`).</summary>
     public FilterMainType? PreferFormat { get; set; }
 
+    /// <summary>`mode`: whether what is found is selected (`"auto"`, the default) or listed to be downloaded by hand (`"watch"`).</summary>
+    public ListMode Mode { get; set; } = ListMode.Auto;
+
     /// <summary>qBittorrent category for everything this list downloads, as an autograb's `category`. Overrides `[[tag]]` rules.</summary>
     public string? Category { get; set; }
 

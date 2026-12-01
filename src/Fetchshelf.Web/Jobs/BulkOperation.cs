@@ -41,6 +41,21 @@ public enum BulkAction
 
     /// <summary>The ticked dismissed finds put back to be looked at.</summary>
     UndoDismissFinds,
+
+    /// <summary>
+    /// The ticked books' formats of a list's page, selected as each one's <b>Download</b> does. An item id is
+    /// <see cref="ListItemsBulkRunner.ItemId"/>: the format and the book's id at the list's source.
+    /// </summary>
+    DownloadListItems,
+
+    /// <summary>The same, as each one's <b>Wedge download</b> does.</summary>
+    WedgeDownloadListItems,
+
+    /// <summary>The ticked formats dismissed.</summary>
+    DismissListItems,
+
+    /// <summary>The ticked dismissed formats put back.</summary>
+    UndoDismissListItems,
 }
 
 /// <summary>The page that queued a bulk operation, which shows its progress and how it went.</summary>
@@ -54,6 +69,9 @@ public enum BulkOperationPage
 
     /// <summary>A follow's page or the To look at page, for the finds ticked there (<see cref="BulkOperation.Origin"/>).</summary>
     Finds,
+
+    /// <summary>A list's page, for the books' formats ticked there (the list's id as <see cref="BulkOperation.Origin"/>).</summary>
+    ListItems,
 }
 
 /// <summary>Where a bulk operation is: waiting behind another, running, or ended one of three ways.</summary>
@@ -256,6 +274,10 @@ public sealed class BulkOperation
         BulkAction.WedgeDownloadFinds => $"Wedge download of {Count(ItemIds.Count)}",
         BulkAction.DismissFinds => $"Dismissing {Count(ItemIds.Count)}",
         BulkAction.UndoDismissFinds => $"Undoing the dismissal of {Count(ItemIds.Count)}",
+        BulkAction.DownloadListItems => $"Download of {Count(ItemIds.Count)}",
+        BulkAction.WedgeDownloadListItems => $"Wedge download of {Count(ItemIds.Count)}",
+        BulkAction.DismissListItems => $"Dismissing {Count(ItemIds.Count)}",
+        BulkAction.UndoDismissListItems => $"Undoing the dismissal of {Count(ItemIds.Count)}",
         _ => $"{Action} of {Count(ItemIds.Count)}",
     };
 
@@ -265,6 +287,7 @@ public sealed class BulkOperation
         BulkAction.DeleteFindings or BulkAction.RelinkFindings => BulkOperationPage.LibraryCheck,
         BulkAction.RefreshAndRelink => BulkOperationPage.Torrent,
         BulkAction.DownloadFinds or BulkAction.WedgeDownloadFinds or BulkAction.DismissFinds or BulkAction.UndoDismissFinds => BulkOperationPage.Finds,
+        BulkAction.DownloadListItems or BulkAction.WedgeDownloadListItems or BulkAction.DismissListItems or BulkAction.UndoDismissListItems => BulkOperationPage.ListItems,
         _ => BulkOperationPage.Torrents,
     };
 
@@ -274,7 +297,8 @@ public sealed class BulkOperation
         var (one, many) = Action switch
         {
             BulkAction.DeleteFindings => ("finding", "findings"),
-            BulkAction.RelinkFindings or BulkAction.DownloadFinds or BulkAction.WedgeDownloadFinds or BulkAction.DismissFinds or BulkAction.UndoDismissFinds => ("book", "books"),
+            BulkAction.RelinkFindings or BulkAction.DownloadFinds or BulkAction.WedgeDownloadFinds or BulkAction.DismissFinds or BulkAction.UndoDismissFinds
+                or BulkAction.DownloadListItems or BulkAction.WedgeDownloadListItems or BulkAction.DismissListItems or BulkAction.UndoDismissListItems => ("book", "books"),
             _ => ("torrent", "torrents"),
         };
         return count == 1 ? $"1 {one}" : $"{count} {many}";
@@ -306,9 +330,9 @@ public sealed class BulkOperation
             BulkAction.DeleteFindings => new("Deleting", "Deleted", "Deleting"),
             BulkAction.RelinkFindings => new("Relinking", "Relinked", "Relinking"),
             BulkAction.RefreshAndRelink => new("Refreshing and relinking", "Refreshed and relinked", "Refresh and relink"),
-            BulkAction.DownloadFinds or BulkAction.WedgeDownloadFinds => new("Selecting", "Selected", "Selecting"),
-            BulkAction.DismissFinds => new("Dismissing", "Dismissed", "Dismissing"),
-            BulkAction.UndoDismissFinds => new("Putting back", "Put back", "Putting back"),
+            BulkAction.DownloadFinds or BulkAction.WedgeDownloadFinds or BulkAction.DownloadListItems or BulkAction.WedgeDownloadListItems => new("Selecting", "Selected", "Selecting"),
+            BulkAction.DismissFinds or BulkAction.DismissListItems => new("Dismissing", "Dismissed", "Dismissing"),
+            BulkAction.UndoDismissFinds or BulkAction.UndoDismissListItems => new("Putting back", "Put back", "Putting back"),
             BulkAction.SetSplitChoice => SplitChoices.Verbs(category),
             _ => new($"Setting the category to {category} for", $"Set the category to {category} for", "Setting the category"),
         };
