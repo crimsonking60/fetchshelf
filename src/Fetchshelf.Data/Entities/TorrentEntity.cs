@@ -96,6 +96,12 @@ public sealed class TorrentEntity
     public DateTimeOffset? CoverCheckedAt { get; set; }
 
     /// <summary>
+    /// The year the book was first published, set by hand on the Edit page: used in place of the looked-up one
+    /// (<see cref="BookLookupEntity.PublishedYear"/>), and kept through Refresh and later lookups. Null when not set.
+    /// </summary>
+    public int? EditedPublishedYear { get; set; }
+
+    /// <summary>
     /// For a book of a split collection: the collection's record, the one qBittorrent and MAM know. Null for any other
     /// record. A book's id is <see cref="Core.Organizer.CollectionBookId"/>'s.
     /// </summary>

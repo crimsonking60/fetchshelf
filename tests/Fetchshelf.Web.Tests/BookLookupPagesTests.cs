@@ -87,6 +87,23 @@ public sealed class BookLookupPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task TorrentPage_ShowsBothDescriptions_SayingWhichIsUsed()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config().Replace("metadata_lookups = 10", "metadata_lookups = 10\ndescription = \"lookup\"", StringComparison.Ordinal));
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, Hash, OrganizerTestSupport.BuildMetadata() with { Description = "<p>The uploader's notes.</p>" });
+        var found = Found(Hash, 1937);
+        found.Description = "In a hole in the ground there lived a hobbit.";
+        await AddLookupAsync(fixture, found);
+
+        var html = WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync($"/torrents/{Hash}"));
+
+        Assert.Contains("Hardcover's description, used in place of MAM's", html);
+        Assert.Contains("In a hole in the ground there lived a hobbit.", html);
+        Assert.Contains("MAM's description", html);
+        Assert.Contains("The uploader's notes.", html);
+    }
+
+    [Fact]
     public async Task TorrentPage_NotLookedUpYet_OrNotFound_SaysSo()
     {
         using var fixture = new FetchshelfWebAppFixture(Config());

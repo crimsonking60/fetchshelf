@@ -29,6 +29,11 @@ public sealed record AbsMetadata
     [JsonPropertyName("description")]
     public string? Description { get; init; }
 
+    /// <summary>The first published year, from the book lookups or set by hand; left out when there is none, so the year Audiobookshelf has stays.</summary>
+    [JsonPropertyName("publishedYear")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PublishedYear { get; init; }
+
     [JsonPropertyName("isbn")]
     public string? Isbn { get; init; }
 

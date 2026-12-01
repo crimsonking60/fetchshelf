@@ -3,6 +3,7 @@ using Fetchshelf.Clients.Covers;
 using Fetchshelf.Clients.Hardcover;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Core.Organizer;
+using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Entities;
 using Fetchshelf.Data.Organizer;
 using Microsoft.EntityFrameworkCore;
@@ -380,5 +381,55 @@ public sealed class BookLookupTests : IDisposable
         await BookLookupWriter.ForgetAsync(context, "hash");
 
         Assert.Equal(["other"], await context.BookLookups.Select(l => l.TorrentId).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Run_WhatIsFound_IsWrittenIntoTheMetadataFiles_AndAnIsbnFoundBringsTheCoverBack()
+    {
+        using var context = Context();
+        var library = new Library { LibraryDir = Path.Combine(_root, "library"), Category = "ebooks", Method = LibraryLinkMethod.Hardlink, MetadataOpf = true };
+        var torrent = await LinkedAsync(context, "hobbit", "The Hobbit", 1);
+        torrent.LibraryPath = Path.Combine(library.LibraryDir, "Tolkien", "The Hobbit");
+        torrent.CoverCheckedAt = Now;
+        await context.SaveChangesAsync();
+        Directory.CreateDirectory(torrent.LibraryPath);
+        var source = new FakeSource(_ => Found(1937) with { Isbn = "9780261102217", Description = "In a hole in the ground.", Genres = ["Fantasy"] });
+
+        await new BookLookupWriter(context, new BookLookupOptions(5, LookedUpDescription: true), source, new Clock(Now), libraries: [library]).RunAsync();
+
+        using (var json = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(torrent.LibraryPath, "metadata.json"))))
+        {
+            Assert.Equal("1937", json.RootElement.GetProperty("publishedYear").GetString());
+            Assert.Equal("In a hole in the ground.", json.RootElement.GetProperty("description").GetString());
+        }
+
+        Assert.Contains("<dc:date>1937</dc:date>", await File.ReadAllTextAsync(Path.Combine(torrent.LibraryPath, "metadata.opf")), StringComparison.Ordinal);
+        // An ebook found by its title, without an ISBN on MAM: its cover is looked for again, by the ISBN found.
+        Assert.Null((await context.Torrents.AsNoTracking().SingleAsync(t => t.Id == "hobbit")).CoverCheckedAt);
+    }
+
+    [Fact]
+    public async Task Run_NothingTheFilesUseChanged_LeavesTheFolderAlone_AsForAYearSetByHand()
+    {
+        using var context = Context();
+        var library = new Library { LibraryDir = Path.Combine(_root, "library"), Category = "ebooks", Method = LibraryLinkMethod.Hardlink };
+        var notFound = await LinkedAsync(context, "missing", "Missing", 1);
+        var edited = await LinkedAsync(context, "edited", "Edited", 2);
+        foreach (var torrent in new[] { notFound, edited })
+        {
+            torrent.LibraryPath = Path.Combine(library.LibraryDir, torrent.Id);
+            Directory.CreateDirectory(torrent.LibraryPath);
+        }
+
+        edited.EditedPublishedYear = 1950;
+        await context.SaveChangesAsync();
+        var source = new FakeSource(book => book.Title == "Edited" ? Found(1937) : null);
+
+        await new BookLookupWriter(context, new BookLookupOptions(5), source, new Clock(Now), libraries: [library]).RunAsync();
+
+        // Not found, or found with a year the one set by hand comes before: the files would be as they are.
+        Assert.Empty(Directory.GetFiles(notFound.LibraryPath!));
+        Assert.Empty(Directory.GetFiles(edited.LibraryPath!));
+        Assert.Equal(1937, (await context.BookLookups.AsNoTracking().SingleAsync(l => l.TorrentId == "edited")).PublishedYear);
     }
 }

@@ -177,6 +177,10 @@
     {
         <h3>Looked up</h3>
         <div id="book-lookup">
+        @if (Model.EditedYear is { } editedYear)
+        {
+            <p id="edited-year">First published @editedYear, set by hand on the Edit page: it is used in place of any year a lookup finds.</p>
+        }
         @if (Model.Lookup is not { } lookup)
         {
             <p class="muted">Not looked up yet: the Link job looks books up at Hardcover and Open Library, newest first, <code>metadata_lookups</code> a run.</p>
@@ -223,6 +227,20 @@
                     <li>An anthology or omnibus, as @lookup.Source marks it</li>
                 }
             </ul>
+            @if (!string.IsNullOrWhiteSpace(lookup.Description))
+            {
+                <details id="lookup-description">
+                    <summary>@lookup.Source's description@(Model.UsesLookedUpDescription ? ", used in place of MAM's" : ", not used (description = \"mam\")")</summary>
+                    <p class="details-full">@Fetchshelf.Core.Metadata.DescriptionText.From(lookup.Description)</p>
+                </details>
+                @if (Model.Torrent?.Metadata.Description is { Length: > 0 } mamDescription)
+                {
+                    <details id="mam-description">
+                        <summary>MAM's description</summary>
+                        <p class="details-full">@Fetchshelf.Core.Metadata.DescriptionText.From(mamDescription)</p>
+                    </details>
+                }
+            }
             @for (var i = 0; i < Model.SeriesSuggestionsFound.Count; i++)
             {
                 var suggestion = Model.SeriesSuggestionsFound[i];

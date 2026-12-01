@@ -91,6 +91,44 @@ public partial class TorrentEditPageTests
         Assert.Equal(["m4b"], metadata.FileTypes);
     }
 
+    [Fact]
+    public async Task Post_FirstPublishedAlone_KeepsTheYear_WithoutMakingMamsDetailsHandEdited()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", OrganizerTestSupport.BuildMetadata("Original Title"));
+        var client = fixture.CreateClient();
+        var token = ExtractAntiforgeryToken(await (await client.GetAsync("/torrents/hash1/edit")).Content.ReadAsStringAsync());
+        var form = EditForm(token, "Original Title", "Brandon Sanderson");
+        var fields = (await form.ReadAsStringAsync()) + "&FirstPublished=1937";
+
+        (await client.PostAsync("/torrents/hash1/edit", new StringContent(fields, System.Text.Encoding.UTF8, "application/x-www-form-urlencoded"))).EnsureSuccessStatusCode();
+
+        Assert.Equal(MetadataSource.Mam, (await StoredMetadataAsync(fixture, "hash1")).MetadataSource);
+        Assert.Equal(1937, await EditedYearAsync(fixture, "hash1"));
+        Assert.Contains("value=\"1937\"", await client.GetStringAsync("/torrents/hash1/edit"));
+        Assert.Contains("First published 1937, set by hand on the Edit page", await client.GetStringAsync("/torrents/hash1"));
+    }
+
+    [Fact]
+    public async Task Post_FirstPublishedNotAYear_SaysSo_AndSavesNothing()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", OrganizerTestSupport.BuildMetadata("Original Title"));
+        var client = fixture.CreateClient();
+
+        var response = await PostEditAsync(client, "hash1", ("FirstPublished", "30000"));
+
+        Assert.Contains("First published must be a year from 1 to", await response.Content.ReadAsStringAsync());
+        Assert.Equal("Original Title", (await StoredMetadataAsync(fixture, "hash1")).Title);
+        Assert.Null(await EditedYearAsync(fixture, "hash1"));
+    }
+
+    private static async Task<int?> EditedYearAsync(FetchshelfWebAppFixture fixture, string hash)
+    {
+        using var scope = fixture.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().Torrents.SingleAsync(t => t.Id == hash)).EditedPublishedYear;
+    }
+
     private static async Task SeedNoAuthorLinkErrorAsync(FetchshelfWebAppFixture fixture, string hash)
     {
         using var scope = fixture.CreateScope();

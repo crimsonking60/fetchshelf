@@ -13,9 +13,14 @@ public static class LibraryMetadataJsonBuilder
     };
 
     /// <param name="mamGenreNames">`genres = true`: the genres by MAM's names, with Fiction or Nonfiction (<see cref="BuildGenres"/>).</param>
-    public static string Build(TorrentMetadata metadata, bool mamGenreNames = false)
+    /// <param name="lookedUp">
+    /// What the book lookups found: the first published year as <c>publishedYear</c>, the description in place of MAM's
+    /// when there is one, and with <paramref name="mamGenreNames"/> the genres after MAM's.
+    /// </param>
+    public static string Build(TorrentMetadata metadata, bool mamGenreNames = false, LookedUpDetails? lookedUp = null)
     {
         var (title, subtitle) = SplitTitle(metadata.Title);
+        lookedUp ??= LookedUpDetails.None;
 
         var document = new MetadataJsonDocument
         {
@@ -24,11 +29,12 @@ public static class LibraryMetadataJsonBuilder
             Series = metadata.Series.Select(FormatSeriesDisplay).ToList(),
             Title = title,
             Subtitle = subtitle,
-            Description = metadata.Description,
+            Description = lookedUp.Description ?? metadata.Description,
+            PublishedYear = PublishedYearText(lookedUp.PublishedYear),
             Isbn = metadata.Isbn,
             Asin = metadata.Asin,
             Tags = metadata.Flags.HasFlag(BookFlags.Lgbt) ? ["LGBT"] : [],
-            Genres = BuildGenres(metadata, mamGenreNames),
+            Genres = BuildGenres(metadata, mamGenreNames, lookedUp.Genres),
             Language = LanguageNameResolver.DisplayName(metadata.Language),
             Explicit = metadata.Flags.HasFlag(BookFlags.Explicit),
             Abridged = metadata.Flags.HasFlag(BookFlags.Abridged),
@@ -42,9 +48,11 @@ public static class LibraryMetadataJsonBuilder
     /// <remarks>
     /// With <paramref name="mamGenreNames"/> (`genres = true`) the genres have MAM's names (<see cref="GenreLabels"/>), such
     /// as "Politics/Sociology", and the main category is one more genre, "Fiction" or "Nonfiction"; without it they keep
-    /// the short names they always had, such as "Politics", and the main category is left out.
+    /// the short names they always had, such as "Politics", and the main category is left out. The looked-up genres
+    /// (<paramref name="lookedUpGenres"/>) follow MAM's with <paramref name="mamGenreNames"/> only: without it the genres
+    /// stay as they always were.
     /// </remarks>
-    public static IReadOnlyList<string> BuildGenres(TorrentMetadata metadata, bool mamGenreNames = false)
+    public static IReadOnlyList<string> BuildGenres(TorrentMetadata metadata, bool mamGenreNames = false, IReadOnlyList<string>? lookedUpGenres = null)
     {
         var genres = new List<string> { LegacyCategoryDisplay.DisplayName(metadata.LegacyCategory) };
         var genreCategories = metadata.GenreCategories ?? new HashSet<GenreCategory>();
@@ -56,14 +64,18 @@ public static class LibraryMetadataJsonBuilder
             }
 
             genres.AddRange(genreCategories.Select(GenreLabels.Label));
+            genres.AddRange(lookedUpGenres ?? []);
         }
         else
         {
             genres.AddRange(genreCategories.Select(GenreCategoryDisplay.DisplayName));
         }
 
-        return genres.Distinct(StringComparer.Ordinal).ToList();
+        return genres.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
+
+    /// <summary>A year as Audiobookshelf's <c>publishedYear</c> holds it, a string such as <c>"1983"</c>.</summary>
+    public static string? PublishedYearText(int? year) => year?.ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>The series' entry numbers formatted as a display string (e.g. "1, 2"), or null when
     /// the series has no entries - shared with the Audiobookshelf client's `sequence` field.</summary>
@@ -109,6 +121,9 @@ public sealed record MetadataJsonDocument
     public string? Subtitle { get; init; }
 
     public string? Description { get; init; }
+
+    /// <summary>The first published year, from the book lookups or set by hand.</summary>
+    public string? PublishedYear { get; init; }
 
     public string? Isbn { get; init; }
 

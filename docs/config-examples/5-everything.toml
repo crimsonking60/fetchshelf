@@ -52,6 +52,8 @@ covers = 20           # covers per Link run, 0 to 100 (0, the default, writes no
                       # Its old name, covers_from_mam, still works, with a warning to rename it
 metadata_lookups = 10 # books per Link run looked up at Hardcover (with [hardcover]) and Open Library for their first
                       # published year and more, 0 to 100 (0, the default, looks up none, so nothing is sent)
+description = "lookup" # the looked-up description in metadata files, Audiobookshelf, OPDS and the Books page, MAM's
+                       # when none was found; "mam", the default, always MAM's
 metrics = false       # serve Prometheus metrics at /metrics
 genres = true         # MAM's genres and fiction/nonfiction: libraries by genre, and genre filters on the pages; default false
 

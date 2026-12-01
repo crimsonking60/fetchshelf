@@ -281,6 +281,19 @@ public sealed class ConfigLoaderTests : IDisposable
     }
 
     [Fact]
+    public void Load_Description_MamByDefault_LookupWhenSet_AndAnythingElseRefused()
+    {
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\n");
+        Assert.False(ConfigLoader.Load(ConfigPath).LookedUpDescription);
+
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\ndescription = \"lookup\"\n");
+        Assert.True(ConfigLoader.Load(ConfigPath).LookedUpDescription);
+
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\ndescription = \"hardcover\"\n");
+        Assert.Contains("'description' must be \"mam\" or \"lookup\"", Assert.Throws<ConfigurationException>(() => ConfigLoader.Load(ConfigPath)).Message);
+    }
+
+    [Fact]
     public void Load_MetadataLookups_ZeroByDefault()
     {
         File.WriteAllText(ConfigPath, "mam_id = \"\"\n");

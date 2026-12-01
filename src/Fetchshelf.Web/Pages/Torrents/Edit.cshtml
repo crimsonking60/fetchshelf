@@ -31,6 +31,18 @@ else if (Model.Suggestions.Count > 0)
     <label>Authors (one per line) <textarea asp-for="Input.Authors"></textarea></label>
     <label>Narrators (one per line) <textarea asp-for="Input.Narrators"></textarea></label>
     <label>Series (one per line, "Name #entries") <textarea asp-for="Input.Series"></textarea></label>
+    <label>First published
+        <input type="number" name="FirstPublished" id="edit-first-published" value="@Model.FirstPublished" min="1" max="@Model.LatestYear" inputmode="numeric" />
+    </label>
+    @if (Model.YearError is { } yearError)
+    {
+        <p class="notice error" role="alert" id="first-published-error">@yearError</p>
+    }
+    <p class="edit-note muted" id="first-published-note">
+        A year set here is used in place of the one the book lookups find@(Model.LookedUpYear is { } found ? $" ({found})" : ""), and is kept
+        through Refresh and later lookups. Empty, the looked-up year is used. It sorts the Books page, and reaches
+        metadata.json, metadata.opf and Audiobookshelf at the next relink.
+    </p>
 
     <label>Language
         <select asp-for="Input.Language" asp-items="Html.GetEnumSelectList<Fetchshelf.Core.Metadata.Language>()"></select>

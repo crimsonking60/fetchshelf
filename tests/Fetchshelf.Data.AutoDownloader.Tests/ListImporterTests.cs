@@ -320,6 +320,43 @@ public sealed class ListImporterTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_BookInTheLibraryUnderAnotherTitle_IsExisting_ByTheIsbnItsLookupFound()
+    {
+        var harness = CreateHarness(_ => EmptyResultJson);
+        var metadata = MamTorrentMapper.Map(SelectionTestSupport.BuildRecord(mamId: 5, title: "Der Wüstenplanet", authorName: "Frank Herbert")) with
+        {
+            MediaType = MediaType.Audiobook,
+            Isbn = null,
+        };
+        harness.Context.Torrents.Add(new TorrentEntity
+        {
+            Id = "hash1",
+            MamId = 5,
+            NormalizedTitleKey = TitleNormalizer.Normalize(metadata.Title),
+            Title = metadata.Title,
+            MetadataJson = TorrentMetadataSerializer.Serialize(metadata),
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+        // Found by its ASIN: that edition is the audiobook, and its ISBN is the book's.
+        harness.Context.BookLookups.Add(new BookLookupEntity
+        {
+            TorrentId = "hash1",
+            Source = "Hardcover",
+            MatchedBy = "asin",
+            Isbn = "9780441013593",
+            CheckedAt = DateTimeOffset.UtcNow,
+        });
+        await harness.Context.SaveChangesAsync();
+        harness.Books.Books = [Book(1, "Dune", "Frank Herbert", "9780441013593")];
+
+        await harness.RunAsync(Entry(grab: AudioOnly()));
+
+        var item = Item(harness, 1);
+        Assert.Equal((ListItemSideStatus.Existing, (long?)5), (item.AudioStatus, item.AudioMamId));
+        Assert.Empty(harness.Searches);
+    }
+
+    [Fact]
     public async Task RunAsync_BookNotFound_IsSearchedAgainOnlyAfterADay()
     {
         var harness = CreateHarness(_ => EmptyResultJson);

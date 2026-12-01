@@ -1,4 +1,7 @@
+using Fetchshelf.Core.Metadata;
+using Fetchshelf.Core.Organizer;
 using Fetchshelf.Data.Configuration;
+using Fetchshelf.Data.Entities;
 using Fetchshelf.Data.Organizer;
 using Microsoft.EntityFrameworkCore;
 
@@ -350,5 +353,39 @@ public sealed class CoverWriterTests : IDisposable
         Assert.Equal((0, 1, 1), (summary.FromFiles, summary.Fetched, summary.Waiting));
         Assert.Null(CheckedAt(context, 1));
         Assert.NotNull(CheckedAt(context, 2));
+    }
+
+    [Fact]
+    public async Task RunAsync_AnEbookWithoutAnIsbn_IsAskedForByTheIsbnALookupFound()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await SeedLinkedAsync(context, 1);
+        var torrent = await context.Torrents.SingleAsync();
+        torrent.MetadataJson = TorrentMetadataSerializer.Serialize(
+            TorrentMetadataSerializer.Deserialize(torrent.MetadataJson) with { MediaType = MediaType.Ebook, Isbn = null });
+        context.BookLookups.Add(new BookLookupEntity
+        {
+            TorrentId = torrent.Id,
+            Source = "Hardcover",
+            MatchedBy = "title",
+            Isbn = "9780261102217",
+            CheckedAt = DateTimeOffset.UtcNow,
+        });
+        await context.SaveChangesAsync();
+        var asked = new List<CoverQuery>();
+        var source = new QuerySource(asked);
+
+        await new CoverWriter(context, [BookLibrary], Options, source).RunAsync();
+
+        Assert.Equal("9780261102217", Assert.Single(asked).Isbn);
+    }
+
+    private sealed class QuerySource(List<CoverQuery> asked) : ICoverSource
+    {
+        public Task<CoverImage?> FetchAsync(CoverQuery torrent, CancellationToken cancellationToken = default)
+        {
+            asked.Add(torrent);
+            return Task.FromResult<CoverImage?>(null);
+        }
     }
 }

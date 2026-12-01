@@ -93,6 +93,19 @@ public sealed class FetchshelfSettings
     /// <summary>The highest `metadata_lookups`: the sources' limits are requests per minute.</summary>
     public const int MaxMetadataLookups = 100;
 
+    /// <summary>
+    /// `description`: whose description a book gets in `metadata.json`, `metadata.opf`, Audiobookshelf, OPDS and the Books
+    /// page: <c>"mam"</c> (the default), MAM's; <c>"lookup"</c>, the one the book lookups found, else MAM's.
+    /// </summary>
+    public string Description { get; set; } = DescriptionFromMam;
+
+    public const string DescriptionFromMam = "mam";
+    public const string DescriptionFromLookup = "lookup";
+
+    /// <summary>`description = "lookup"`.</summary>
+    [YamlIgnore]
+    public bool LookedUpDescription => Description == DescriptionFromLookup;
+
     /// <summary>What the configuration should change but still works with, such as an old setting name. Logged at start-up and shown by --check-config.</summary>
     [YamlIgnore]
     public List<string> Warnings { get; } = [];

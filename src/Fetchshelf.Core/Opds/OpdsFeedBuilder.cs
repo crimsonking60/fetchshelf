@@ -166,10 +166,11 @@ public static class OpdsFeedBuilder
             new XElement(Atom + "updated", Timestamp(book.AddedAt)),
             book.Authors.Select(author => new XElement(Atom + "author", new XElement(Atom + "name", author))),
             LanguageCodes.For(book.Language) is { } language ? new XElement(Dc + "language", language) : null,
+            book.PublishedYear is { } year ? new XElement(Dc + "issued", year.ToString("D4", CultureInfo.InvariantCulture)) : null,
             book.Genres.Select(genre => new XElement(Atom + "category", new XAttribute("term", genre), new XAttribute("label", genre))));
 
         // OPDS 1.2 has no series field, so the series go at the top of the description, where every reader shows them.
-        // The description is MAM's HTML, sent as plain text, since readers differ in how much HTML they show.
+        // The description is MAM's HTML (or the looked-up one, with `description = "lookup"`), sent as plain text, since readers differ in how much HTML they show.
         var seriesLines = book.Series.Select(series => series.Entry is null ? series.Name : $"{series.Name} #{series.Entry}").ToList();
         var text = string.Join("\n\n", new[] { string.Join("\n", seriesLines), DescriptionText.From(book.Description) }.Where(part => !string.IsNullOrEmpty(part)));
         if (text.Length > 0)
