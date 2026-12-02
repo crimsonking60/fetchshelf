@@ -79,7 +79,7 @@ public sealed record SearchSchedule(
         FetchshelfDbContext dbContext, FetchshelfSettings settings, FollowSettings follow, IJobRegistry jobRegistry, DateTimeOffset now)
     {
         var all = await dbContext.Follows.AsNoTracking().ToListAsync();
-        var queue = FollowQueue.Order(all);
+        var queue = FollowQueue.Order(all, follow, now, await FollowQueries.WithFindsToSelectAsync(dbContext, FollowQueries.WantedSides(follow.Grab)));
         var dueAt = queue.Select(f => FollowQueue.DueAt(f, follow)).ToList();
         var (nextRun, interval) = Timer(jobRegistry, JobNames.Follow, follow.SearchInterval ?? settings.SearchInterval, now);
         var estimates = SearchForecast.Estimate(dueAt, nextRun, interval, follow.SearchesPerRun);

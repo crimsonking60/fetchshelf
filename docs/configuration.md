@@ -912,8 +912,9 @@ categories = { ebook = false }
 
 What each run does:
 
-1. **Picks the follows that are due**: those not searched within `search_again_after` hours, the
-   longest-waiting first, up to `searches_per_run`. Ignored series are never searched.
+1. **Picks the follows that are due**: those not searched within `search_again_after` hours, up to
+   `searches_per_run`. Those on Auto with finds to look at go first, as their search downloads them (finds that
+   aren't free don't count); then the longest-waiting. Ignored series are never searched.
 2. **Searches MAM** for each, in the series (or author) field, newest first, in the languages and main
    categories the `grab` blocks allow. The first search of a series or author reads every result, up to 10,000
    torrents, 1,000 to a request, and so does one every 30 days after that. The searches in between read 100 to a

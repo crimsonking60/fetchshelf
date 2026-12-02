@@ -1699,7 +1699,9 @@ how many books the rest came to, and how many of those were new.
 Each run searches at most `searches_per_run` series or authors (10 by default), each search one or more
 requests to MAM: the first search, and one every 30 days, reads every page of results (up to 100). It searches each series or author
 at most once every `search_again_after` hours (24); the **Following** page and each series' or author's own
-page show when it was last searched and when it will be searched again at the earliest. The Follow job's history
+page show when it was last searched and when it will be searched again at the earliest. Of the series and authors that
+are due, those on *Auto* with finds to look at are searched first, as that search downloads them; then the ones
+waiting longest. The Follow job's history
 on the Jobs page shows what is coming up: which series and authors the next run searches, how many come due on
 each day after that and the run expected to have searched them, and the ones searched last. Fifty series on the page are then each searched once a day,
 in five runs. This keeps the number of requests to MAM low. Use

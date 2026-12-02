@@ -4,8 +4,9 @@ using Fetchshelf.Data.Entities;
 namespace Fetchshelf.Data.AutoDownloader;
 
 /// <summary>
-/// The follows the Follow job searches, in the order it takes them: every series and author not ignored; never searched
-/// first, then the longest ago. The job takes its due follows from here, and the pages what it will search and when.
+/// The follows the Follow job searches, in the order it takes them: every series and author not ignored. First the due
+/// ones on Auto with finds to look at, as their search downloads them; then the rest, never searched first, then the
+/// longest ago. The job takes its due follows from here, and the pages what it will search and when.
 /// </summary>
 public static class FollowQueue
 {
@@ -17,6 +18,13 @@ public static class FollowQueue
         DueAt(follow, settings) is not { } due || due <= now;
 
     /// <summary>The follows the job searches, in its order, from all of them.</summary>
-    public static List<FollowEntity> Order(IEnumerable<FollowEntity> follows) =>
-        [.. follows.Where(f => f.Mode != FollowMode.Ignore).OrderBy(f => f.LastSearchedAt ?? DateTimeOffset.MinValue).ThenBy(f => f.Id)];
+    /// <param name="withFindsToLookAt">
+    /// The follows with finds to look at that a search would select (<see cref="FollowQueries.WithFindsToSelectAsync"/>).
+    /// </param>
+    public static List<FollowEntity> Order(
+        IEnumerable<FollowEntity> follows, FollowSettings settings, DateTimeOffset now, IReadOnlySet<int> withFindsToLookAt) =>
+        [.. follows.Where(f => f.Mode != FollowMode.Ignore)
+            .OrderBy(f => f.Mode == FollowMode.Download && withFindsToLookAt.Contains(f.Id) && IsDue(f, settings, now) ? 0 : 1)
+            .ThenBy(f => f.LastSearchedAt ?? DateTimeOffset.MinValue)
+            .ThenBy(f => f.Id)];
 }

@@ -104,7 +104,8 @@ public sealed class FollowRunner(
         var now = _time.GetUtcNow();
 
         // A few hundred rows at most; DateTimeOffset comparisons don't translate to SQLite anyway.
-        var queue = FollowQueue.Order(await dbContext.Follows.ToListAsync(cancellationToken));
+        var withFindsToSelect = await FollowQueries.WithFindsToSelectAsync(dbContext, FollowQueries.WantedSides(settings.Grab), cancellationToken);
+        var queue = FollowQueue.Order(await dbContext.Follows.ToListAsync(cancellationToken), settings, now, withFindsToSelect);
         var due = queue.TakeWhile(f => FollowQueue.IsDue(f, settings, now)).Take(settings.SearchesPerRun).ToList();
         if (_dryRun)
         {

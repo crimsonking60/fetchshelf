@@ -82,6 +82,20 @@ public static class FollowQueries
          select find.Id).CountAsync(cancellationToken);
 
     /// <summary>
+    /// The follows on Auto with new finds to look at, in a format a grab block takes and the follow looks for: their next
+    /// search selects them, so the Follow job takes them first (<see cref="FollowQueue.Order"/>). Not-free finds don't
+    /// count, as a search leaves them as they are while no block's cost accepts them.
+    /// </summary>
+    public static async Task<IReadOnlySet<int>> WithFindsToSelectAsync(
+        FetchshelfDbContext dbContext, IReadOnlySet<string> wantedSides, CancellationToken cancellationToken = default) =>
+        (await (from find in dbContext.FollowFinds
+                join follow in dbContext.Follows on find.FollowId equals follow.Id
+                where follow.Mode == FollowMode.Download && find.Status == FollowFindStatus.New
+                    && wantedSides.Contains(find.MediaSide) && (follow.Formats == FollowFormats.Both || find.MediaSide == (follow.Formats == FollowFormats.Audiobooks ? "Audio" : "Ebook"))
+                select follow.Id).Distinct().ToListAsync(cancellationToken))
+        .ToHashSet();
+
+    /// <summary>
     /// Every followed series and author (not ignored ones), with its finds counted by state in the database, so the
     /// overview doesn't read the finds themselves.
     /// </summary>
