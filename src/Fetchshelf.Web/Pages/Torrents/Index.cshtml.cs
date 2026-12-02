@@ -392,7 +392,7 @@ public class IndexModel(
         var rows = ordered.Select(t => LibraryExportRow.From(
             t,
             metadataById.GetValueOrDefault(t.Id) ?? TorrentMetadataSerializer.Deserialize(t.MetadataJson),
-            TorrentListFilters.StatusValue(TorrentListFilters.StatusOf(t)),
+            TorrentListFilters.StatusValue(TorrentListFilters.StatusOf(t, collectionsWithLinkedBooks)),
             linkedAt.TryGetValue(t.Id, out var linked) ? linked : null));
 
         var fileName = $"fetchshelf-torrents-{DateTime.UtcNow:yyyyMMdd-HHmmss}.{(json ? "json" : "csv")}";
@@ -421,6 +421,9 @@ public class IndexModel(
             .ToList();
     }
 
+    /// <summary>The collections linked as their books with a book still linked, read by <see cref="FilterAsync"/>.</summary>
+    private IReadOnlySet<string> collectionsWithLinkedBooks = new HashSet<string>();
+
     /// <summary>
     /// The torrents the search and filters let through, in the chosen order, with the metadata read for the search
     /// (by torrent id) so no row's JSON is read twice. Also fills in the filter choices and <see cref="TotalCount"/>.
@@ -433,6 +436,7 @@ public class IndexModel(
         // against the serialized metadata. This app's realistic data volume (a self-hosted single-user library) makes
         // that an acceptable trade-off.
         var torrents = dbContext.Torrents.AsNoTracking();
+        collectionsWithLinkedBooks = await TorrentListFilters.CollectionsWithLinkedBooksAsync(torrents, HttpContext.RequestAborted);
 
         // The value in use stays a choice even when no torrent has it any more, so the dropdown still shows it.
         LibraryOptions = Distinct((await torrents.Select(t => t.LinkerName).Distinct().ToListAsync()).Append(Library));
@@ -526,7 +530,7 @@ public class IndexModel(
         // The metadata read for the search is kept for the rows shown, so no row's JSON is read twice.
         var metadataById = new Dictionary<string, TorrentMetadata>();
         var matched = (await torrents.ToListAsync())
-            .Where(t => TorrentListFilters.MatchesStatus(t, Status))
+            .Where(t => TorrentListFilters.MatchesStatus(t, Status, collectionsWithLinkedBooks))
             .Where(t => TorrentListFilters.MatchesProblem(t, Problem, formatPreferenceLists))
             .Where(t => string.IsNullOrWhiteSpace(Q) || TorrentSearchMatcher.Matches(metadataById[t.Id] = TorrentMetadataSerializer.Deserialize(t.MetadataJson), Q))
             .ToList();

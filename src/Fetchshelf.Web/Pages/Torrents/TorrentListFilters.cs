@@ -2,6 +2,7 @@ using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Organizer;
 using Fetchshelf.Data.Entities;
 using Fetchshelf.Data.Organizer;
+using Microsoft.EntityFrameworkCore;
 
 namespace Fetchshelf.Web.Pages.Torrents;
 
@@ -97,11 +98,16 @@ public static class TorrentListFilters
 
     /// <summary>
     /// A torrent with a library folder counts as linked whatever its markers say, since its files are in the library.
-    /// One without is a metadata-only record, unlinked by the user, replaced by a better copy, or still waiting.
+    /// A collection linked as its books has no folder of its own: it counts as linked while one of its books is, and as
+    /// unlinked once none is. Any other torrent without a folder is a metadata-only record, unlinked by the user,
+    /// replaced by a better copy, or still waiting.
     /// </summary>
-    public static TorrentLinkStatus StatusOf(TorrentEntity torrent) =>
+    /// <param name="collectionsWithLinkedBooks">The ids of the collections with a book still linked.</param>
+    public static TorrentLinkStatus StatusOf(TorrentEntity torrent, IReadOnlySet<string> collectionsWithLinkedBooks) =>
         MetadataOnlyTorrentId.IsMetadataOnly(torrent.Id) ? TorrentLinkStatus.MetadataOnly
         : torrent.LibraryPath is not null ? TorrentLinkStatus.Linked
+        : torrent.CollectionBookCount is > 0
+            ? collectionsWithLinkedBooks.Contains(torrent.Id) ? TorrentLinkStatus.Linked : TorrentLinkStatus.Unlinked
         : torrent.UnlinkedAt is not null ? TorrentLinkStatus.Unlinked
         : torrent.ReplacedWithTorrentId is not null ? TorrentLinkStatus.Replaced
         : TorrentLinkStatus.Waiting;
@@ -116,16 +122,25 @@ public static class TorrentListFilters
         _ => "metadata-only",
     };
 
-    public static bool MatchesStatus(TorrentEntity torrent, string? status) => status switch
+    /// <param name="collectionsWithLinkedBooks">As <see cref="StatusOf"/> takes it.</param>
+    public static bool MatchesStatus(TorrentEntity torrent, string? status, IReadOnlySet<string> collectionsWithLinkedBooks) => status switch
     {
-        "linked" => StatusOf(torrent) == TorrentLinkStatus.Linked,
-        "not-linked" => StatusOf(torrent) != TorrentLinkStatus.Linked,
-        "waiting" => StatusOf(torrent) == TorrentLinkStatus.Waiting,
-        "replaced" => StatusOf(torrent) == TorrentLinkStatus.Replaced,
-        "unlinked" => StatusOf(torrent) == TorrentLinkStatus.Unlinked,
-        "metadata-only" => StatusOf(torrent) == TorrentLinkStatus.MetadataOnly,
+        "linked" => StatusOf(torrent, collectionsWithLinkedBooks) == TorrentLinkStatus.Linked,
+        "not-linked" => StatusOf(torrent, collectionsWithLinkedBooks) != TorrentLinkStatus.Linked,
+        "waiting" => StatusOf(torrent, collectionsWithLinkedBooks) == TorrentLinkStatus.Waiting,
+        "replaced" => StatusOf(torrent, collectionsWithLinkedBooks) == TorrentLinkStatus.Replaced,
+        "unlinked" => StatusOf(torrent, collectionsWithLinkedBooks) == TorrentLinkStatus.Unlinked,
+        "metadata-only" => StatusOf(torrent, collectionsWithLinkedBooks) == TorrentLinkStatus.MetadataOnly,
         _ => true,
     };
+
+    /// <summary>The ids of the collections linked as their books with a book still linked, for <see cref="StatusOf"/>.</summary>
+    public static async Task<IReadOnlySet<string>> CollectionsWithLinkedBooksAsync(IQueryable<TorrentEntity> torrents, CancellationToken cancellationToken) =>
+        (await torrents.Where(t => t.CollectionTorrentId != null && t.LibraryPath != null)
+            .Select(t => t.CollectionTorrentId!)
+            .Distinct()
+            .ToListAsync(cancellationToken))
+        .ToHashSet(StringComparer.Ordinal);
 
     /// <param name="preferenceLists">The format lists, which "could be upgraded" ranks copies by.</param>
     public static bool MatchesProblem(TorrentEntity torrent, string? problem, FormatPreferenceLists preferenceLists) => problem switch
