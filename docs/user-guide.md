@@ -1697,7 +1697,8 @@ searched, the log says how many torrents MAM returned, how many of them were alr
 how many books the rest came to, and how many of those were new.
 
 Each run searches at most `searches_per_run` series or authors (10 by default), each search one or more
-requests to MAM: the first search, and one every 30 days, reads every page of results (up to 100). It searches each series or author
+requests to MAM: the first search, one every 30 days, and the next one after a series or author is put on *Auto*
+(so it selects what it found to look at before), reads every page of results (up to 100). It searches each series or author
 at most once every `search_again_after` hours (24); the **Following** page and each series' or author's own
 page show when it was last searched and when it will be searched again at the earliest. Of the series and authors that
 are due, those on *Auto* with finds to look at are searched first, as that search downloads them; then the ones

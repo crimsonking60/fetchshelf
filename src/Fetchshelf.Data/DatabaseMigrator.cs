@@ -31,7 +31,7 @@ public static class DatabaseMigrator
     /// its own table and leaves <c>user_version</c> alone, so it numbers the changes to stored values that a schema
     /// migration can't make, because they need application code (such as recomputing title keys).
     /// </summary>
-    public const int CurrentDataVersion = 7;
+    public const int CurrentDataVersion = 8;
 
     private static void ApplyDataUpgrades(FetchshelfDbContext dbContext, Action<string> log)
     {
@@ -110,6 +110,19 @@ public static class DatabaseMigrator
             if (forgotten > 0)
             {
                 log($"{forgotten} books with an unlikely first published year are looked up again");
+            }
+        }
+
+        if (version < 8)
+        {
+            // Version 8: a follow put on Auto reads every page at its next search, to select what it found to look at
+            // before. Those on Auto with finds to look at already get that read now.
+            var (download, found) = ((int)FollowMode.Download, (int)FollowFindStatus.New);
+            var reread = dbContext.Database.ExecuteSql(
+                $"UPDATE Follows SET FullySearchedAt = NULL WHERE Mode = {download} AND FullySearchedAt IS NOT NULL AND EXISTS (SELECT 1 FROM FollowFinds WHERE FollowFinds.FollowId = Follows.Id AND FollowFinds.Status = {found});");
+            if (reread > 0)
+            {
+                log($"{reread} followed series and authors on Auto read every page at their next search, to select what they found to look at");
             }
         }
 
