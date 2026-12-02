@@ -37,7 +37,7 @@ public static class ListLibraryMatcher
                 continue;
             }
 
-            if (Fuzz.Ratio(title, candidateTitle) < TitleScoreThreshold)
+            if (TitleScore(title, candidateTitle) < TitleScoreThreshold)
             {
                 continue;
             }
@@ -53,5 +53,20 @@ public static class ListLibraryMatcher
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// How close a candidate's title is to a list's title, 0 to 100. A list title with a colon also scores its part
+    /// before the colon, and the higher score counts: lists often give a subtitle that an upload leaves out, as in
+    /// "Good Omens: The Nice and Accurate Prophecies of Agnes Nutter, Witch" and an upload called "Good Omens". The
+    /// candidate's title is always taken whole, so "Mistborn: The Final Empire" doesn't match "Mistborn: Secret History".
+    /// </summary>
+    public static int TitleScore(string listTitle, string candidateTitle)
+    {
+        var score = Fuzz.Ratio(listTitle, candidateTitle);
+        var colon = listTitle.IndexOf(':');
+        return colon > 0 && listTitle[..colon].Trim() is { Length: > 0 } mainTitle
+            ? Math.Max(score, Fuzz.Ratio(mainTitle, candidateTitle))
+            : score;
     }
 }

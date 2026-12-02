@@ -91,7 +91,7 @@ public static class ListCandidateRanker
 
     private static int Score(TorrentMetadata metadata, string title, IReadOnlyList<string> authors, (string Name, double Number)? series)
     {
-        var titleScore = Fuzz.Ratio(title, metadata.Title);
+        var titleScore = ListLibraryMatcher.TitleScore(title, metadata.Title);
 
         var authorScore = metadata.Authors.Count == 0 || authors.Count == 0
             ? 0
