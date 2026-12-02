@@ -195,6 +195,58 @@ public sealed class DataUpgradeTests : IDisposable
     }
 
     [Fact]
+    public void Migrate_DatabaseAtDataVersion7_HasFollowsOnAutoWithFindsToLookAtReadEveryPage()
+    {
+        var fully = DateTimeOffset.UtcNow.AddDays(-3);
+        using (var old = CreateContext())
+        {
+            DatabaseMigrator.Migrate(old);
+            foreach (var (name, mode) in new[] { ("Auto With A Find", FollowMode.Download), ("Auto Without", FollowMode.Download), ("Watched With A Find", FollowMode.Watch) })
+            {
+                old.Follows.Add(new FollowEntity
+                {
+                    Kind = FollowKind.Author,
+                    NameKey = name,
+                    DisplayName = name,
+                    Mode = mode,
+                    CreatedAt = fully,
+                    LastSearchedAt = fully,
+                    FullySearchedAt = fully,
+                });
+            }
+
+            old.SaveChanges();
+            foreach (var (follow, mamId) in old.Follows.Where(f => f.DisplayName.EndsWith("With A Find")).Select(f => f.Id).AsEnumerable().Select((id, i) => (id, (long)i + 1)))
+            {
+                old.FollowFinds.Add(new FollowFindEntity
+                {
+                    FollowId = follow,
+                    MamId = mamId,
+                    Title = "A Book",
+                    MediaSide = "Audio",
+                    Status = FollowFindStatus.New,
+                    FoundAt = fully,
+                    StatusAt = fully,
+                });
+            }
+
+            old.SaveChanges();
+            old.Database.ExecuteSqlRaw("PRAGMA user_version = 7;");
+        }
+
+        var messages = new List<string>();
+        using var context = CreateContext();
+        DatabaseMigrator.Migrate(context, log: messages.Add);
+
+        var fullySearched = context.Follows.AsNoTracking().ToDictionary(f => f.DisplayName, f => f.FullySearchedAt);
+        Assert.Null(fullySearched["Auto With A Find"]);
+        Assert.Equal(fully, fullySearched["Auto Without"]);
+        Assert.Equal(fully, fullySearched["Watched With A Find"]);
+        Assert.Contains("1 followed series and authors on Auto read every page at their next search, to select what they found to look at", messages);
+        Assert.Equal(DatabaseMigrator.CurrentDataVersion, DatabaseMigrator.ReadDataVersion(context));
+    }
+
+    [Fact]
     public void Migrate_DatabaseAtDataVersion5_MarksListBooksHadInTheirPreferredFormatDone()
     {
         using (var old = CreateContext())

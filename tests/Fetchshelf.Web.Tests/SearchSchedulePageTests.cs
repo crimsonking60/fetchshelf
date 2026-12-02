@@ -130,6 +130,55 @@ public class SearchSchedulePageTests
     }
 
     [Fact]
+    public async Task Schedule_ForFollow_PutsFirstTheFollowsOnAutoWithFindsToLookAt_DueByTheNextRun()
+    {
+        using var fixture = new FetchshelfWebAppFixture("mam_id = \"\"\nsearch_interval = 0\n\n[follow]\n\n[[follow.grab]]\ncost = \"free\"\n");
+        using (var seed = fixture.CreateScope())
+        {
+            var dbContext = seed.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            FollowEntity Follow(string name, DateTimeOffset searched) => new()
+            {
+                Kind = FollowKind.Series,
+                NameKey = name.ToLowerInvariant(),
+                DisplayName = name,
+                Mode = FollowMode.Download,
+                CreatedAt = Now.AddDays(-30),
+                LastSearchedAt = searched,
+            };
+            // Due an hour from now, before the next run, with a find to look at.
+            var withFind = Follow("With A Find", Now.AddHours(-23));
+            dbContext.Follows.AddRange(Follow("Long Ago", Now.AddDays(-3)), withFind);
+            await dbContext.SaveChangesAsync();
+            dbContext.FollowFinds.Add(new FollowFindEntity
+            {
+                FollowId = withFind.Id,
+                MamId = 1,
+                Title = "A Book",
+                MediaSide = "Audio",
+                Status = FollowFindStatus.New,
+                FoundAt = Now.AddDays(-5),
+                StatusAt = Now.AddDays(-5),
+            });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var registry = new JobRegistry();
+        registry.Register(JobNames.Follow, _ => Task.CompletedTask);
+        registry.SetNextScheduledRun(JobNames.Follow, Now.AddHours(2));
+        var settings = new FetchshelfSettings
+        {
+            Follow = new FollowSettings { SearchInterval = 360, SearchesPerRun = 1, Grab = [new GrabEntry { Cost = ConfiguredCost.Free }] },
+        };
+        using var scope = fixture.CreateScope();
+        var schedule = await SearchSchedule.ForAsync(
+            JobNames.Follow, scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>(), settings,
+            scope.ServiceProvider.GetRequiredService<FormatPreferenceLists>(), registry, Now);
+
+        Assert.NotNull(schedule);
+        Assert.Equal(["With A Find"], schedule.NextRunItems.Select(i => i.Name));
+    }
+
+    [Fact]
     public async Task TorrentPage_SaysWhenTheUpgradeJobLastSearched_AndWhenItIsDueAgain()
     {
         using var fixture = new FetchshelfWebAppFixture(UpgradeConfig);

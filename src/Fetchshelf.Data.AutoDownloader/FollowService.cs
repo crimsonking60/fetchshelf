@@ -234,6 +234,13 @@ public sealed class FollowService(
         }
         else if (mode is { } newMode)
         {
+            if (newMode == FollowMode.Download && follow.Mode != FollowMode.Download)
+            {
+                // Put on Auto: its next search reads every page, so it sees again what it found to look at before, and
+                // selects it. A search in between reads only what was uploaded since the last one.
+                follow.FullySearchedAt = null;
+            }
+
             follow.Mode = newMode;
         }
 

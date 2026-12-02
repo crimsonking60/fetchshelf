@@ -917,7 +917,8 @@ What each run does:
    aren't free don't count); then the longest-waiting. Ignored series are never searched.
 2. **Searches MAM** for each, in the series (or author) field, newest first, in the languages and main
    categories the `grab` blocks allow. The first search of a series or author reads every result, up to 10,000
-   torrents, 1,000 to a request, and so does one every 30 days after that. The searches in between read 100 to a
+   torrents, 1,000 to a request, and so does one every 30 days after that, and the next one after the follow is put
+   on Auto, so it selects what it found to look at before. The searches in between read 100 to a
    request and stop at the one that reaches torrents uploaded before the previous search (less a day, for uploads
    MAM shows late), since that search saw the rest: a long-running author then costs one or two requests a day,
    not all of them. MAM matches words, so a result only counts when its series (or author) is the followed one,

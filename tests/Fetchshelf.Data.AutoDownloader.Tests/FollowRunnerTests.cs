@@ -753,6 +753,29 @@ public sealed class FollowRunnerTests : IDisposable
         Assert.Equal(Now.AddDays(-2), harness.Context.Follows.AsNoTracking().Single().FullySearchedAt); // not every page
     }
 
+    [Theory]
+    [InlineData(FollowMode.Watch, "\"perpage\":1000")]
+    [InlineData(FollowMode.Download, "\"perpage\":100,")]
+    public async Task AFollowPutOnAuto_ReadsEveryPageAtItsNextSearch(FollowMode before, string perPage)
+    {
+        var harness = CreatePagedHarness(400, i => i < 150 ? Now.AddMinutes(-i) : Now.AddDays(-10).AddHours(-i));
+        AddFollows(harness, Follow(FollowKind.Author, "James S. A. Corey", before, lastSearched: Now.AddDays(-2)));
+        harness.Context.Follows.Single().FullySearchedAt = Now.AddDays(-2);
+        harness.Context.SaveChanges();
+        var service = new FollowService(
+            harness.Context,
+            new MamClient(new HttpClient(new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK))), new MamClientOptions { MamId = "c" }),
+            new MamAccessGate(),
+            new SelectionRunner(harness.Context, new EventStore(harness.Context), [], SelectionTestSupport.PreferenceLists),
+            Settings(),
+            new Clock(Now));
+
+        await service.SetAsync(FollowKind.Author, PersonNameKey.Of("James S. A. Corey"), "James S. A. Corey", FollowMode.Download);
+        await harness.RunAsync();
+
+        Assert.All(harness.Searches, search => Assert.Contains(perPage, search));
+    }
+
     [Fact]
     public async Task ASearchAfterReadAllAgainAfter_ReadsEveryPageAgain()
     {
