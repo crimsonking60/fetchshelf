@@ -16,6 +16,8 @@ public class TorrentListFiltersTests
         Libraries = new Dictionary<string, LibraryFormatLists> { ["Mp3 First"] = new(["mp3", "m4b"], null) },
     };
 
+    private static readonly IReadOnlySet<string> NoCollections = new HashSet<string>();
+
     private static TorrentEntity Torrent(string id = "hash1") => new()
     {
         Id = id,
@@ -36,11 +38,11 @@ public class TorrentListFiltersTests
         var replaced = Torrent();
         replaced.ReplacedWithTorrentId = "hash2";
 
-        Assert.Equal(TorrentLinkStatus.Linked, TorrentListFilters.StatusOf(linked));
-        Assert.Equal(TorrentLinkStatus.Unlinked, TorrentListFilters.StatusOf(unlinked));
-        Assert.Equal(TorrentLinkStatus.Replaced, TorrentListFilters.StatusOf(replaced));
-        Assert.Equal(TorrentLinkStatus.Waiting, TorrentListFilters.StatusOf(Torrent()));
-        Assert.Equal(TorrentLinkStatus.MetadataOnly, TorrentListFilters.StatusOf(Torrent("mam:123")));
+        Assert.Equal(TorrentLinkStatus.Linked, TorrentListFilters.StatusOf(linked, NoCollections));
+        Assert.Equal(TorrentLinkStatus.Unlinked, TorrentListFilters.StatusOf(unlinked, NoCollections));
+        Assert.Equal(TorrentLinkStatus.Replaced, TorrentListFilters.StatusOf(replaced, NoCollections));
+        Assert.Equal(TorrentLinkStatus.Waiting, TorrentListFilters.StatusOf(Torrent(), NoCollections));
+        Assert.Equal(TorrentLinkStatus.MetadataOnly, TorrentListFilters.StatusOf(Torrent("mam:123"), NoCollections));
     }
 
     [Fact]
@@ -50,7 +52,33 @@ public class TorrentListFiltersTests
         torrent.LibraryPath = "/library/Author/Book";
         torrent.ReplacedWithTorrentId = "hash2";
 
-        Assert.Equal(TorrentLinkStatus.Linked, TorrentListFilters.StatusOf(torrent));
+        Assert.Equal(TorrentLinkStatus.Linked, TorrentListFilters.StatusOf(torrent, NoCollections));
+    }
+
+    [Theory]
+    [InlineData("linked", true)]
+    [InlineData("not-linked", false)]
+    [InlineData("waiting", false)]
+    [InlineData("unlinked", false)]
+    public void MatchesStatus_ACollectionLinkedAsItsBooks_IsLinkedWhileABookIs(string status, bool expected)
+    {
+        var collection = Torrent();
+        collection.CollectionBookCount = 3;
+
+        Assert.Equal(expected, TorrentListFilters.MatchesStatus(collection, status, new HashSet<string> { "hash1" }));
+    }
+
+    [Theory]
+    [InlineData("unlinked", true)]
+    [InlineData("not-linked", true)]
+    [InlineData("waiting", false)]
+    [InlineData("linked", false)]
+    public void MatchesStatus_ACollectionLinkedAsItsBooks_IsUnlinkedOnceNoneIs(string status, bool expected)
+    {
+        var collection = Torrent();
+        collection.CollectionBookCount = 3;
+
+        Assert.Equal(expected, TorrentListFilters.MatchesStatus(collection, status, new HashSet<string> { "hash2" }));
     }
 
     [Theory]
@@ -66,7 +94,7 @@ public class TorrentListFiltersTests
         var torrent = Torrent();
         torrent.ReplacedWithTorrentId = "hash2";
 
-        Assert.Equal(expected, TorrentListFilters.MatchesStatus(torrent, status));
+        Assert.Equal(expected, TorrentListFilters.MatchesStatus(torrent, status, NoCollections));
     }
 
     [Fact]

@@ -2452,7 +2452,8 @@ reported, so they cannot be chosen by hand.
     Link job hasn't linked it yet, because it is still downloading or no library accepts it (then it is also
     flagged *No library*). *Replaced* means the Clean job retired it for a better copy, and *Unlinked by
     you* that you unlinked it. *Metadata only* is a book recorded with `metadata_only_add`, which Fetchshelf
-    never downloads.
+    never downloads. A collection linked as its books counts as *Linked* while one of its books is, and as
+    *Unlinked by you* once none is.
   - *Library*: the `[[library]]` the torrent was linked into.
   - *qBittorrent category*: the torrent's category in qBittorrent, as of the last Link run or
     **Check qBittorrent**.
