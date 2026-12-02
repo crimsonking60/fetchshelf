@@ -33,6 +33,33 @@ public class ListLibraryMatcherTests
     }
 
     [Fact]
+    public void ListTitleWithASubtitle_MatchesAnUploadWithoutIt()
+    {
+        var candidates = new[] { Build("match", "Sky Lanterns", ["Ada Brightwater", "Tomas Reed"], MediaType.Ebook) };
+
+        var match = ListLibraryMatcher.FindMatch(
+            "Sky Lanterns: The Curious and Complete Chronicle of the Last Lamplighter", ["Tomas Reed"], FilterMainType.Ebook, candidates);
+
+        Assert.Equal("match", match?.Payload);
+    }
+
+    [Fact]
+    public void ListTitleWithASubtitle_StillNeedsTheAuthor()
+    {
+        var candidates = new[] { Build("no-match", "Sky Lanterns", ["Someone Else"], MediaType.Ebook) };
+
+        Assert.Null(ListLibraryMatcher.FindMatch("Sky Lanterns: A Chronicle", ["Tomas Reed"], FilterMainType.Ebook, candidates));
+    }
+
+    [Fact]
+    public void ListTitleWithASubtitle_DoesNotMatchAnotherBookSharingTheMainTitle()
+    {
+        var candidates = new[] { Build("no-match", "Mistborn: Secret History", ["Brandon Sanderson"]) };
+
+        Assert.Null(ListLibraryMatcher.FindMatch("Mistborn: The Final Empire", ["Brandon Sanderson"], FilterMainType.Audio, candidates));
+    }
+
+    [Fact]
     public void BookWithoutAuthors_MatchesOnTheTitleAlone()
     {
         var candidates = new[] { Build("match", "Mistborn", ["Brandon Sanderson"]) };

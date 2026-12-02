@@ -102,4 +102,24 @@ public class ListCandidateRankerTests
 
         Assert.Empty(ranked);
     }
+
+    [Fact]
+    public void RankAndFilter_AnUploadWithoutTheListsSubtitle_RanksAboveAnotherBook()
+    {
+        var withoutSubtitle = Build("without-subtitle", "Sky Lanterns", ["Tomas Reed"], ["m4b"]);
+        var other = Build("other", "The Lamplighter's Guild", ["Tomas Reed"], ["m4b"]);
+
+        var ranked = ListCandidateRanker.RankAndFilter(
+            [other, withoutSubtitle], "Sky Lanterns: The Curious and Complete Chronicle of the Last Lamplighter", ["Tomas Reed"],
+            series: null, preferredFileTypes: ["m4b"]);
+
+        Assert.Equal("without-subtitle", ranked[0].Payload);
+    }
+
+    [Theory]
+    [InlineData("Sky Lanterns: A Chronicle", "Sky Lanterns", 100)]
+    [InlineData("Sky Lanterns", "Sky Lanterns", 100)]
+    [InlineData(": A Chronicle", ": A Chronicle", 100)]
+    public void TitleScore_ScoresTheMainTitleToo(string listTitle, string candidateTitle, int expected) =>
+        Assert.Equal(expected, ListLibraryMatcher.TitleScore(listTitle, candidateTitle));
 }

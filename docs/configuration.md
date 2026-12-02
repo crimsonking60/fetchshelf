@@ -732,7 +732,8 @@ What each run does:
 3. **Searches MAM** by title and author for each format still missing, with each `grab` block in turn. A
    result whose ISBN or ASIN is one of the book's is the book, however its title is written, as for a translation
    or a subtitle; ISBN-10 and ISBN-13 count as the same. Otherwise the closest result must match the title and an
-   author well enough. When the first 100 results hold nothing like the book, as for a title of very common words,
+   author well enough. A list title with a colon also matches a result titled with the part before it, as many
+   uploads leave out the subtitle; the library is checked the same way. When the first 100 results hold nothing like the book, as for a title of very common words,
    the next 100 are read once. Either way, the block's `cost` must accept the result: a
    `free` block takes only a VIP, freeleech or personal-freeleech torrent and leaves any other to the next
    block. The torrent then goes through the same selection rules as an autograb's: duplicates, preferred file
