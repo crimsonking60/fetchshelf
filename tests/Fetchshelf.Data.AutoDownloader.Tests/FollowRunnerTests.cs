@@ -864,6 +864,43 @@ public sealed class FollowRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task DueFollowsOnAuto_WithFindsToLookAt_AreSearchedFirst()
+    {
+        var harness = CreateHarness(Results());
+        AddFollows(
+            harness,
+            Follow(FollowKind.Series, "Longest Waiting", lastSearched: Now.AddDays(-9)),
+            Follow(FollowKind.Series, "Watched With A Find", FollowMode.Watch, lastSearched: Now.AddDays(-8)),
+            Follow(FollowKind.Series, "Auto With A Not Free Find", lastSearched: Now.AddDays(-7)),
+            Follow(FollowKind.Series, "Auto With A Find Not Due", lastSearched: Now.AddHours(-1)),
+            Follow(FollowKind.Series, "Auto With A Find", lastSearched: Now.AddDays(-2)));
+        var ids = harness.Context.Follows.AsNoTracking().ToDictionary(f => f.DisplayName, f => f.Id);
+        FollowFindEntity Find(string follow, long mamId, FollowFindStatus status) => new()
+        {
+            FollowId = ids[follow],
+            MamId = mamId,
+            Title = "A Book",
+            MediaSide = "Audio",
+            Language = "English",
+            Status = status,
+            FoundAt = Now.AddDays(-3),
+            StatusAt = Now.AddDays(-3),
+        };
+        harness.Context.FollowFinds.AddRange(
+            Find("Watched With A Find", 1, FollowFindStatus.New),
+            Find("Auto With A Not Free Find", 2, FollowFindStatus.Wanted),
+            Find("Auto With A Find Not Due", 3, FollowFindStatus.New),
+            Find("Auto With A Find", 4, FollowFindStatus.New));
+        await harness.Context.SaveChangesAsync();
+
+        await harness.RunAsync(Settings(searchesPerRun: 2));
+
+        Assert.Equal(2, harness.Searches.Count);
+        Assert.Contains("\"text\":\"Auto With A Find\"", harness.Searches[0]);
+        Assert.Contains("\"text\":\"Longest Waiting\"", harness.Searches[1]);
+    }
+
+    [Fact]
     public async Task MaxActiveDownloads_StopsTheRun_AndTheFollowIsSearchedAgainNextRun()
     {
         var harness = CreateHarness(Results(
