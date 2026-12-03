@@ -1054,7 +1054,7 @@ one.
 
 ## Finding and downloading books
 
-The **Search** page is also the home page. Use it to search MAM yourself and download a book by hand.
+The **Search** page, **Search MAM** in the menu, searches MAM. Use it to search MAM yourself and download a book by hand.
 
 ![The Search page with the results of a search for an author: each torrent's format, its status in Fetchshelf and qBittorrent, its size and its cost, with Download buttons for the one not downloaded yet](images/search-results-for-an-author.png)
 
@@ -2306,7 +2306,7 @@ edited by hand with MAM's.
 There is no login. See [Security and privacy](#security-and-privacy).
 
 The top bar holds four sections, and at the right the theme menu. A section opens its first page, and its pages are
-listed on a second bar under the top bar while one of them is open:
+listed on a second bar under the top bar while one of them is open. The home page is **Books**:
 
 - **Library:** **Books**, **Series**, **Following** and **Lists** when they apply, and **Library check**.
 - **Search MAM:** the search page, with no second bar.
@@ -2325,7 +2325,7 @@ of Search, Torrents, Books and Series, and <kbd>g</kbd> then a letter to a page 
 
 | Page | What it is for |
 |---|---|
-| **Search MAM** (home) | Search MAM and download books by hand. |
+| **Search MAM** | Search MAM and download books by hand. |
 | **Jobs** | Every background job, in three groups (standard jobs, the jobs that come with a section of the configuration, and one per `[[autograb]]`), with its last run, how long it took and what it did, when it runs next, and a **Run now** or **Cancel** button. Updates live. Each job's name opens its history. Above them, the account's main numbers; at the end of the second group, the kinds of job that are not configured. |
 | **Account** | The MAM account's numbers, and how much Fetchshelf may still download, select and spend. Only in the menu when `mam_id` is set. |
 | **Statistics** | Totals of the library, and what was grabbed month by month and by whom. |
@@ -2333,7 +2333,7 @@ of Search, Torrents, Books and Series, and <kbd>g</kbd> then a letter to a page 
 | **MAM API stats** | Every call Fetchshelf made to MAM, as a chart and a table, to see the pattern behind a 429 (too many requests). Only in the menu when `mam_id` is set. See [MAM API](#mam-api). |
 | **Queue** | Torrents that are chosen and not yet finished downloading, oldest first: the order the Download job starts them in. Click **Title** or **Cost** to sort by them; open the page again for this order. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. |
 | **Torrents** | Every torrent Fetchshelf knows. |
-| **Books** | Every linked book, audiobooks included, to find one and open it in Audiobookshelf or download it. See [Browsing your books](#browsing-your-books). |
+| **Books** (home) | Every linked book, audiobooks included, to find one and open it in Audiobookshelf or download it. See [Browsing your books](#browsing-your-books). |
 | **Series** | Every series in the library, with its missing books; with a `[follow]` section, buttons to follow it, set it to Auto or ignore it. It lists the series not ignored unless **All series** or **Ignored** is chosen. |
 | **Following** | The series and authors on Auto or followed, each with a page of what was found for it, and **To look at**, what waits to be downloaded or dismissed for all of them. Only in the menu with a `[follow]` section, with a count of the finds to look at. |
 | **Events** | A log of what happened: grabbed, linked, cleaned, unlinked, updated, removed from MAM, deleted from a library by the Library check, bonus points spent, and each Upgrade run with what it did. |

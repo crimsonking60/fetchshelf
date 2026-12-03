@@ -388,7 +388,7 @@ public class ListsPagesTests
         Assert.Contains("the torrents bookmarked on MAM", html);
         Assert.Contains("Last read from MAM", html);
         Assert.Contains("<a href=\"/search/11\">Torrent details</a>", html);
-        Assert.DoesNotContain("\">Search MAM</a>", html[html.IndexOf("</nav>", StringComparison.Ordinal)..]);
+        Assert.DoesNotContain(">Search MAM</a>", html[html.IndexOf("<main>", StringComparison.Ordinal)..html.IndexOf("</main>", StringComparison.Ordinal)]);
         Assert.DoesNotContain("Next search", html);
         Assert.DoesNotContain("Schedule search", html);
         Assert.Contains("none of the list's grab blocks' filters takes it", html);

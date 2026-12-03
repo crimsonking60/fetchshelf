@@ -735,9 +735,9 @@ public partial class FollowPagesTests
         var toLookAt = await client.GetStringAsync(FollowPage(fixture));
 
         // The badge asks the Search page's status check again, which moves it on and starts the Link job when done.
-        Assert.Contains("hx-get=\"/?mamId=1&amp;round=1&amp;handler=Status\"", html);
+        Assert.Contains("hx-get=\"/search?mamId=1&amp;round=1&amp;handler=Status\"", html);
         Assert.Contains("<span class=\"status-badge status-selected\">Selected</span>", html);
-        Assert.Contains("hx-get=\"/?mamId=1&amp;round=1&amp;handler=Status\"", toLookAt);
+        Assert.Contains("hx-get=\"/search?mamId=1&amp;round=1&amp;handler=Status\"", toLookAt);
         Assert.Contains("The Way of Kings", await client.GetStringAsync("/following/to-look-at"));
     }
 

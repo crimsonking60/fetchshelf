@@ -19,8 +19,8 @@ namespace Fetchshelf.Web.Pages;
 
 /// <summary>
 /// The Search page: manual MAM search with the shared filter, cost badges, and
-/// download / download-with-wedge actions that start a selection via tag rules. Also serves as the
-/// application's home page ("/").
+/// download / download-with-wedge actions that start a selection via tag rules. At "/search"; the home page ("/") is
+/// the Books page.
 /// </summary>
 public class IndexModel(
     MamClient mamClient, MamClientOptions mamOptions, SelectionRunner selectionRunner, FetchshelfSettings settings,

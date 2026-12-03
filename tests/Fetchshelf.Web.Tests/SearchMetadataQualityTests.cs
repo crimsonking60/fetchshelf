@@ -28,7 +28,7 @@ public class SearchMetadataQualityTests
             ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) }
             : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") });
         using var client = fixture.CreateClient();
-        return await client.GetStringAsync("/?handler=Results&Q=kings");
+        return await client.GetStringAsync("/search?handler=Results&Q=kings");
     }
 
     [Fact]

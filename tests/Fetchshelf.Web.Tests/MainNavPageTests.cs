@@ -50,7 +50,7 @@ public class MainNavPageTests
     {
         using var fixture = new FetchshelfWebAppFixture();
 
-        var nav = Nav(await fixture.CreateClient().GetStringAsync("/"));
+        var nav = Nav(await fixture.CreateClient().GetStringAsync("/search"));
 
         Assert.Null(Sub(nav));
         Assert.Contains("class=\"nav-section\" aria-current=\"page\">Search MAM", nav);
@@ -84,5 +84,29 @@ public class MainNavPageTests
         var nav = Nav(await fixture.CreateClient().GetStringAsync("/Books"));
 
         Assert.Equal(["Books", "Series", "Following", "Library check"], Links(Sub(nav)!));
+    }
+
+    [Theory]
+    [InlineData("/", "/books")]
+    [InlineData("/?Q=leviathan&Lang=1", "/search?Q=leviathan&Lang=1")]
+    public async Task TheHomePage_IsTheBooksPage_AndAnOldLinkToASearchStillReachesIt(string url, string expected)
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+
+        var response = await fixture.CreateNoRedirectClient().GetAsync(url);
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(expected, response.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task TheBrand_LinksHome_AndSearchMamToTheSearchPage()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+
+        var html = await fixture.CreateClient().GetStringAsync("/Books");
+
+        Assert.Contains("<h1 class=\"brand\">\n            <a href=\"/\">", html.Replace("\r\n", "\n"));
+        Assert.Contains("href=\"/search\" class=\"nav-section\">Search MAM", html);
     }
 }

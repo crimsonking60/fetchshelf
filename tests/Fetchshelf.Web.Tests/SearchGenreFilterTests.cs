@@ -48,7 +48,7 @@ public sealed class SearchGenreFilterTests
     {
         using var fixture = Fixture(genres: true);
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=history");
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=history");
 
         Assert.Contains("data-genres=\"17 63\" data-fiction=\"Nonfiction\"", html);
         Assert.Contains("data-genres=\"17\" data-fiction=\"Fiction\"", html);
@@ -61,9 +61,9 @@ public sealed class SearchGenreFilterTests
         using var fixture = Fixture(genres: true);
         var client = fixture.CreateClient();
 
-        var page = await client.GetStringAsync("/?Q=history");
+        var page = await client.GetStringAsync("/search?Q=history");
         // The address doesn't filter: every result comes back, for the browser to hide.
-        var results = await client.GetStringAsync("/?handler=Results&Q=history&Genre=none&Fiction=Fiction");
+        var results = await client.GetStringAsync("/search?handler=Results&Q=history&Genre=none&Fiction=Fiction");
 
         var start = page.IndexOf("id=\"search-genre-filters\"", StringComparison.Ordinal);
         var filters = page[start..page.IndexOf("</div>", start, StringComparison.Ordinal)];
@@ -84,7 +84,7 @@ public sealed class SearchGenreFilterTests
     {
         using var fixture = Fixture(genres: false);
 
-        var page = await fixture.CreateClient().GetStringAsync("/?Q=history");
+        var page = await fixture.CreateClient().GetStringAsync("/search?Q=history");
 
         Assert.DoesNotContain("id=\"search-genre-filters\"", page);
     }

@@ -32,7 +32,7 @@ public class SearchLanguageTests
         using var fixture = new FetchshelfWebAppFixture(configToml: Config("[\"English\", \"German\"]"), mamHandler: handler);
         using var client = fixture.CreateClient();
 
-        await client.GetStringAsync("/?handler=Results&Q=kings");
+        await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("\"browse_lang\":[1,37]", Assert.Single(searches));
     }
@@ -44,7 +44,7 @@ public class SearchLanguageTests
         using var fixture = new FetchshelfWebAppFixture(configToml: Config("[\"English\"]"), mamHandler: handler);
         using var client = fixture.CreateClient();
 
-        await client.GetStringAsync("/?handler=Results&Q=kings&Lang=any");
+        await client.GetStringAsync("/search?handler=Results&Q=kings&Lang=any");
 
         Assert.DoesNotContain("browse_lang", Assert.Single(searches));
     }
@@ -56,7 +56,7 @@ public class SearchLanguageTests
         using var fixture = new FetchshelfWebAppFixture(configToml: Config("[\"English\"]"), mamHandler: handler);
         using var client = fixture.CreateClient();
 
-        await client.GetStringAsync("/?handler=Results&Q=kings&Lang=French");
+        await client.GetStringAsync("/search?handler=Results&Q=kings&Lang=French");
 
         Assert.Contains("\"browse_lang\":[36]", Assert.Single(searches));
     }
@@ -68,7 +68,7 @@ public class SearchLanguageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: handler);
         using var client = fixture.CreateClient();
 
-        await client.GetStringAsync("/?handler=Results&Q=kings");
+        await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.DoesNotContain("browse_lang", Assert.Single(searches));
     }
@@ -79,7 +79,7 @@ public class SearchLanguageTests
         using var fixture = new FetchshelfWebAppFixture(configToml: Config("[\"English\", \"German\"]"), mamHandler: RecordingMam().Handler);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/");
+        var html = await client.GetStringAsync("/search");
 
         Assert.Contains("<option value=\"\" selected=\"selected\">Your languages (English, German)</option>", html);
         Assert.Contains("<option value=\"any\">Any language</option>", html);
@@ -93,7 +93,7 @@ public class SearchLanguageTests
         using var fixture = new FetchshelfWebAppFixture(configToml: Config("[\"English\"]"), mamHandler: RecordingMam().Handler);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?Q=kings&Lang=French");
+        var html = await client.GetStringAsync("/search?Q=kings&Lang=French");
 
         Assert.Contains("<option value=\"French\" selected=\"selected\">French</option>", html);
         Assert.Contains("Lang=French", html);
@@ -106,7 +106,7 @@ public class SearchLanguageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: RecordingMam().Handler);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/");
+        var html = await client.GetStringAsync("/search");
 
         Assert.Contains("<option value=\"\" selected=\"selected\">Any language</option>", html);
         Assert.DoesNotContain("value=\"any\"", html);

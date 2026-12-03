@@ -482,7 +482,7 @@ Open Fetchshelf in your browser again. The bar at the top has the pages you need
   there asks qBittorrent about all of them, a quick test that the connection works.
 - **Errors** lists what went wrong, torrent by torrent, and jobs that keep failing. A number on its link means
   something needs a look.
-- **Search** (the home page) searches MAM. **Download** on a result downloads it like an autograb would, within
+- **Search MAM** searches MAM. **Download** on a result downloads it like an autograb would, within
   your limits; **Wedge download** spends a freeleech wedge on it, so it costs no ratio.
 - **Account** shows your MAM numbers and how much Fetchshelf may still download.
 

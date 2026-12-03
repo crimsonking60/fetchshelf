@@ -19,8 +19,8 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(SearchResponseJson(large: false)));
         var client = fixture.CreateClient();
 
-        var results = await client.GetStringAsync("/?handler=Results&Q=kings");
-        var page = await client.GetStringAsync("/?Q=kings");
+        var results = await client.GetStringAsync("/search?handler=Results&Q=kings");
+        var page = await client.GetStringAsync("/search?Q=kings");
 
         Assert.True(
             results.IndexOf("id=\"download-category-bar\"", StringComparison.Ordinal) < results.IndexOf("id=\"search-filters\"", StringComparison.Ordinal)
@@ -40,10 +40,10 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(json));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("data-media-type=\"other\"", html);
-        Assert.Contains("data-media-filter=\"Other\"", await client.GetStringAsync("/"));
+        Assert.Contains("data-media-filter=\"Other\"", await client.GetStringAsync("/search"));
     }
 
     [Theory]
@@ -55,7 +55,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(json));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("data-media-type=\"audiobook\"", html);
     }
@@ -69,7 +69,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(json));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("data-media-type=\"ebook\"", html);
     }
@@ -83,10 +83,10 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(json));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("data-media-type=\"comic\"", html);
-        Assert.Contains("data-media-filter=\"Comics\"", await client.GetStringAsync("/"));
+        Assert.Contains("data-media-filter=\"Comics\"", await client.GetStringAsync("/search"));
     }
 
     private static string SearchResponseJson(bool large) => $$"""
@@ -147,7 +147,7 @@ public partial class IndexPageTests
             ConfigWithQBittorrent, mamHandler: MamHandler(SearchResponseJson(large: false)),
             qbittorrentHandler: QBittorrentWith(InClient("hashx", "MID=1,UID=9", "mouse")));
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings");
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("qBittorrent: mouse", html);
     }
@@ -166,7 +166,7 @@ public partial class IndexPageTests
             await dbContext.SaveChangesAsync();
         }
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings");
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("qBittorrent: no category", html);
     }
@@ -185,7 +185,7 @@ public partial class IndexPageTests
             await dbContext.SaveChangesAsync();
         }
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings");
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("status-linked", html);
         Assert.Contains("Not in qBittorrent", html);
@@ -200,7 +200,7 @@ public partial class IndexPageTests
             ConfigWithQBittorrent, mamHandler: MamHandler(SearchResponseJson(large: false)),
             qbittorrentHandler: request => QBittorrentWith(torrents)(request));
         var client = fixture.CreateClient();
-        await client.GetStringAsync("/?handler=Results&Q=kings");
+        await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         // Then the book is downloaded and linked.
         torrents = [InClient("hash1", "MID=1", "audiobooks")];
@@ -212,7 +212,7 @@ public partial class IndexPageTests
             await dbContext.SaveChangesAsync();
         }
 
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("status-linked", html);
         Assert.DoesNotContain("Not in qBittorrent", html);
@@ -222,7 +222,7 @@ public partial class IndexPageTests
         for (var i = 0; i < 250 && !html.Contains("qBittorrent: audiobooks", StringComparison.Ordinal); i++)
         {
             await Task.Delay(20);
-            html = await client.GetStringAsync("/?handler=Results&Q=kings");
+            html = await client.GetStringAsync("/search?handler=Results&Q=kings");
         }
 
         Assert.Contains("qBittorrent: audiobooks", html);
@@ -238,7 +238,7 @@ public partial class IndexPageTests
             $"mam_id = \"\"\ndownload_after_selection = {(downloadAfterSelection ? "true" : "false")}\n",
             mamHandler: MamHandler(SearchResponseJson(large: false)));
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings");
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains(plain, html);
         Assert.Contains(wedge, html);
@@ -251,7 +251,7 @@ public partial class IndexPageTests
             ConfigWithQBittorrent, mamHandler: MamHandler(SearchResponseJson(large: false)),
             qbittorrentHandler: QBittorrentWith(InClient("hashx", "MID=1,UID=9", "mouse")));
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings");
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains(">Import</button>", html);
         Assert.DoesNotContain(">Download</button>", html);
@@ -272,7 +272,7 @@ public partial class IndexPageTests
             await dbContext.SaveChangesAsync();
         }
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings");
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.DoesNotContain(">Import</button>", html);
         Assert.DoesNotContain(">Download</button>", html);
@@ -291,9 +291,9 @@ public partial class IndexPageTests
             config, mamHandler: MamHandler(SearchResponseJson(large: false)),
             qbittorrentHandler: QBittorrentWith(InClient("hashx", "MID=1,UID=9", "mouse")));
         using var client = fixture.CreateNoRedirectClient();
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/?handler=Import")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/search?handler=Import")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
@@ -322,9 +322,9 @@ public partial class IndexPageTests
             ConfigWithQBittorrent, mamHandler: MamHandler(SearchResponseJson(large: false)),
             qbittorrentHandler: QBittorrentWith(InClient("hashx", "MID=1,UID=9", "mouse")));
         using var client = fixture.CreateNoRedirectClient();
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/?handler=Import")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/search?handler=Import")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
@@ -346,9 +346,9 @@ public partial class IndexPageTests
             ConfigWithQBittorrent, mamHandler: MamHandler(SearchResponseJson(large: false)),
             qbittorrentHandler: QBittorrentWith(InClient("hashx", "MID=1,UID=9", "mouse") with { State = "missingFiles", Progress = 0 }));
         using var client = fixture.CreateNoRedirectClient();
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/?handler=Import")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/search?handler=Import")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
@@ -369,7 +369,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(
             ConfigWithQBittorrent, mamHandler: MamHandler(SearchResponseJson(large: false)), qbittorrentHandler: QBittorrentWith(null));
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings");
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("The Way of Kings", html);
         Assert.DoesNotContain("qBittorrent:", html);
@@ -393,7 +393,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(SearchResponseJson(large: false)));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("The Way of Kings", html);
         Assert.Contains("Brandon Sanderson", html);
@@ -411,7 +411,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(json));
         var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("... more", html);
         Assert.Contains($"<span class=\"tip\" role=\"tooltip\">{string.Join(", ", names)}</span>", html);
@@ -438,7 +438,7 @@ public partial class IndexPageTests
         using var fixture = TimeoutFixture(TimingOutMamHandler());
         var client = fixture.CreateClient();
 
-        var response = await client.GetAsync("/?handler=Results&Q=kings");
+        var response = await client.GetAsync("/search?handler=Results&Q=kings");
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -460,7 +460,7 @@ public partial class IndexPageTests
 
     private static async Task<HttpResponseMessage> PostDownloadAsync(HttpClient client, string token, bool fromHtmx)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/?handler=Download")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/search?handler=Download")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["mamId"] = "1", ["__RequestVerificationToken"] = token }),
         };
@@ -477,7 +477,7 @@ public partial class IndexPageTests
     {
         using var fixture = TimeoutFixture(MamThatTimesOutAfterTheFirstSearch());
         using var client = fixture.CreateNoRedirectClient();
-        var token = ExtractAntiforgeryToken(await client.GetStringAsync("/?handler=Results&Q=kings"));
+        var token = ExtractAntiforgeryToken(await client.GetStringAsync("/search?handler=Results&Q=kings"));
 
         var response = await PostDownloadAsync(client, token, fromHtmx: true);
         var body = await response.Content.ReadAsStringAsync();
@@ -493,7 +493,7 @@ public partial class IndexPageTests
     {
         using var fixture = TimeoutFixture(MamThatTimesOutAfterTheFirstSearch());
         using var client = fixture.CreateClient();
-        var token = ExtractAntiforgeryToken(await client.GetStringAsync("/?handler=Results&Q=kings"));
+        var token = ExtractAntiforgeryToken(await client.GetStringAsync("/search?handler=Results&Q=kings"));
 
         var landingPage = await (await PostDownloadAsync(client, token, fromHtmx: false)).Content.ReadAsStringAsync();
 
@@ -506,7 +506,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture();
         var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         // The fixture's guard throws a plain exception, which the page reports without its text.
         Assert.Contains("Something went wrong while talking to MAM. The log has the details.", html);
@@ -524,7 +524,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: handler);
         var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?Q=kings");
+        var html = await client.GetStringAsync("/search?Q=kings");
 
         Assert.Equal(0, mamCalls);
         Assert.DoesNotContain("The Way of Kings", html);
@@ -558,7 +558,7 @@ public partial class IndexPageTests
         };
         using var fixture = new FetchshelfWebAppFixture(mamHandler: handler);
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=" + Uri.EscapeDataString("Lantern Fiction/Science Fact 1995"));
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=" + Uri.EscapeDataString("Lantern Fiction/Science Fact 1995"));
 
         Assert.Equal(2, bodies.Count);
         Assert.Contains("\"Lantern Fiction Science Fact 1995\"", bodies[1]);
@@ -573,7 +573,7 @@ public partial class IndexPageTests
     {
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(NotReadableJson));
 
-        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=lantern"));
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=lantern"));
 
         Assert.Contains("id=\"search-error\"", html);
         Assert.Contains("MAM couldn't read the search (Your search is only not. This is not supported.", html);
@@ -587,7 +587,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: handler);
         var client = fixture.CreateClient();
 
-        var response = await client.GetAsync("/?handler=Results&Q=kings");
+        var response = await client.GetAsync("/search?handler=Results&Q=kings");
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode); // htmx only swaps successful responses
@@ -602,8 +602,8 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(SearchResponseJson(large: false)));
         var client = fixture.CreateClient();
 
-        var shell = await client.GetStringAsync("/");
-        var results = await client.GetStringAsync("/?handler=Results");
+        var shell = await client.GetStringAsync("/search");
+        var results = await client.GetStringAsync("/search?handler=Results");
 
         Assert.Contains("Newest on MAM", shell);
         Assert.Contains("The Way of Kings", results);
@@ -626,7 +626,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: handler);
         var client = fixture.CreateClient();
 
-        await client.GetAsync("/?handler=Results");
+        await client.GetAsync("/search?handler=Results");
 
         Assert.NotNull(capturedBody);
         Assert.DoesNotContain("\"text\"", capturedBody);
@@ -640,7 +640,7 @@ public partial class IndexPageTests
             "mam_id = \"\"\n\n[search]\nwedge_over = \"1 GiB\"\n", mamHandler: MamHandler(SearchResponseJson(large: false)));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.DoesNotContain("wedge-highlighted", html);
     }
@@ -651,7 +651,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(SearchResponseJson(large: false)));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         // The cell is col-fit (no wrapping), like its heading, and holds Download and Wedge download.
         var cell = Regex.Match(html, @"<td class=""col-fit result-actions"">\s*<form[^>]*handler=Download.*?</td>", RegexOptions.Singleline).Value;
@@ -665,7 +665,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(SearchResponseJson(large: false)));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("<th class=\"col-fit\">Format</th>", html);
         Assert.Matches("<td class=\"col-fit result-format\">Audiobook\\s", html);
@@ -678,7 +678,7 @@ public partial class IndexPageTests
             "mam_id = \"\"\n\n[search]\nwedge_over = \"1 GiB\"\n", mamHandler: MamHandler(SearchResponseJson(large: true)));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("wedge-highlighted", html);
     }
@@ -703,7 +703,7 @@ public partial class IndexPageTests
         }
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("status-selected", html);
         Assert.Contains(">Selected<", html);
@@ -719,7 +719,7 @@ public partial class IndexPageTests
         await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", libraryPath: null, clientStatus: "stalledUP");
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("status-downloaded", html);
         Assert.Contains(">Downloaded<", html);
@@ -735,7 +735,7 @@ public partial class IndexPageTests
         await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", libraryPath: "/library/the-way-of-kings");
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("status-linked", html);
         Assert.Contains(">Linked<", html);
@@ -754,7 +754,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: CapturingMamHandler(SearchResponseJson(large: false), body => capturedBody = body));
         var client = fixture.CreateClient();
 
-        await client.GetAsync("/?handler=Results&Q=kings");
+        await client.GetAsync("/search?handler=Results&Q=kings");
 
         Assert.NotNull(capturedBody);
         Assert.DoesNotContain("\"main_cat\"", capturedBody);
@@ -766,7 +766,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(SearchResponseJson(large: false)));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("data-media-type=\"audiobook\"", html);
     }
@@ -795,7 +795,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(EbookResponseJson));
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=radiance")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=radiance")).Content.ReadAsStringAsync();
 
         Assert.Contains("data-media-type=\"ebook\"", html);
     }
@@ -818,7 +818,7 @@ public partial class IndexPageTests
     {
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(SearchResponseJson(large: false)));
         var client = fixture.CreateClient();
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
         var token = ExtractAntiforgeryToken(html);
 
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -826,7 +826,7 @@ public partial class IndexPageTests
             ["mamId"] = "1",
             ["__RequestVerificationToken"] = token,
         });
-        await client.PostAsync("/?handler=Download", form);
+        await client.PostAsync("/search?handler=Download", form);
 
         using var scope = fixture.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
@@ -860,7 +860,7 @@ public partial class IndexPageTests
             two ? ConfigWithTwoQBittorrents : ConfigWithQBittorrent, mamHandler: MamHandler(SearchResponseJson(large: false)),
             qbittorrentHandler: QBittorrentWith());
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings");
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Equal(two, html.Contains("id=\"download-client\"", StringComparison.Ordinal));
         Assert.Equal(two, html.Contains("<option value=\"vpn\">vpn</option>", StringComparison.Ordinal));
@@ -874,7 +874,7 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(
             ConfigWithTwoQBittorrents, mamHandler: MamHandler(SearchResponseJson(large: false)), qbittorrentHandler: QBittorrentWith());
         var client = fixture.CreateClient();
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -882,7 +882,7 @@ public partial class IndexPageTests
             ["client"] = chosen,
             ["__RequestVerificationToken"] = ExtractAntiforgeryToken(html),
         });
-        await client.PostAsync("/?handler=Download", form);
+        await client.PostAsync("/search?handler=Download", form);
 
         using var scope = fixture.CreateScope();
         Assert.Equal(stored, Assert.Single(scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().SelectedTorrents).ClientName);
@@ -894,8 +894,8 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(
             ConfigWithTwoQBittorrents, mamHandler: MamHandler(SearchResponseJson(large: false)), qbittorrentHandler: QBittorrentWith());
         using var client = fixture.CreateNoRedirectClient();
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/?handler=Download")
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/search?handler=Download")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
@@ -917,8 +917,8 @@ public partial class IndexPageTests
     private static async Task<string> ClickDownloadAsync(FetchshelfWebAppFixture fixture)
     {
         using var client = fixture.CreateNoRedirectClient();
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/?handler=Download")
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/search?handler=Download")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
@@ -942,7 +942,7 @@ public partial class IndexPageTests
         await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", libraryPath: null, clientStatus: clientStatus);
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains(badgeClass, html);
         Assert.Contains(label, html);
@@ -955,7 +955,7 @@ public partial class IndexPageTests
         await OrganizerTestSupport.SeedTorrentAsync(fixture, "mam:1", libraryPath: null);
         var client = fixture.CreateClient();
 
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         Assert.Contains("status-downloaded", html);
         Assert.DoesNotContain("status-downloading", html);
@@ -990,7 +990,7 @@ public partial class IndexPageTests
             qbittorrentHandler: QBittorrentWith(InClient("hash1", "", "audiobooks")));
         await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", libraryPath: null);
 
-        var html = await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings");
+        var html = await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("status-downloaded", html);
         Assert.DoesNotContain("status-downloading", html);
@@ -1001,7 +1001,7 @@ public partial class IndexPageTests
     {
         using var fixture = new FetchshelfWebAppFixture();
 
-        var html = await fixture.CreateClient().GetStringAsync("/");
+        var html = await fixture.CreateClient().GetStringAsync("/search");
 
         Assert.Contains("hx-indicator=\"#search-loading\" hx-disinherit=\"hx-indicator\"", html);
     }
@@ -1029,10 +1029,10 @@ public partial class IndexPageTests
     {
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(SearchResponseJson(large: false)));
         using var client = fixture.CreateNoRedirectClient();
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
         Assert.DoesNotContain("status-selected", html);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/?handler=Download")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/search?handler=Download")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
@@ -1063,8 +1063,8 @@ public partial class IndexPageTests
     {
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(SearchResponseJson(large: false)));
         using var client = fixture.CreateNoRedirectClient();
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/?handler=Download")
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/search?handler=Download")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
@@ -1075,7 +1075,7 @@ public partial class IndexPageTests
         request.Headers.Add("HX-Request", "true");
         await client.SendAsync(request);
 
-        var nextShell = await client.GetStringAsync("/?Q=kings");
+        var nextShell = await client.GetStringAsync("/search?Q=kings");
 
         Assert.DoesNotContain("id=\"download-message\"", nextShell);
     }
@@ -1086,11 +1086,11 @@ public partial class IndexPageTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(SearchResponseJson(large: false)));
         var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
-        Assert.Contains("hx-post=\"/?handler=Download\"", html);
+        Assert.Contains("hx-post=\"/search?handler=Download\"", html);
         Assert.Contains("hx-target=\"#download-message-area\"", html);
-        Assert.Contains("action=\"/?handler=Download\"", html); // works without htmx too
+        Assert.Contains("action=\"/search?handler=Download\"", html); // works without htmx too
         Assert.Contains("id=\"result-1\"", html);
     }
 
@@ -1103,7 +1103,7 @@ public partial class IndexPageTests
             .Replace("\"filetype\": \"m4b\"", "\"filetype\": \"m4a\"");
         using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(json));
         var client = fixture.CreateClient();
-        var html = await (await client.GetAsync("/?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         // The row offers no download buttons for it, and says why.
         Assert.DoesNotContain("handler=Download", html);
@@ -1118,7 +1118,7 @@ public partial class IndexPageTests
             ["__RequestVerificationToken"] = token,
         });
         // The test client follows the redirect, so this is the Search page the user lands on.
-        var afterRedirect = await (await client.PostAsync("/?handler=Download", form)).Content.ReadAsStringAsync();
+        var afterRedirect = await (await client.PostAsync("/search?handler=Download", form)).Content.ReadAsStringAsync();
 
         using var scope = fixture.CreateScope();
         Assert.Empty(scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().SelectedTorrents);
