@@ -727,7 +727,8 @@ public sealed class ListImporter(
 
         // The ranker keeps the closest results; the library matcher's thresholds then make sure it is the same book.
         var ranked = ListCandidateRanker.RankAndFilter(ofSide, item.BookTitle, authors, series, preferredTypes);
-        return ranked.FirstOrDefault(c => ListLibraryMatcher.FindMatch(item.BookTitle, authors, side, [c]) is not null);
+        return ranked.FirstOrDefault(c => ListLibraryMatcher.FindMatch(item.BookTitle, authors, side, [c]) is not null
+            && !ListLibraryMatcher.IsAnotherBookOfTheSeries(item.BookTitle, series, c.Metadata.Title, c.Metadata.Series));
     }
 
     private async Task<bool> TryMatchLibraryAsync(ListItemEntity item, IReadOnlyList<string> authors, FilterMainType side, CancellationToken cancellationToken)

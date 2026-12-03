@@ -60,6 +60,34 @@ public class ListLibraryMatcherTests
     }
 
     [Fact]
+    public void ListTitleWithoutASubtitle_MatchesAnUploadWithOne()
+    {
+        var candidates = new[] { Build("match", "The Winter Tales: A Hundred Fireside Stories : The Complete Edition", ["Anonymous"], MediaType.Ebook) };
+
+        var match = ListLibraryMatcher.FindMatch("The Winter Tales", ["Anonymous"], FilterMainType.Ebook, candidates);
+
+        Assert.Equal("match", match?.Payload);
+    }
+
+    [Theory]
+    [InlineData("Mistborn", "Mistborn: Secret History", "Mistborn", "3.5", true)]
+    [InlineData("Mistborn", "Mistborn: The Final Empire", "Mistborn", "1", false)]
+    [InlineData("Mistborn", "Mistborn: Secret History", "Cosmere", "3.5", false)]
+    [InlineData("Mistborn", "Mistborn: Secret History", null, null, false)]
+    [InlineData("Mistborn", "Mistborn", "Mistborn", "3.5", false)]
+    public void IsAnotherBookOfTheSeries_OnlyWhenTheUploadsSubtitleWasLeftOutAndItsNumberDiffers(
+        string listTitle, string candidateTitle, string? candidateSeries, string? candidateNumber, bool expected)
+    {
+        IReadOnlyList<Series> series = candidateSeries is null ? [] : [SeriesParser.Parse(candidateSeries, candidateNumber)];
+
+        Assert.Equal(expected, ListLibraryMatcher.IsAnotherBookOfTheSeries(listTitle, ("Mistborn", 1), candidateTitle, series));
+    }
+
+    [Fact]
+    public void IsAnotherBookOfTheSeries_WithoutTheListsSeries_IsFalse() =>
+        Assert.False(ListLibraryMatcher.IsAnotherBookOfTheSeries("Mistborn", null, "Mistborn: Secret History", [SeriesParser.Parse("Mistborn", "3.5")]));
+
+    [Fact]
     public void BookWithoutAuthors_MatchesOnTheTitleAlone()
     {
         var candidates = new[] { Build("match", "Mistborn", ["Brandon Sanderson"]) };

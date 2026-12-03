@@ -120,6 +120,7 @@ public class ListCandidateRankerTests
     [InlineData("Sky Lanterns: A Chronicle", "Sky Lanterns", 100)]
     [InlineData("Sky Lanterns", "Sky Lanterns", 100)]
     [InlineData(": A Chronicle", ": A Chronicle", 100)]
+    [InlineData("Sky Lanterns", "Sky Lanterns: A Chronicle", 100)]
     public void TitleScore_ScoresTheMainTitleToo(string listTitle, string candidateTitle, int expected) =>
         Assert.Equal(expected, ListLibraryMatcher.TitleScore(listTitle, candidateTitle));
 }
