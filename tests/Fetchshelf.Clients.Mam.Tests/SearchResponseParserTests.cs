@@ -166,4 +166,21 @@ public class SearchResponseParserTests
 
         Assert.Null(Assert.Single(SearchResponseParser.Parse(Parse(json)).Data).MediaInfoJson);
     }
+
+    [Fact]
+    public void Parse_HtmlEscapedNames_AreDecoded()
+    {
+        var json = ResponseJson
+            .Replace("\"title\": \"Dune\"", "\"title\": \"Tom &amp; Mira&#039;s Garden\"")
+            .Replace("Frank Herbert", "Ada L&#039;Ombre")
+            .Replace("Simon Vance", "Jo &quot;Red&quot; Hale")
+            .Replace("[\\\"Dune\\\"", "[\\\"Mira&#039;s Seasons\\\"");
+
+        var record = Assert.Single(SearchResponseParser.Parse(Parse(json)).Data);
+
+        Assert.Equal("Tom & Mira's Garden", record.Title);
+        Assert.Equal("Ada L'Ombre", record.Authors[111]);
+        Assert.Equal("Jo \"Red\" Hale", record.Narrators[222]);
+        Assert.Equal("Mira's Seasons", Assert.Single(record.Series).Name);
+    }
 }
