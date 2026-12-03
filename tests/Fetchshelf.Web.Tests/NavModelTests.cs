@@ -10,16 +10,18 @@ public class NavModelTests
 
     private static string[] Labels(IEnumerable<NavEntry> entries) => entries.Select(e => e.Label).ToArray();
 
+    private static NavSection Section(NavModel model, string label) => model.Sections.Single(s => s.Label == label);
+
     [Fact]
-    public void Build_NothingOptionalConfigured_HasTheDailyPagesOnTheBarAndTheRestInTwoMenus()
+    public void Build_NothingOptionalConfigured_HasTheFourSectionsAndTheirPages()
     {
         var model = NavModel.Build(Inputs());
 
-        Assert.Equal(["Search", "Torrents", "Queue", "Jobs", "Errors"], Labels(model.Primary));
-        Assert.Equal(["Library", "Insight"], model.Groups.Select(g => g.Label).ToArray());
-        Assert.Equal(["Books", "Series", "Duplicates", "Library check"], Labels(model.Groups[0].Entries));
-        Assert.Equal(["Events", "Statistics"], Labels(model.Groups[1].Entries));
-        Assert.Equal(["Config"], Labels(model.Trailing));
+        Assert.Equal(["Library", "Search MAM", "Manage", "Insight"], model.Sections.Select(s => s.Label).ToArray());
+        Assert.Equal(["Books", "Series", "Library check"], Labels(Section(model, "Library").Entries));
+        Assert.Equal(["Search MAM"], Labels(Section(model, "Search MAM").Entries));
+        Assert.Equal(["Torrents", "Queue", "Jobs", "Errors", "Duplicates", "Config"], Labels(Section(model, "Manage").Entries));
+        Assert.Equal(["Events", "Statistics"], Labels(Section(model, "Insight").Entries));
     }
 
     [Fact]
@@ -27,39 +29,42 @@ public class NavModelTests
     {
         var model = NavModel.Build(Inputs(account: true, follow: true, lists: true, findings: 4, seeding: true));
 
-        Assert.Equal(["Books", "Series", "Following", "Lists", "Duplicates", "Library check"], Labels(model.Groups[0].Entries));
-        Assert.Equal(["Events", "Statistics", "Unsatisfied burndown", "MAM API"], Labels(model.Groups[1].Entries));
-        Assert.Equal(["Account", "Config"], Labels(model.Trailing));
+        Assert.Equal(["Books", "Series", "Following", "Lists", "Library check"], Labels(Section(model, "Library").Entries));
+        Assert.Equal(["Account", "Events", "Statistics", "Unsats burndown", "MAM API stats"], Labels(Section(model, "Insight").Entries));
     }
 
     [Theory]
-    [InlineData(false, false, 0, new[] { "Books", "Series", "Duplicates", "Library check" })]
-    [InlineData(true, false, 0, new[] { "Books", "Series", "Following", "Duplicates", "Library check" })]
-    [InlineData(false, true, 0, new[] { "Books", "Series", "Lists", "Duplicates", "Library check" })]
-    [InlineData(false, false, 2, new[] { "Books", "Series", "Duplicates", "Library check" })]
-    public void Build_LibraryMenu_FollowsTheConfiguration(bool follow, bool lists, int findings, string[] expected) =>
-        Assert.Equal(expected, Labels(NavModel.Build(Inputs(follow: follow, lists: lists, findings: findings)).Groups[0].Entries));
+    [InlineData(false, "/Events/Index")]
+    [InlineData(true, "/Account/Index")]
+    public void ASectionsLink_OpensItsFirstPage(bool account, string expected) =>
+        Assert.Equal(expected, Section(NavModel.Build(Inputs(account: account)), "Insight").Page);
 
     [Fact]
-    public void Build_BadgesAppearOnlyWithSomethingToCount()
+    public void Build_BadgesAppearOnlyWithSomethingToCount_AndASectionCarriesTheirSum()
     {
         var quiet = NavModel.Build(Inputs(follow: true));
         var busy = NavModel.Build(Inputs(follow: true, errors: 3, followCount: 2, findings: 5));
 
-        Assert.All(quiet.Primary.Concat(quiet.Groups.SelectMany(g => g.Entries)), e => Assert.Null(e.Badge));
-        Assert.Equal(3, busy.Primary.Single(e => e.Label == "Errors").Badge!.Count);
-        Assert.Equal("error-badge", busy.Primary.Single(e => e.Label == "Errors").Badge!.Id);
-        Assert.Equal("2 finds to look at", busy.Groups[0].Entries.Single(e => e.Label == "Following").Badge!.Title);
+        Assert.All(quiet.Sections.SelectMany(s => s.Entries), e => Assert.Null(e.Badge));
+        Assert.Equal("error-badge", Section(busy, "Manage").Entries.Single(e => e.Label == "Errors").Badge!.Id);
+        Assert.Equal("2 finds to look at", Section(busy, "Library").Entries.Single(e => e.Label == "Following").Badge!.Title);
+        Assert.Equal(7, Section(busy, "Library").BadgeTotal);
+        Assert.Equal("Following: 2, Library check: 5", Section(busy, "Library").BadgeTitle);
+        Assert.Equal(3, Section(busy, "Manage").BadgeTotal);
+        Assert.Equal(0, Section(busy, "Insight").BadgeTotal);
     }
 
-    [Fact]
-    public void Build_AMenuButtonCarriesTheSumOfItsEntriesBadges()
-    {
-        var model = NavModel.Build(Inputs(follow: true, followCount: 2, findings: 5));
-
-        Assert.Equal(7, model.Groups[0].BadgeTotal);
-        Assert.Equal(0, model.Groups[1].BadgeTotal);
-    }
+    [Theory]
+    [InlineData("/Torrents/Detail", "Manage")]
+    [InlineData("/Config/Index", "Manage")]
+    [InlineData("/Index", "Search MAM")]
+    [InlineData("/Search/Detail", "Search MAM")]
+    [InlineData("/Shelves/Edit", "Library")]
+    [InlineData("/Following/Detail", "Library")]
+    [InlineData("/Statistics/Index", "Insight")]
+    [InlineData("/Login/Index", null)]
+    public void CurrentSection_IsTheSectionOwningThePage(string page, string? expected) =>
+        Assert.Equal(expected, NavModel.Build(Inputs(follow: true)).CurrentSection(page)?.Label);
 
     [Theory]
     [InlineData("/Torrents/Detail", "/Torrents/Index", true)]

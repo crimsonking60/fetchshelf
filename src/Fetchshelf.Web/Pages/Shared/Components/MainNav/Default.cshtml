@@ -5,60 +5,50 @@
     var currentTheme = Themes.Resolve(ViewContext.HttpContext.Request.Cookies[Themes.CookieName]);
     var themeLabel = Themes.All.First(t => t.Id == currentTheme).Label;
     var returnUrl = ViewContext.HttpContext.Request.Path + ViewContext.HttpContext.Request.QueryString;
+    var current = Model.CurrentSection(currentPage);
 }
-@functions {
-    private static string? Current(string currentPage, NavEntry entry) => NavModel.IsCurrent(currentPage, entry.Page) ? "page" : null;
-}
-@* Entries on the bar, then one button for each menu of related pages, then the rare ones at the far end. A menu is a native <details>, so it opens without a script; nav.js only closes it again. *@
+@* The sections on the top bar, each opening its first page; under it, the open section's pages. Both are plain links,
+   so the menu works without a script. The whole menu is one element, so a form sent in place brings its counts along. *@
 <nav id="site-nav" class="site-nav" aria-label="Main">
-    @foreach (var entry in Model.Primary)
-    {
-        <a asp-page="@entry.Page" aria-current="@Current(currentPage, entry)">@entry.Label@if (entry.Badge is { } badge)
-            {
-                <span id="@badge.Id" class="nav-badge" title="@badge.Title">@badge.Count</span>
-            }</a>
-    }
-    @foreach (var group in Model.Groups)
-    {
-        var groupCurrent = group.Entries.Any(e => NavModel.IsCurrent(currentPage, e.Page));
-        <details class="nav-menu@(groupCurrent ? " current" : "")">
-            <summary>@group.Label@if (group.BadgeTotal > 0)
+    <div class="nav-top">
+        @foreach (var navSection in Model.Sections)
+        {
+            var isCurrent = navSection == current;
+            <a href="@Url.Page(navSection.Page)" class="nav-section" aria-current="@(isCurrent ? (navSection.HasSubmenu ? "true" : "page") : null)">@navSection.Label@if (navSection.BadgeTotal > 0)
                 {
-                    <span class="nav-badge" title="@string.Join(", ", group.Entries.Where(e => e.Badge is not null).Select(e => $"{e.Label}: {e.Badge!.Count}"))">@group.BadgeTotal</span>
-                }</summary>
+                    <span class="nav-badge" title="@navSection.BadgeTitle">@navSection.BadgeTotal</span>
+                }</a>
+        }
+        @* Shown by run-status.js while a background job runs, from any page. Without a script it stays hidden. *@
+        <a id="run-status" class="run-status" asp-page="/Jobs/Index" hidden role="status"></a>
+        @* Without a script each choice is a link that sets the cookie and comes back; theme.js applies it at once instead. *@
+        <details class="nav-menu theme-menu">
+            @* A drawn half-filled circle, in the menu's text color: the ◐ character was a smudge in the menu's font size. *@
+            <summary title="Theme: @themeLabel"><svg class="theme-icon" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor" /></svg><span class="visually-hidden">Theme: @themeLabel</span></summary>
             <div class="nav-panel">
-                @foreach (var entry in group.Entries)
+                @foreach (var (id, label) in Themes.All)
                 {
-                    <a asp-page="@entry.Page" aria-current="@Current(currentPage, entry)">@entry.Label@if (entry.Badge is { } badge)
-                        {
-                            <span id="@badge.Id" class="nav-badge" title="@badge.Title">@badge.Count</span>
-                        }</a>
+                    <a href="/theme?name=@id&amp;returnUrl=@Uri.EscapeDataString(returnUrl)" data-theme-choice="@id" aria-current="@(id == currentTheme ? "true" : null)">@label</a>
                 }
             </div>
         </details>
-    }
-    @* Shown by run-status.js while a background job runs, from any page. Without a script it stays hidden. *@
-    <a id="run-status" class="run-status" asp-page="/Jobs/Index" hidden role="status"></a>
-    @for (var i = 0; i < Model.Trailing.Count; i++)
+        @if (Settings.LoginRequired)
+        {
+            <form method="post" asp-page="/Login/Index" asp-page-handler="Logout" class="nav-logout">
+                <button type="submit">Log out</button>
+            </form>
+        }
+    </div>
+    @if (current is { HasSubmenu: true })
     {
-        var entry = Model.Trailing[i];
-        <a asp-page="@entry.Page" class="@(i == 0 ? "nav-trailing" : null)" aria-current="@Current(currentPage, entry)">@entry.Label</a>
-    }
-    @* Without a script each choice is a link that sets the cookie and comes back; theme.js applies it at once instead. *@
-    <details class="nav-menu theme-menu">
-        @* A drawn half-filled circle, in the menu's text color: the ◐ character was a smudge in the menu's font size. *@
-        <summary title="Theme: @themeLabel"><svg class="theme-icon" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor" /></svg><span class="visually-hidden">Theme: @themeLabel</span></summary>
-        <div class="nav-panel">
-            @foreach (var (id, label) in Themes.All)
+        <div class="nav-sub" role="group" aria-label="@current.Label">
+            @foreach (var entry in current.Entries)
             {
-                <a href="/theme?name=@id&amp;returnUrl=@Uri.EscapeDataString(returnUrl)" data-theme-choice="@id" aria-current="@(id == currentTheme ? "true" : null)">@label</a>
+                <a asp-page="@entry.Page" aria-current="@(NavModel.IsCurrent(currentPage, entry.Page) ? "page" : null)">@entry.Label@if (entry.Badge is { } badge)
+                    {
+                        <span id="@badge.Id" class="nav-badge" title="@badge.Title">@badge.Count</span>
+                    }</a>
             }
         </div>
-    </details>
-    @if (Settings.LoginRequired)
-    {
-        <form method="post" asp-page="/Login/Index" asp-page-handler="Logout" class="nav-logout">
-            <button type="submit">Log out</button>
-        </form>
     }
 </nav>
