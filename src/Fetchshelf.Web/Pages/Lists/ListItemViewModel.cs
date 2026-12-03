@@ -51,7 +51,7 @@ public sealed record ListItemViewModel
 
     public bool Removed { get; init; }
 
-    /// <summary>Whether **Search again** is offered: the book was searched before, and a format is still missing.</summary>
+    /// <summary>Whether **Schedule search** is offered: the book was searched before, and a format is still missing.</summary>
     public bool CanSearchAgain { get; init; }
 
     /// <summary>When the list's runs next search MAM for the book, if a format is still missing and it was searched before.</summary>

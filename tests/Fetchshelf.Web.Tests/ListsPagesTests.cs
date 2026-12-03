@@ -239,7 +239,7 @@ public class ListsPagesTests
 
         Assert.Contains("Not on MAM since", html);
         Assert.Contains("Next search:", html);
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, ">Search again</button>"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, ">Schedule search</button>"));
     }
 
     [Fact]
@@ -390,7 +390,7 @@ public class ListsPagesTests
         Assert.Contains("<a href=\"/search/11\">Torrent details</a>", html);
         Assert.DoesNotContain("Search MAM", html);
         Assert.DoesNotContain("Next search", html);
-        Assert.DoesNotContain("Search again", html);
+        Assert.DoesNotContain("Schedule search", html);
         Assert.Contains("none of the list's grab blocks' filters takes it", html);
         Assert.DoesNotContain("Ebook:", html);
     }

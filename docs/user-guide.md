@@ -2705,11 +2705,11 @@ background, one format at a time, with its progress above the books. A book stil
 MAM has had nothing for it: such a book is searched daily for a week, then weekly. Every book has a **Search MAM**
 link, for a Hardcover list a link to the book on Hardcover, and **Stop searching**, which marks it *(not searched for)*;
 **Enable search again** takes that back. A list with `prefer_format` stops searching for a book by itself once it is
-selected, in the library or found in that format; a found one keeps its **Download** buttons. A book still missing a format also has **Search again**, which has the list's next run search MAM for it
+selected, in the library or found in that format; a found one keeps its **Download** buttons. A book still missing a format also has **Schedule search**, which has the list's next run search MAM for it
 whenever it was last searched. Show only the books missing a format, or *To look at* for those with a format
 found, with the dropdown, and tick **Include books no longer on the list** to see those too.
 
-![A list file's page: each book with what was found for its audiobook and its ebook, and the Stop searching and Search again buttons](images/list-details.png)
+![A list file's page: each book with what was found for its audiobook and its ebook, and the Stop searching and Schedule search buttons](images/list-details.png)
 
 The bookmarks list's page shows the bookmarks newest first. Each has one format, the torrent's own, and a
 **Torrent details** link to it on the **Search** page instead of **Search MAM**. A bookmark can also show *On MAM,
