@@ -744,7 +744,7 @@ What each run does:
 4. **Waits a day** before searching again for a book that is still missing a format, so a long list doesn't
    mean a MAM search for every book on every run. Once MAM has had nothing for a book for a week, it waits a week
    instead: a book that matches but costs too much, or that was left out for the other format, counts as found.
-   New books are searched for on the next run, and **Search again** on the **Lists** page has the next run search
+   New books are searched for on the next run, and **Schedule search** on the **Lists** page has the next run search
    one book whenever it was last searched.
 5. **Looks again for what went away.** A format whose selection was taken out of the **Queue** before it
    was downloaded (a stale link, MAM no longer having the torrent, or removed by hand) is searched for again, as is
