@@ -68,11 +68,11 @@ public class ListsPagesTests
         string withHtml;
         using (var with = new FetchshelfWebAppFixture(ConfigToml))
         {
-            withHtml = await with.CreateClient().GetStringAsync("/");
+            withHtml = await with.CreateClient().GetStringAsync("/Books");
         }
 
         using var without = new FetchshelfWebAppFixture();
-        var withoutHtml = await without.CreateClient().GetStringAsync("/");
+        var withoutHtml = await without.CreateClient().GetStringAsync("/Books");
 
         Assert.Contains(">Lists</a>", withHtml);
         Assert.DoesNotContain(">Lists</a>", withoutHtml);
@@ -297,7 +297,7 @@ public class ListsPagesTests
         using var fixture = new FetchshelfWebAppFixture(FileListToml);
         var client = fixture.CreateClient();
 
-        var home = await client.GetStringAsync("/");
+        var home = await client.GetStringAsync("/Books");
         var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Lists"));
 
         Assert.Contains(">Lists</a>", home);
@@ -388,7 +388,7 @@ public class ListsPagesTests
         Assert.Contains("the torrents bookmarked on MAM", html);
         Assert.Contains("Last read from MAM", html);
         Assert.Contains("<a href=\"/search/11\">Torrent details</a>", html);
-        Assert.DoesNotContain("Search MAM", html);
+        Assert.DoesNotContain(">Search MAM</a>", html[html.IndexOf("<main>", StringComparison.Ordinal)..html.IndexOf("</main>", StringComparison.Ordinal)]);
         Assert.DoesNotContain("Next search", html);
         Assert.DoesNotContain("Schedule search", html);
         Assert.Contains("none of the list's grab blocks' filters takes it", html);

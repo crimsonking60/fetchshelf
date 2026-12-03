@@ -63,7 +63,7 @@ public class SearchHitPageTests
         Assert.Contains("<h4>Audio1</h4>", html);
         Assert.Contains("45h 37m", html);
         Assert.Contains("<th>lang_code</th>", html);
-        Assert.Matches(@"id=""back-to-search"" href=""/\?Q=kings""", html);
+        Assert.Matches(@"id=""back-to-search"" href=""/search\?Q=kings""", html);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class SearchHitPageTests
     {
         using var fixture = new FetchshelfWebAppFixture(mamHandler: Mam(HitJson));
 
-        var html = await fixture.CreateClient().GetStringAsync("/");
+        var html = await fixture.CreateClient().GetStringAsync("/search");
 
         Assert.Contains("<dialog id=\"hit-dialog\"", html);
         Assert.Contains("id=\"hit-dialog-body\"", html);
@@ -116,7 +116,7 @@ public class SearchHitPageTests
     {
         using var fixture = new FetchshelfWebAppFixture(mamHandler: Mam(HitJson));
 
-        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings"));
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings"));
 
         Assert.Contains(
             "<a hx-get=\"/search/1?handler=Partial\" hx-target=\"#hit-dialog-body\" hx-swap=\"innerHTML\" href=\"/search/1?Q=kings\">The Way of Kings</a>", html);
@@ -149,9 +149,9 @@ public class SearchHitPageTests
 
         var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/search/1?Q=kings&Lang=Norwegian"));
 
-        Assert.Contains("<a class=\"more-like\" href=\"/?Q=%22Brandon%20Sanderson%22&In=author&Lang=Norwegian\">Brandon Sanderson</a>", html);
-        Assert.Contains("<a class=\"more-like\" href=\"/?Q=%22Michael%20Kramer%22&In=narrator&Lang=Norwegian\">Michael Kramer</a>", html);
-        Assert.Contains("<a class=\"more-like\" href=\"/?Q=%22The%20Stormlight%20Archive%22&In=series&Lang=Norwegian\">The Stormlight Archive</a>", html);
+        Assert.Contains("<a class=\"more-like\" href=\"/search?Q=%22Brandon%20Sanderson%22&In=author&Lang=Norwegian\">Brandon Sanderson</a>", html);
+        Assert.Contains("<a class=\"more-like\" href=\"/search?Q=%22Michael%20Kramer%22&In=narrator&Lang=Norwegian\">Michael Kramer</a>", html);
+        Assert.Contains("<a class=\"more-like\" href=\"/search?Q=%22The%20Stormlight%20Archive%22&In=series&Lang=Norwegian\">The Stormlight Archive</a>", html);
     }
 
     [Fact]
@@ -159,8 +159,8 @@ public class SearchHitPageTests
     {
         using var fixture = new FetchshelfWebAppFixture(mamHandler: Mam(HitJson));
 
-        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/?handler=Results&Q=kings"));
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/search?handler=Results&Q=kings"));
 
-        Assert.Contains("<a class=\"more-like\" href=\"/?Q=%22Brandon%20Sanderson%22&In=author\">Brandon Sanderson</a>", html);
+        Assert.Contains("<a class=\"more-like\" href=\"/search?Q=%22Brandon%20Sanderson%22&In=author\">Brandon Sanderson</a>", html);
     }
 }

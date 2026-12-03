@@ -319,9 +319,8 @@ folder containing only an empty `mam_id`. The web interface starts, but **no bac
 you set `mam_id`. That is intentional: you can look around before anything happens on your account.
 
 1. Open `http://<your-host>:3157`.
-2. The top bar has the pages **Search**, **Torrents**, **Queue**, **Jobs** and **Errors**, the menus
-   **Library** and **Insight**, **Config**, and the theme menu (◐). See
-   [Using the web interface](#using-the-web-interface).
+2. The top bar has the sections **Library**, **Search MAM**, **Manage** and **Insight**, and the theme menu (◐).
+   See [Using the web interface](#using-the-web-interface).
 3. Open **Config** to see the settings Fetchshelf loaded. It is read-only, and secrets are hidden.
 4. Edit `config.toml` in the config folder you mounted, check it with `--check-config` (see
    [Configuring Fetchshelf](#configuring-fetchshelf)), then restart the container.
@@ -1055,7 +1054,7 @@ one.
 
 ## Finding and downloading books
 
-The **Search** page is also the home page. Use it to search MAM yourself and download a book by hand.
+The **Search** page, **Search MAM** in the menu, searches MAM. Use it to search MAM yourself and download a book by hand.
 
 ![The Search page with the results of a search for an author: each torrent's format, its status in Fetchshelf and qBittorrent, its size and its cost, with Download buttons for the one not downloaded yet](images/search-results-for-an-author.png)
 
@@ -1800,7 +1799,7 @@ Where it shows:
   counted differently by MAM. MAM's counts are what matter.
 - The **Torrents** page has a *Seeding* filter, and the *Status* column says how many hours a torrent still
   needs.
-- The **Unsatisfied burndown** page (under **Insight**) starts with the same estimate and MAM's counts as the
+- The **Unsats burndown** page (under **Insight**) starts with the same estimate and MAM's counts as the
   **Account** page, when the Seeding job last estimated, and MAM's own unsatisfied count with when it was read. Its
   table, *Projected*, starts from that count at the time MAM was read, and goes on hour by hour, taking off the
   torrents in qBittorrent with MAM as their tracker as qBittorrent's numbers say they are satisfied, or past their
@@ -2306,13 +2305,19 @@ edited by hand with MAM's.
 
 There is no login. See [Security and privacy](#security-and-privacy).
 
-The top bar holds the pages used most, **Search**, **Torrents**, **Queue**, **Jobs** and **Errors**, then two menus:
-**Library** (**Books**, **Series**, **Following** and **Lists** when they apply, **Duplicates**, and **Library check**,
-with a count when it found something) and
-**Insight** (**Events**, **Statistics**, **Unsatisfied burndown** with a `[seeding]` section and, when `mam_id` is set,
-**MAM API**), and at the right **Account**, **Config** and the theme menu. The theme
-menu offers four themes and **Match system**, the default, which follows the device's light or dark setting. A pill
-in the bar names the jobs running, on every page.
+The top bar holds four sections, and at the right the theme menu. A section opens its first page, and its pages are
+listed on a second bar under the top bar while one of them is open. The home page is **Books**:
+
+- **Library:** **Books**, **Series**, **Following** and **Lists** when they apply, and **Library check**.
+- **Search MAM:** the search page, with no second bar.
+- **Manage:** **Torrents**, **Queue**, **Jobs**, **Errors**, **Duplicates** and **Config**.
+- **Insight:** **Account** when `mam_id` is set, **Events**, **Statistics**, **Unsats burndown** with a `[seeding]`
+  section and, when `mam_id` is set, **MAM API stats**.
+
+A count on a page's link says something needs a look (**Errors**, **Following**, **Library check**), and its
+section's link carries the sum, so it shows from every page. The theme menu offers four themes and **Match system**,
+the default, which follows the device's light or dark setting. A pill in the bar names the jobs running, on every
+page. On a phone the second bar scrolls sideways.
 
 Each page starts with a short explanation, shown in full on the first visit and folded to one line after that. At
 the bottom of every page are the Fetchshelf version and the keyboard shortcuts: <kbd>/</kbd> goes to the search box
@@ -2320,20 +2325,20 @@ of Search, Torrents, Books and Series, and <kbd>g</kbd> then a letter to a page 
 
 | Page | What it is for |
 |---|---|
-| **Search** (home) | Search MAM and download books by hand. |
+| **Search MAM** | Search MAM and download books by hand. |
 | **Jobs** | Every background job, in three groups (standard jobs, the jobs that come with a section of the configuration, and one per `[[autograb]]`), with its last run, how long it took and what it did, when it runs next, and a **Run now** or **Cancel** button. Updates live. Each job's name opens its history. Above them, the account's main numbers; at the end of the second group, the kinds of job that are not configured. |
 | **Account** | The MAM account's numbers, and how much Fetchshelf may still download, select and spend. Only in the menu when `mam_id` is set. |
 | **Statistics** | Totals of the library, and what was grabbed month by month and by whom. |
-| **Unsatisfied burndown** | MAM's own count of unsatisfied torrents going forward, hour by hour from when it was read until it gets to 0, with the hours where seeding completes highlighted. Only in the menu with a `[seeding]` section. See [Seeding torrents until MAM counts them as satisfied](#seeding-torrents-until-mam-counts-them-as-satisfied). |
-| **MAM API** | Every call Fetchshelf made to MAM, as a chart and a table, to see the pattern behind a 429 (too many requests). Only in the menu when `mam_id` is set. See [MAM API](#mam-api). |
+| **Unsats burndown** | MAM's own count of unsatisfied torrents going forward, hour by hour from when it was read until it gets to 0, with the hours where seeding completes highlighted. Only in the menu with a `[seeding]` section. See [Seeding torrents until MAM counts them as satisfied](#seeding-torrents-until-mam-counts-them-as-satisfied). |
+| **MAM API stats** | Every call Fetchshelf made to MAM, as a chart and a table, to see the pattern behind a 429 (too many requests). Only in the menu when `mam_id` is set. See [MAM API](#mam-api). |
 | **Queue** | Torrents that are chosen and not yet finished downloading, oldest first: the order the Download job starts them in. Click **Title** or **Cost** to sort by them; open the page again for this order. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. |
 | **Torrents** | Every torrent Fetchshelf knows. |
-| **Books** | Every linked book, audiobooks included, to find one and open it in Audiobookshelf or download it. See [Browsing your books](#browsing-your-books). |
+| **Books** (home) | Every linked book, audiobooks included, to find one and open it in Audiobookshelf or download it. See [Browsing your books](#browsing-your-books). |
 | **Series** | Every series in the library, with its missing books; with a `[follow]` section, buttons to follow it, set it to Auto or ignore it. It lists the series not ignored unless **All series** or **Ignored** is chosen. |
 | **Following** | The series and authors on Auto or followed, each with a page of what was found for it, and **To look at**, what waits to be downloaded or dismissed for all of them. Only in the menu with a `[follow]` section, with a count of the finds to look at. |
 | **Events** | A log of what happened: grabbed, linked, cleaned, unlinked, updated, removed from MAM, deleted from a library by the Library check, bonus points spent, and each Upgrade run with what it did. |
 | **Errors** | Jobs that keep failing, and the torrents and books the Download, Link, Clean, list, Follow, Upgrade and Audiobookshelf jobs couldn't handle. A count on its menu link says when something needs attention. |
-| **Library check** | What the last Library check found: folders and files no book points at, books whose folder or files are gone, and collections linked as one book that their library would split. Under **Library** in the menu, with a count of the findings when there are any. |
+| **Library check** | What the last Library check found: folders and files no book points at, books whose folder or files are gone, and collections linked as one book that their library would split. Under **Library**, with a count of the findings when there are any. |
 | **Duplicates** | Torrents skipped because you already have or have selected the same book. |
 | **Lists** | The books on your Hardcover lists and list files, and your MAM bookmarks, with what was found for each. Only in the menu when a `[[hardcover_list]]`, `[[file_list]]` or `[[bookmarks_list]]` is configured. |
 | **Config** | A read-only view of the active configuration, with secrets hidden, and a **Send a test message** button for each `[[notify]]` block. |

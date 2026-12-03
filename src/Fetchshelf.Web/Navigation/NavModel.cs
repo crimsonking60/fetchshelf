@@ -6,10 +6,28 @@ public sealed record NavBadge(string Id, int Count, string Title);
 /// <summary>One link in the navigation: a page (as its Razor Pages path), its label and, when something needs attention, a badge.</summary>
 public sealed record NavEntry(string Page, string Label, NavBadge? Badge = null);
 
-/// <summary>A menu on the bar: related pages under one button. Its button carries the sum of its entries' badges.</summary>
-public sealed record NavGroup(string Label, IReadOnlyList<NavEntry> Entries)
+/// <summary>
+/// A section on the top bar: its pages, shown on a second bar while one of them is open. The section's own link opens
+/// its first page and carries the sum of its entries' badges.
+/// </summary>
+/// <param name="AlsoOwns">Folders of pages that belong to the section without an entry of their own, such as a search
+/// result's page under Search MAM.</param>
+public sealed record NavSection(string Label, IReadOnlyList<NavEntry> Entries, IReadOnlyList<string>? AlsoOwns = null)
 {
+    public string Page => Entries[0].Page;
+
+    /// <summary>Whether the section has a second bar: more than one page.</summary>
+    public bool HasSubmenu => Entries.Count > 1;
+
     public int BadgeTotal => Entries.Sum(e => e.Badge?.Count ?? 0);
+
+    /// <summary>"Errors: 3", for the tooltip of the section's count.</summary>
+    public string BadgeTitle => string.Join(", ", Entries.Where(e => e.Badge is not null).Select(e => $"{e.Label}: {e.Badge!.Count}"));
+
+    /// <summary>Whether <paramref name="currentPage"/> belongs to the section: one of its entries, or a folder it also owns.</summary>
+    public bool Owns(string currentPage) =>
+        Entries.Any(e => NavModel.IsCurrent(currentPage, e.Page))
+        || (AlsoOwns ?? []).Any(folder => currentPage.StartsWith(folder, StringComparison.Ordinal));
 }
 
 /// <summary>What the navigation needs to know to decide on its entries and badges; every value is already read.</summary>
@@ -26,28 +44,15 @@ public sealed record NavInputs(
     bool SeedingConfigured = false);
 
 /// <summary>
-/// The main navigation: the pages used every day on the bar, related pages in menus, and the rare ones at the far end.
-/// Entries that depend on the configuration are added when it has them, and a menu with no entries is left out.
+/// The main navigation: four sections on the top bar (Library, Search MAM, Manage, Insight), and the open section's
+/// pages on a second bar under it. Entries that depend on the configuration are added when it has them.
 /// </summary>
-/// <param name="Primary">Entries on the bar itself, first.</param>
-/// <param name="Groups">The menus, after the primary entries.</param>
-/// <param name="Trailing">Entries at the far end of the bar.</param>
-public sealed record NavModel(IReadOnlyList<NavEntry> Primary, IReadOnlyList<NavGroup> Groups, IReadOnlyList<NavEntry> Trailing)
+public sealed record NavModel(IReadOnlyList<NavSection> Sections)
 {
     public const string SearchPage = "/Index";
 
     public static NavModel Build(NavInputs inputs)
     {
-        // The work loop: find a book, queue it, watch it happen, see what went wrong.
-        List<NavEntry> primary =
-        [
-            new(SearchPage, "Search"),
-            new("/Torrents/Index", "Torrents"),
-            new("/Queue/Index", "Queue"),
-            new("/Jobs/Index", "Jobs"),
-            new("/Errors/Index", "Errors", Badge("error-badge", inputs.ErrorCount, inputs.ErrorDescription)),
-        ];
-
         // What is in the library and what is missing from it.
         List<NavEntry> library = [new("/Books/Index", "Books"), new("/Series/Index", "Series")];
         if (inputs.FollowConfigured)
@@ -60,32 +65,49 @@ public sealed record NavModel(IReadOnlyList<NavEntry> Primary, IReadOnlyList<Nav
             library.Add(new("/Lists/Index", "Lists"));
         }
 
-        library.Add(new("/Duplicates/Index", "Duplicates"));
         library.Add(new("/LibraryCheck/Index", "Library check", Badge("library-check-badge", inputs.LibraryFindings, "Findings of the last Library check")));
 
+        // The torrents and the work on them.
+        List<NavEntry> manage =
+        [
+            new("/Torrents/Index", "Torrents"),
+            new("/Queue/Index", "Queue"),
+            new("/Jobs/Index", "Jobs"),
+            new("/Errors/Index", "Errors", Badge("error-badge", inputs.ErrorCount, inputs.ErrorDescription)),
+            new("/Duplicates/Index", "Duplicates"),
+            new("/Config/Index", "Config"),
+        ];
+
         // Looking back.
-        List<NavEntry> insight = [new("/Events/Index", "Events"), new("/Statistics/Index", "Statistics")];
+        List<NavEntry> insight = [];
+        if (inputs.HasAccount)
+        {
+            insight.Add(new("/Account/Index", "Account"));
+        }
+
+        insight.Add(new("/Events/Index", "Events"));
+        insight.Add(new("/Statistics/Index", "Statistics"));
         if (inputs.SeedingConfigured)
         {
-            insight.Add(new("/Unsatisfied/Index", "Unsatisfied burndown"));
+            insight.Add(new("/Unsatisfied/Index", "Unsats burndown"));
         }
 
         if (inputs.HasAccount)
         {
-            insight.Add(new("/MamApi/Index", "MAM API"));
+            insight.Add(new("/MamApi/Index", "MAM API stats"));
         }
 
-        List<NavEntry> trailing = [];
-        if (inputs.HasAccount)
-        {
-            trailing.Add(new("/Account/Index", "Account"));
-        }
-
-        trailing.Add(new("/Config/Index", "Config"));
-
-        List<NavGroup> groups = [new("Library", library), new("Insight", insight)];
-        return new NavModel(primary, groups.Where(g => g.Entries.Count > 0).ToList(), trailing);
+        return new NavModel(
+        [
+            new("Library", library, ["/Shelves/"]),
+            new("Search MAM", [new(SearchPage, "Search MAM")], ["/Search/"]),
+            new("Manage", manage),
+            new("Insight", insight),
+        ]);
     }
+
+    /// <summary>The section <paramref name="currentPage"/> belongs to; null for a page in none, such as the login page.</summary>
+    public NavSection? CurrentSection(string currentPage) => Sections.FirstOrDefault(s => s.Owns(currentPage));
 
     /// <summary>
     /// Whether <paramref name="currentPage"/> (a Razor Pages path such as "/Torrents/Detail") belongs to the entry for

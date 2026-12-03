@@ -50,11 +50,11 @@ public partial class FollowPagesTests
         using var client = fixture.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/search/1?handler=Partial");
         request.Headers.Add("HX-Request", "true");
-        request.Headers.Add("HX-Current-URL", "http://localhost/?Q=leviathan");
+        request.Headers.Add("HX-Current-URL", "http://localhost/search?Q=leviathan");
 
         var html = WebUtility.HtmlDecode(await (await client.SendAsync(request)).Content.ReadAsStringAsync());
 
-        Assert.Contains("name=\"returnUrl\" value=\"/?Q=leviathan\"", html);
+        Assert.Contains("name=\"returnUrl\" value=\"/search?Q=leviathan\"", html);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public partial class FollowPagesTests
         using var fixture = SearchFixture();
         using var client = fixture.CreateNoRedirectClient();
 
-        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/?handler=Results&Q=%22the+expanse%22&In=series"));
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/search?handler=Results&Q=%22the+expanse%22&In=series"));
 
         Assert.Contains("id=\"search-follow\"", html);
         Assert.Contains(">Follow The Expanse</button>", html);
@@ -84,19 +84,19 @@ public partial class FollowPagesTests
             ["kind"] = "Series",
             ["key"] = "expanse",
             ["name"] = "The Expanse",
-            ["returnUrl"] = "/?Q=%22the%20expanse%22&In=series",
+            ["returnUrl"] = "/search?Q=%22the%20expanse%22&In=series",
         });
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.NotNull(FollowOf(fixture, FollowKind.Series, "expanse"));
-        var after = WebUtility.HtmlDecode(await client.GetStringAsync("/?handler=Results&Q=%22the+expanse%22&In=series"));
+        var after = WebUtility.HtmlDecode(await client.GetStringAsync("/search?handler=Results&Q=%22the+expanse%22&In=series"));
         Assert.Contains(">Following The Expanse</a>", after);
     }
 
     [Theory]
-    [InlineData("/?handler=Results&Q=expanse")] // title and author
-    [InlineData("/?handler=Results&Q=expanse&In=series&In=title")]
-    [InlineData("/?handler=Results&Q=%22the+churn%22&In=series")] // no result in that series
+    [InlineData("/search?handler=Results&Q=expanse")] // title and author
+    [InlineData("/search?handler=Results&Q=expanse&In=series&In=title")]
+    [InlineData("/search?handler=Results&Q=%22the+churn%22&In=series")] // no result in that series
     public async Task OtherSearches_OfferNothingToFollow(string url)
     {
         using var fixture = SearchFixture();

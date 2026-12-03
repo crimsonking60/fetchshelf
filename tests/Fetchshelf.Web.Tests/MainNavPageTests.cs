@@ -10,54 +10,66 @@ public class MainNavPageTests
         return html[start..html.IndexOf("</nav>", start, StringComparison.Ordinal)];
     }
 
+    private static string Top(string nav) => Regex.Match(nav, "<div class=\"nav-top\">.*?<details", RegexOptions.Singleline).Value;
+
+    private static string? Sub(string nav) =>
+        Regex.Match(nav, "<div class=\"nav-sub\"[^>]*>.*?</div>", RegexOptions.Singleline) is { Success: true } m ? m.Value : null;
+
+    private static string[] Links(string bar) =>
+        Regex.Matches(bar, "<a [^>]*>([^<]+)").Select(m => m.Groups[1].Value.Trim()).ToArray();
+
     [Fact]
-    public async Task EveryPage_HasTheDailyPagesOnTheBar_AndTheRestInMenus()
+    public async Task EveryPage_HasTheFourSectionsOnTheTopBar_ThenTheThemeMenu()
     {
         using var fixture = new FetchshelfWebAppFixture();
 
         var nav = Nav(await fixture.CreateClient().GetStringAsync("/Jobs"));
 
-        var firstMenu = nav.IndexOf("<details class=\"nav-menu\"", StringComparison.Ordinal);
-        var bar = nav[..firstMenu];
-        foreach (var label in new[] { "Search", "Torrents", "Queue", "Jobs", "Errors" })
-        {
-            Assert.Matches($"<a [^>]*>{label}", bar);
-        }
-
-        var library = Regex.Match(nav, "<details class=\"nav-menu[^\"]*\">\\s*<summary>Library.*?</details>", RegexOptions.Singleline).Value;
-        Assert.Contains(">Series</a>", library);
-        Assert.Contains(">Duplicates</a>", library);
-        Assert.DoesNotContain(">Following", library);
-        Assert.Matches("<details class=\"nav-menu[^\"]*\">\\s*<summary>Insight", nav);
-        var config = nav.IndexOf(">Config</a>", StringComparison.Ordinal);
-        Assert.True(config > nav.IndexOf("<summary>Insight", StringComparison.Ordinal) && config < nav.IndexOf("theme-menu", StringComparison.Ordinal), "Config comes after the menus, then the theme menu");
+        Assert.Equal(["Library", "Search MAM", "Manage", "Insight"], Links(Top(nav)).Where(l => l.Length > 0).ToArray());
+        Assert.Contains("href=\"/Books\" class=\"nav-section\">Library", nav);
+        Assert.Contains("href=\"/Torrents\" class=\"nav-section\" aria-current=\"true\">Manage", nav);
+        Assert.True(nav.IndexOf(">Insight", StringComparison.Ordinal) < nav.IndexOf("theme-menu", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task APageInAMenu_LightsItsEntryAndTheMenuButton()
+    public async Task APageOfASection_ShowsTheSectionsPagesUnderTheTopBar_WithItselfLit()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+
+        var nav = Nav(await fixture.CreateClient().GetStringAsync("/Jobs"));
+
+        var sub = Sub(nav);
+        Assert.NotNull(sub);
+        Assert.Contains("aria-label=\"Manage\"", sub);
+        Assert.Equal(["Torrents", "Queue", "Jobs", "Errors", "Duplicates", "Config"], Links(sub));
+        Assert.Matches("<a [^>]*aria-current=\"page\"[^>]*>Jobs</a>", sub);
+    }
+
+    [Fact]
+    public async Task TheSearchPage_HasNoSecondBar()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+
+        var nav = Nav(await fixture.CreateClient().GetStringAsync("/search"));
+
+        Assert.Null(Sub(nav));
+        Assert.Contains("class=\"nav-section\" aria-current=\"page\">Search MAM", nav);
+    }
+
+    [Fact]
+    public async Task AnInsightPage_LightsInsight_AndListsItsPages()
     {
         using var fixture = new FetchshelfWebAppFixture();
 
         var nav = Nav(await fixture.CreateClient().GetStringAsync("/Statistics"));
 
+        Assert.Contains("aria-current=\"true\">Insight", nav);
+        Assert.Equal(["Events", "Statistics"], Links(Sub(nav)!));
         Assert.Matches("<a [^>]*aria-current=\"page\"[^>]*>Statistics</a>", nav);
-        Assert.Matches("<details class=\"nav-menu current\">\\s*<summary>Insight", nav);
-        Assert.DoesNotMatch("<details class=\"nav-menu current\">\\s*<summary>Library", nav);
     }
 
     [Fact]
-    public async Task ABarPage_LightsNoMenu()
-    {
-        using var fixture = new FetchshelfWebAppFixture();
-
-        var nav = Nav(await fixture.CreateClient().GetStringAsync("/Torrents"));
-
-        Assert.Matches("<a [^>]*aria-current=\"page\"[^>]*>Torrents</a>", nav);
-        Assert.DoesNotContain("nav-menu current", nav);
-    }
-
-    [Fact]
-    public async Task WithAFollowSection_FollowingIsInTheLibraryMenu()
+    public async Task WithAFollowSection_FollowingIsAmongTheLibraryPages()
     {
         using var fixture = new FetchshelfWebAppFixture("""
             mam_id = ""
@@ -69,9 +81,32 @@ public class MainNavPageTests
             cost = "free"
             """);
 
-        var nav = Nav(await fixture.CreateClient().GetStringAsync("/Jobs"));
+        var nav = Nav(await fixture.CreateClient().GetStringAsync("/Books"));
 
-        var library = Regex.Match(nav, "<details class=\"nav-menu[^\"]*\">\\s*<summary>Library.*?</details>", RegexOptions.Singleline).Value;
-        Assert.Contains(">Following</a>", library);
+        Assert.Equal(["Books", "Series", "Following", "Library check"], Links(Sub(nav)!));
+    }
+
+    [Theory]
+    [InlineData("/", "/books")]
+    [InlineData("/?Q=leviathan&Lang=1", "/search?Q=leviathan&Lang=1")]
+    public async Task TheHomePage_IsTheBooksPage_AndAnOldLinkToASearchStillReachesIt(string url, string expected)
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+
+        var response = await fixture.CreateNoRedirectClient().GetAsync(url);
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(expected, response.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task TheBrand_LinksHome_AndSearchMamToTheSearchPage()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+
+        var html = await fixture.CreateClient().GetStringAsync("/Books");
+
+        Assert.Contains("<h1 class=\"brand\">\n            <a href=\"/\">", html.Replace("\r\n", "\n"));
+        Assert.Contains("href=\"/search\" class=\"nav-section\">Search MAM", html);
     }
 }

@@ -15,7 +15,7 @@ public partial class PrimaryButtonTests
         [.. PrimaryButtonPattern().Matches(html).Select(match => System.Net.WebUtility.HtmlDecode(match.Groups[1].Value).Trim())];
 
     [Theory]
-    [InlineData("/", "Search")]
+    [InlineData("/search", "Search")]
     [InlineData("/torrents", "Search")]
     [InlineData("/series", "Search")]
     [InlineData("/jobs/history", "Filter")]
@@ -75,7 +75,7 @@ public partial class PrimaryButtonTests
         // primary depended on how a page nested its forms.
         using var fixture = new FetchshelfWebAppFixture();
         using var client = fixture.CreateClient();
-        var page = await client.GetStringAsync("/");
+        var page = await client.GetStringAsync("/search");
         var cssUrl = Regex.Match(page, "href=\"(/css/site[^\"]*)\"").Groups[1].Value;
 
         var css = await client.GetStringAsync(cssUrl);

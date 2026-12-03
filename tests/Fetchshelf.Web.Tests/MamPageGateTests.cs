@@ -63,7 +63,7 @@ public sealed partial class MamPageGateTests
     private static async Task<string> PostAsync(HttpClient client, string handler, Dictionary<string, string> form)
     {
         form["__RequestVerificationToken"] = await TokenAsync(client);
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/?handler={handler}") { Content = new FormUrlEncodedContent(form) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/search?handler={handler}") { Content = new FormUrlEncodedContent(form) };
         request.Headers.Add("HX-Request", "true");
         return await (await client.SendAsync(request)).Content.ReadAsStringAsync();
     }
@@ -76,7 +76,7 @@ public sealed partial class MamPageGateTests
         using var client = fixture.CreateClient();
         using var held = await HoldTheGateAsync(fixture);
 
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("id=\"search-busy\"", html);
         Assert.Contains("MAM is busy with Autograb Freeleech; try again in a moment.", html);
@@ -91,7 +91,7 @@ public sealed partial class MamPageGateTests
         using var fixture = Fixture(mam);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("The Way of Kings", html);
         Assert.DoesNotContain("search-busy", html);

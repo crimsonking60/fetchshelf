@@ -35,10 +35,10 @@ public class SearchStatusPollingTests
         await SeedTorrentAsync(fixture, libraryPath: null);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Status&mamId=1&round=10");
+        var html = await client.GetStringAsync("/search?handler=Status&mamId=1&round=10");
 
         Assert.Contains("status-downloaded", html);
-        Assert.Contains("hx-get=\"/?mamId=1&amp;round=11&amp;handler=Status\"", html);
+        Assert.Contains("hx-get=\"/search?mamId=1&amp;round=11&amp;handler=Status\"", html);
         Assert.Contains("hx-trigger=\"load delay:30s\"", html);
     }
 
@@ -49,7 +49,7 @@ public class SearchStatusPollingTests
         await SeedSelectionAsync(fixture);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Status&mamId=1&round=2");
+        var html = await client.GetStringAsync("/search?handler=Status&mamId=1&round=2");
 
         Assert.Contains("hx-trigger=\"load delay:10s\"", html);
     }
@@ -106,7 +106,7 @@ public class SearchStatusPollingTests
         await SeedTorrentAsync(fixture, libraryPath: null, clientStatus: null);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Status&mamId=1&round=1");
+        var html = await client.GetStringAsync("/search?handler=Status&mamId=1&round=1");
 
         Assert.Contains("status-downloading", html);
         Assert.Equal((0, 0), (asked, linkRuns));
@@ -134,7 +134,7 @@ public class SearchStatusPollingTests
 
         Assert.Same(linkStarted.Task, started);
         Assert.Equal("stalledUP", scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().Torrents.AsNoTracking().Single().ClientStatus);
-        Assert.Contains("status-downloaded", await fixture.CreateClient().GetStringAsync("/?handler=Status&mamId=1&round=1"));
+        Assert.Contains("status-downloaded", await fixture.CreateClient().GetStringAsync("/search?handler=Status&mamId=1&round=1"));
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public class SearchStatusPollingTests
         await SeedTorrentAsync(fixture, libraryPath: null, clientStatus: null);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Status&mamId=1&round=0");
+        var html = await client.GetStringAsync("/search?handler=Status&mamId=1&round=0");
 
         Assert.Contains("status-downloading", html);
         Assert.Contains("round=1&amp;handler=Status", html);
@@ -173,7 +173,7 @@ public class SearchStatusPollingTests
         await SeedSelectionAsync(fixture);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Status&mamId=1&round=0");
+        var html = await client.GetStringAsync("/search?handler=Status&mamId=1&round=0");
 
         Assert.Contains("status-selected", html);
         Assert.Contains("handler=Status", html);
@@ -186,7 +186,7 @@ public class SearchStatusPollingTests
         await SeedTorrentAsync(fixture, libraryPath: "/library/Brandon Sanderson/The Way of Kings");
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Status&mamId=1&round=7");
+        var html = await client.GetStringAsync("/search?handler=Status&mamId=1&round=7");
 
         Assert.Contains("status-linked", html);
         Assert.DoesNotContain("hx-get", html);
@@ -199,7 +199,7 @@ public class SearchStatusPollingTests
         await SeedTorrentAsync(fixture, libraryPath: null);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync($"/?handler=Status&mamId=1&round={Pages.SearchResultStatusViewModel.MaxRounds}");
+        var html = await client.GetStringAsync($"/search?handler=Status&mamId=1&round={Pages.SearchResultStatusViewModel.MaxRounds}");
 
         Assert.Contains("status-downloaded", html);
         Assert.DoesNotContain("hx-get", html);
@@ -211,7 +211,7 @@ public class SearchStatusPollingTests
         using var fixture = new FetchshelfWebAppFixture();
         using var client = fixture.CreateClient();
 
-        using var response = await client.GetAsync("/?handler=Status&mamId=99&round=1");
+        using var response = await client.GetAsync("/search?handler=Status&mamId=99&round=1");
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -239,7 +239,7 @@ public class SearchStatusPollingTests
         await SeedTorrentAsync(fixture, libraryPath: linked ? "/library/Brandon Sanderson/The Way of Kings" : null);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Equal(asks, html.Contains("round=1&amp;handler=Status", StringComparison.Ordinal));
     }

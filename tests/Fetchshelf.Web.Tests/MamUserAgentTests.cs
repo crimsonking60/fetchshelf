@@ -17,7 +17,7 @@ public class MamUserAgentTests
             };
         });
 
-        await fixture.CreateClient().GetAsync("/?handler=Results&Q=kings");
+        await fixture.CreateClient().GetAsync("/search?handler=Results&Q=kings");
 
         Assert.Equal($"Fetchshelf/{AppVersion.Current}", userAgent);
     }

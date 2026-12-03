@@ -56,12 +56,12 @@ public partial class DuplicatesPageTests
     }
 
     [Fact]
-    public async Task Get_AnyPage_HasDuplicatesInTheNavigation()
+    public async Task Get_AManagePage_HasDuplicatesInTheNavigation()
     {
         using var fixture = new FetchshelfWebAppFixture();
         var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/");
+        var html = await client.GetStringAsync("/Torrents");
 
         Assert.Contains("href=\"/Duplicates\">Duplicates</a>", html);
     }

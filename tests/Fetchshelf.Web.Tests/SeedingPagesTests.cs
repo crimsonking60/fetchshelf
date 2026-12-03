@@ -175,7 +175,7 @@ public sealed class SeedingPagesTests
         Assert.InRange(rows.IndexOf(fewer[0]), 10, 11);
         Assert.Equal(("1 past the period", "12"), (fewer[1].Groups[3].Value, fewer[1].Groups[4].Value));
         Assert.Same(fewer[1], rows[^1]);
-        Assert.Contains("Unsatisfied burndown</a>", await client.GetStringAsync("/"));
+        Assert.Contains("Unsats burndown</a>", await client.GetStringAsync("/Statistics"));
     }
 
     [Fact]

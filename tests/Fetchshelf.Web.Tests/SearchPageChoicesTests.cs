@@ -57,7 +57,7 @@ public partial class SearchPageChoicesTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: handler);
         using var client = fixture.CreateClient();
 
-        await client.GetStringAsync("/?handler=Results&Q=expanse&In=series&In=narrator&Sort=seeders&Type=freeleech&PageNumber=3");
+        await client.GetStringAsync("/search?handler=Results&Q=expanse&In=series&In=narrator&Sort=seeders&Type=freeleech&PageNumber=3");
 
         var body = Assert.Single(searches);
         Assert.Contains("\"srchIn\":[\"series\",\"narrator\"]", body);
@@ -72,7 +72,7 @@ public partial class SearchPageChoicesTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: Mam(SearchJson(0)).Handler);
         using var client = fixture.CreateClient();
 
-        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/?Q=expanse&In=narrator&In=series&Sort=title&Type=bookmarks"));
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/search?Q=expanse&In=narrator&In=series&Sort=title&Type=bookmarks"));
 
         Assert.Contains("<option value=\"title\" selected=\"selected\">Title</option>", html);
         Assert.Contains("<option value=\"bookmarks\" selected=\"selected\">Bookmarked on MAM</option>", html);
@@ -93,7 +93,7 @@ public partial class SearchPageChoicesTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: Mam(SearchJson(250, (1, false), (2, false))).Handler);
         using var client = fixture.CreateClient();
 
-        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/?handler=Results&Q=kings&Sort=newest"));
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/search?handler=Results&Q=kings&Sort=newest"));
 
         Assert.Contains("Results 1–2 of 250.", html);
         Assert.DoesNotContain("id=\"previous-page\"", html);
@@ -109,7 +109,7 @@ public partial class SearchPageChoicesTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: Mam(SearchJson(250, (1, false))).Handler);
         using var client = fixture.CreateClient();
 
-        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/?handler=Results&Q=kings&PageNumber=2"));
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/search?handler=Results&Q=kings&PageNumber=2"));
 
         Assert.Contains("Results 101–101 of 250.", html);
         Assert.Contains("id=\"previous-page\"", html);
@@ -122,7 +122,7 @@ public partial class SearchPageChoicesTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: Mam(SearchJson(250, (1, false))).Handler);
         using var client = fixture.CreateClient();
 
-        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/?handler=Results&Q=kings&PageNumber=3"));
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/search?handler=Results&Q=kings&PageNumber=3"));
 
         Assert.Contains("Results 201–201 of 250.", html);
         Assert.Contains("id=\"previous-page\"", html);
@@ -135,8 +135,8 @@ public partial class SearchPageChoicesTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: Mam(SearchJson(3, (1, false), (2, true), (3, true))).Handler);
         using var client = fixture.CreateClient();
 
-        var all = await client.GetStringAsync("/?handler=Results&Q=kings");
-        var notSnatched = await client.GetStringAsync("/?handler=Results&Q=kings&Type=not_snatched");
+        var all = await client.GetStringAsync("/search?handler=Results&Q=kings");
+        var notSnatched = await client.GetStringAsync("/search?handler=Results&Q=kings&Type=not_snatched");
 
         Assert.Contains("Book 2", all);
         Assert.Contains(">Snatched</span>", all);
@@ -152,7 +152,7 @@ public partial class SearchPageChoicesTests
         using var fixture = new FetchshelfWebAppFixture(configToml: ConfigWithLibrary, mamHandler: Mam(SearchJson(1, (1, false))).Handler);
         using var client = fixture.CreateClient();
 
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.Contains("<option value=\"audiobooks\">audiobooks (Audiobooks)</option>", html);
         Assert.Contains("hx-include=\"#download-category, #download-client\"", html);
@@ -171,7 +171,7 @@ public partial class SearchPageChoicesTests
         Assert.Equal("audiobooks", selected.Category);
         Assert.Contains("Category: audiobooks.", body);
         Assert.Contains(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith("fs-search-category=audiobooks", StringComparison.Ordinal));
-        var page = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var page = await client.GetStringAsync("/search?handler=Results&Q=kings");
         Assert.Contains("<option value=\"audiobooks\" selected=\"selected\">", page);
     }
 
@@ -182,7 +182,7 @@ public partial class SearchPageChoicesTests
             configToml: "extra_categories = [\"seed-only\"]\n" + ConfigWithLibrary, mamHandler: Mam(SearchJson(1, (1, false))).Handler);
         using var client = fixture.CreateNoRedirectClient();
 
-        var page = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var page = await client.GetStringAsync("/search?handler=Results&Q=kings");
         await DownloadAsync(client, "seed-only");
 
         Assert.Contains("<option value=\"seed-only\">seed-only (no library)</option>", page);
@@ -208,14 +208,14 @@ public partial class SearchPageChoicesTests
     {
         using var fixture = new FetchshelfWebAppFixture(mamHandler: Mam(SearchJson(250, (1, false))).Handler);
         using var client = fixture.CreateNoRedirectClient();
-        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/?handler=Results&Q=kings&Lang=any&In=series&Sort=seeders&Type=freeleech&PageNumber=3"));
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/search?handler=Results&Q=kings&Lang=any&In=series&Sort=seeders&Type=freeleech&PageNumber=3"));
 
         // The form as the browser posts it: every field in the row's Download form.
         var form = DownloadFormPattern().Match(html).Value;
         var fields = HiddenInputPattern().Matches(form)
             .Select(m => new KeyValuePair<string, string>(NamePattern().Match(m.Value).Groups[1].Value, ValuePattern().Match(m.Value).Groups[1].Value))
             .ToList();
-        var response = await client.PostAsync("/?handler=Download", new FormUrlEncodedContent(fields));
+        var response = await client.PostAsync("/search?handler=Download", new FormUrlEncodedContent(fields));
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         var location = WebUtility.UrlDecode(response.Headers.Location!.ToString());
@@ -246,7 +246,7 @@ public partial class SearchPageChoicesTests
         using var client = fixture.CreateClient();
         client.DefaultRequestHeaders.Add("Cookie", "fs-search-category=gone");
 
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
 
         Assert.DoesNotContain("value=\"gone\"", html);
         Assert.DoesNotContain("selected=\"selected\"", DownloadCategoryPattern().Match(html).Value);
@@ -259,7 +259,7 @@ public partial class SearchPageChoicesTests
         using var fixture = new FetchshelfWebAppFixture(mamHandler: handler);
         using var client = fixture.CreateClient();
 
-        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/?handler=Results&Q=kings&PageNumber=21474837"));
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/search?handler=Results&Q=kings&PageNumber=21474837"));
 
         Assert.Contains("\"startNumber\":999900", Assert.Single(searches));
         Assert.DoesNotContain("id=\"next-page\"", html);
@@ -268,7 +268,7 @@ public partial class SearchPageChoicesTests
 
     private static async Task<(string Body, HttpResponseMessage Response)> DownloadAsync(HttpClient client, string? category)
     {
-        var html = await client.GetStringAsync("/?handler=Results&Q=kings");
+        var html = await client.GetStringAsync("/search?handler=Results&Q=kings");
         var token = TokenPattern().Match(html).Groups[1].Value;
         var fields = new Dictionary<string, string> { ["mamId"] = "1", ["__RequestVerificationToken"] = token };
         if (category is not null)
@@ -276,7 +276,7 @@ public partial class SearchPageChoicesTests
             fields["category"] = category;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/?handler=Download") { Content = new FormUrlEncodedContent(fields) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/search?handler=Download") { Content = new FormUrlEncodedContent(fields) };
         request.Headers.Add("HX-Request", "true");
         var response = await client.SendAsync(request);
         return (WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()), response);

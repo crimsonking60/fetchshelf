@@ -52,20 +52,33 @@ code, kbd, samp, .mono { font-family: "IBM Plex Mono", ui-monospace, "Cascadia M
 .brand .spine-b { fill: var(--accent); }
 .brand .spine-c { fill: var(--c-warn); }
 
-.site-nav { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.1rem; flex: 1 1 auto; }
-.site-nav a, .nav-menu > summary {
-    display: inline-flex; align-items: center;
-    padding: 0.7rem 0.7rem 0.62rem;
+/* Two bars: the sections (.nav-top), and under them the open section's pages (.nav-sub). */
+.site-nav { display: flex; flex-direction: column; flex: 1 1 auto; align-self: stretch; }
+.nav-top { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.1rem; }
+.nav-top > a, .nav-menu > summary {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    padding: 0.7rem 0.8rem 0.62rem;
     color: var(--text-muted); text-decoration: none; font-weight: 500;
     border-bottom: 3px solid transparent;
 }
-.site-nav a:hover, .nav-menu > summary:hover { color: var(--text); background: var(--row-hover); }
-.site-nav a[aria-current="page"], .nav-menu.current > summary { color: var(--text); border-bottom-color: var(--accent-line); }
-.nav-trailing { margin-left: auto; }
-/* A pill while any job runs; it takes the push to the right, and the first trailing entry follows it. */
+.nav-top > a:hover, .nav-menu > summary:hover { color: var(--text); background: var(--row-hover); }
+.nav-top > a[aria-current] { color: var(--text); border-bottom-color: var(--accent-line); }
+.nav-sub {
+    display: flex; flex-wrap: wrap; gap: 0.1rem;
+    border-top: 1px solid var(--border);
+}
+.nav-sub a {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    padding: 0.45rem 0.8rem 0.4rem;
+    font-size: 0.9375rem; color: var(--text-muted); text-decoration: none;
+    border-bottom: 2px solid transparent;
+}
+.nav-sub a:hover { color: var(--text); background: var(--row-hover); }
+.nav-sub a[aria-current="page"] { color: var(--text); font-weight: 500; border-bottom-color: var(--accent-line); }
+/* A pill while any job runs, pushed to the right with the theme menu after it. */
 .site-nav .run-status { margin-left: auto; align-self: center; padding: 0.15rem 0.7rem; font-size: 0.8125rem; font-weight: 600; border-radius: 999px; text-decoration: none; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); }
 .site-nav .run-status[hidden] { display: none; }
-.site-nav .run-status:not([hidden]) + .nav-trailing { margin-left: 0.5rem; }
+.site-nav .run-status[hidden] + .theme-menu { margin-left: auto; }
 .run-status::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.45rem; border-radius: 50%; background: var(--accent-line); animation: run-pulse 1.4s ease-in-out infinite; }
 @keyframes run-pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .run-status::before { animation: none; } }
@@ -76,7 +89,7 @@ code, kbd, samp, .mono { font-family: "IBM Plex Mono", ui-monospace, "Cascadia M
 
 /* A menu of related pages: a native <details>, its panel under the button. nav.js closes it on an outside click. */
 .nav-menu { position: relative; display: flex; }
-.nav-menu > summary { gap: 0.3rem; list-style: none; cursor: pointer; user-select: none; }
+.nav-menu > summary { list-style: none; cursor: pointer; user-select: none; }
 .nav-menu > summary::-webkit-details-marker { display: none; }
 .nav-menu > summary::after { content: "\25BE"; font-size: 0.8em; }
 .nav-menu[open] > summary { color: var(--text); background: var(--row-hover); }
@@ -87,7 +100,8 @@ code, kbd, samp, .mono { font-family: "IBM Plex Mono", ui-monospace, "Cascadia M
     border: 1px solid var(--border-strong); border-top: 0; border-radius: 0 0 4px 4px;
     box-shadow: 0 8px 18px color-mix(in srgb, #000 30%, transparent);
 }
-.site-nav .nav-panel a { padding: 0.6rem 0.9rem; border-bottom: 0; border-left: 3px solid transparent; }
+.site-nav .nav-panel a { display: flex; align-items: center; padding: 0.6rem 0.9rem; color: var(--text-muted); text-decoration: none; font-weight: 500; border-left: 3px solid transparent; }
+.site-nav .nav-panel a:hover { color: var(--text); background: var(--row-hover); }
 .site-nav .nav-panel a[aria-current="page"], .site-nav .nav-panel a[aria-current="true"] { border-left-color: var(--accent-line); }
 
 
@@ -600,10 +614,13 @@ td .sub.unclamped, td .sub.job-description { display: block; -webkit-line-clamp:
     main { padding: 1rem 0.75rem 2rem; }
     .site-footer { padding: 0 0.75rem 1.25rem; }
     .site-header { padding: 0 1rem; }
-    /* The bar wraps to a second row here (menus can't sit in a scrolling row: it would clip their panels). */
-    :root { --header-height: 6rem; }
+    /* The menu moves under the brand. The sections wrap if they must (the theme menu's panel can't sit in a scrolling
+       row); a section's pages scroll sideways in one row. */
+    :root { --header-height: 7.5rem; }
     .site-nav { order: 3; flex-basis: 100%; }
-    .site-nav a, .nav-menu > summary { white-space: nowrap; }
+    .nav-top > a, .nav-menu > summary, .nav-sub a { white-space: nowrap; }
+    .nav-top > a, .nav-menu > summary { padding-left: 0.6rem; padding-right: 0.6rem; }
+    .nav-sub { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     tbody th { width: auto; }
     .list_item { grid-template-columns: 3.5rem 1fr; }
     .list_item > img { width: 3.5rem; }
