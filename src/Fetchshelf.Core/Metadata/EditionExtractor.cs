@@ -57,12 +57,27 @@ public static partial class EditionExtractor
     /// Removes the matched edition phrase from <paramref name="title"/>. Any text that followed the
     /// phrase becomes a ": subtitle" suffix on the remaining text.
     /// </summary>
+    /// <remarks>
+    /// What led into the phrase goes with it: a separator before it (<c>The Lost Garden: Illustrated Edition</c>) and an
+    /// article (<c>Tide Songs: The Complete Edition</c>), so neither is left dangling at the end of the title. An
+    /// article is kept when it is all there is before the phrase.
+    /// </remarks>
     public static string RemoveFromTitle(string title, EditionMatch match)
     {
-        var before = title[..match.Index].TrimEnd();
+        var before = TrimSeparators(title[..match.Index]);
+        if (TrailingArticlePattern().Match(before) is { Success: true } article && article.Index > 0)
+        {
+            before = TrimSeparators(before[..article.Index]);
+        }
+
         var after = title[(match.Index + match.Length)..].Trim();
         return after.Length > 0 ? $"{before}: {after}" : before;
     }
+
+    [GeneratedRegex(@"(?<=^|[\s:;,\-–])(?:The|An|A)\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex TrailingArticlePattern();
+
+    private static string TrimSeparators(string text) => text.TrimEnd(' ', ':', ';', ',', '-', '–');
 
     private static int ExtractNumber(string descriptor)
     {

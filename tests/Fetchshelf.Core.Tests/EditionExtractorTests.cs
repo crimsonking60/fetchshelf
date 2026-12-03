@@ -50,4 +50,14 @@ public class EditionExtractorTests
 
         Assert.Equal("Some Book", result);
     }
+
+    [Theory]
+    [InlineData("Tide Songs: One Hundred Songs : The Complete Edition", "Tide Songs: One Hundred Songs")]
+    [InlineData("The Lost Garden: Illustrated Edition", "The Lost Garden")]
+    [InlineData("Old Roads: The Tenth Anniversary Edition", "Old Roads")]
+    [InlineData("Field Notes - A Revised Edition", "Field Notes")]
+    [InlineData("The Complete Edition", "The")]
+    [InlineData("Theodora Revised Edition", "Theodora")]
+    public void RemoveFromTitle_LeavesNoSeparatorOrArticleDangling(string title, string expected) =>
+        Assert.Equal(expected, EditionExtractor.RemoveFromTitle(title, EditionExtractor.TryExtract(title)!));
 }
