@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -82,7 +83,7 @@ internal static partial class SearchResponseParser
         return new MamTorrentRecord
         {
             MamId = MamJson.GetInt64(element.GetProperty("id")),
-            Title = MamJson.GetString(element.GetProperty("title")),
+            Title = WebUtility.HtmlDecode(MamJson.GetString(element.GetProperty("title"))),
             Authors = ParseIdNameMap(element.GetProperty("author_info")),
             Narrators = ParseIdNameMap(element.GetProperty("narrator_info")),
             Series = ParseSeriesInfo(element.GetProperty("series_info")),
@@ -219,7 +220,7 @@ internal static partial class SearchResponseParser
             {
                 if (long.TryParse(property.Name, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
                 {
-                    map[id] = MamJson.GetString(property.Value);
+                    map[id] = WebUtility.HtmlDecode(MamJson.GetString(property.Value));
                 }
             }
 
@@ -248,7 +249,7 @@ internal static partial class SearchResponseParser
                     continue;
                 }
 
-                list.Add(new MamSeriesInfo(MamJson.GetString(items[0]), MamJson.GetString(items[1])));
+                list.Add(new MamSeriesInfo(WebUtility.HtmlDecode(MamJson.GetString(items[0])), MamJson.GetString(items[1])));
             }
 
             return list;
