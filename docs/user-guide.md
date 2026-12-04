@@ -2128,6 +2128,13 @@ Whether a collection is split is decided, first that applies:
   the words it adds name neither a collection ("Complete", "Collection", …), an author nor years:
   files named `Black  White Vol 1 #01.cbr` in *Batman: Black and White* are *Batman: Black and White Vol 1* #1. Files named after another series in
   the same torrent are books of that series: `Ultimate Spider-Man Annual 03` is *Ultimate Spider-Man Annual* #3.
+- **The series its books get.** Most of a collection's books are in one series, its main one: MAM's series for a
+  range, the series in the file names, the reading order, or the magazine. When the collection's title names an
+  edition (*Deluxe Edition*, *Omnibus*, *2nd Edition*, …), the edition goes into that series' name, so a deluxe run
+  and the plain one aren't one series with two books of each number: *Lantern (Deluxe Edition)* #1, #2, …, beside
+  *Lantern* #1, #2, …. Not when the series' name holds the edition already, and not for a magazine run, where an
+  edition is more often a misreading. The books keep the edition, and their folder and file names leave it out when
+  the series names it. **Series for its books** on the collection's page chooses another name (see below).
 - **Each book picks its own format** from its own files by your `ebook_types` (`comic_types` for comics and manga, when
   set), as the other formats of a collection are
   usually other books, not copies.
@@ -2177,6 +2184,13 @@ split. When they are wrong, there are several ways out:
 - **Link it as one book.** Untick **Split into its books** on the collection's page and click **Refresh and relink**
   (or, for several, **Split collections** with **Don't split** on the **Torrents** page). The choice is kept for that
   torrent, so the Link job and bulk **Relink** leave it as one book from then on.
+- **Give its books another series.** **Series for its books**, by **Split into its books** on the collection's page,
+  names the main series of its books, in place of the one the split reads (and its edition): fill it in and click
+  **Refresh and relink**, and the books move to the new series' folder. Books of other series the split found among
+  the files, and books edited by hand, keep theirs; numbers and titles stay. The name is kept for that torrent, also
+  for the Link job and bulk **Relink**, and the page says so under the field. To keep a collection's series without
+  its edition, enter the plain name. Empty the field and **Refresh and relink** to go back to the split's own name. A
+  bundle of unrelated books has no series to name.
 - **Correct a book by hand.** **Edit** on a book's page changes its title, series, number and other details, and
   **Refresh and relink** then moves it to match. Details edited by hand are kept when the collection is relinked.
 - **Take out a book that doesn't belong.** **Unlink** on the book's page removes just that book from the library,

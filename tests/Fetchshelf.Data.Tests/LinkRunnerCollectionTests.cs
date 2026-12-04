@@ -329,6 +329,50 @@ public sealed class LinkRunnerCollectionTests : IDisposable
     }
 
     [Fact]
+    public async Task Relink_TheSeriesChosenForItsBooks_MovesThem_AndABookEditedByHandKeepsItsOwn()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        var files = WriteDiscworld();
+        await Runner(context, EbookLibrary()).RunAsync(new QBittorrentConnection(), Client(files));
+        var mort = await context.Torrents.SingleAsync(t => t.Id == Book(1));
+        mort.MetadataJson = TorrentMetadataSerializer.Serialize(
+            TorrentMetadataSerializer.Deserialize(mort.MetadataJson) with { Title = "Mortality", MetadataSource = MetadataSource.Manual });
+        (await context.Torrents.SingleAsync(t => t.Id == Hash)).SplitSeriesName = "Discworld Collected";
+        await context.SaveChangesAsync();
+        var logger = new ListLogger<LinkRunner>();
+
+        var result = await Runner(context, EbookLibrary(), logger: logger).RelinkAsync(Hash, [(new QBittorrentConnection(), Client(files))]);
+
+        Assert.True(result.Succeeded, result.Message);
+        var thudFolder = Path.Combine(LibraryDir, "Terry Pratchett", "Discworld Collected", "Discworld Collected #34 - Thud!");
+        Assert.True(File.Exists(Path.Combine(thudFolder, "Thud! - Terry Pratchett.epub")));
+        Assert.False(Directory.Exists(Path.Combine(LibraryDir, "Terry Pratchett", "Discworld", "Discworld #34 - Thud!")));
+        Assert.True(Directory.Exists(Path.Combine(LibraryDir, "Terry Pratchett", "Discworld", "Discworld #4 - Mortality")));
+        Assert.Contains(
+            "Discworld: series Discworld named Discworld Collected, as chosen on the torrent's page", logger.Messages(LogLevel.Information));
+
+        // Kept by the next run of the Link job.
+        await Runner(context, EbookLibrary()).RunAsync(new QBittorrentConnection(), Client(files));
+        context.ChangeTracker.Clear();
+        Assert.Equal(thudFolder, (await context.Torrents.SingleAsync(t => t.Id == Book(2))).LibraryPath);
+    }
+
+    [Fact]
+    public async Task Link_ACollectionWithAnEdition_PutsItInItsBooksSeries()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        var logger = new ListLogger<LinkRunner>();
+        var deluxe = Discworld() with { Edition = new Edition("Deluxe Edition", 0) };
+
+        await Runner(context, EbookLibrary(), deluxe, logger).RunAsync(new QBittorrentConnection(), Client(WriteDiscworld()));
+
+        Assert.True(Directory.Exists(
+            Path.Combine(LibraryDir, "Terry Pratchett", "Discworld (Deluxe Edition)", "Discworld (Deluxe Edition) #4 - Mort")));
+        Assert.Contains(
+            "Discworld: series Discworld named Discworld (Deluxe Edition), after the collection's edition", logger.Messages(LogLevel.Information));
+    }
+
+    [Fact]
     public async Task Relink_ABooksId_RelinksItsCollection_AndWithoutSplittingMergesItBack()
     {
         using var context = OrganizerTestSupport.CreateContext(DbPath);

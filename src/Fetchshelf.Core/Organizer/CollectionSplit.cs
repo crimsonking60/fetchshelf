@@ -51,6 +51,12 @@ public enum SplitWarningKind
     BooksWithoutNumber,
 }
 
+/// <summary>
+/// The split's main series given another name (plan <c>collection-series-name.md</c>): the name the books would have
+/// had, the one they have, and whether it was chosen on the torrent's page or comes from the collection's edition.
+/// </summary>
+public sealed record SeriesRename(string From, string To, bool ByHand);
+
 /// <summary>A warning about a split, with a few of the books' names it concerns.</summary>
 public sealed record SplitWarning(SplitWarningKind Kind, string Message, IReadOnlyList<string> Examples);
 
@@ -72,6 +78,9 @@ public sealed record CollectionSplit(
     string? NotSplitReason,
     IReadOnlyList<SplitWarning> Warnings)
 {
+    /// <summary>The main series given another name, by hand or by the collection's edition; null when it keeps its own.</summary>
+    public SeriesRename? Renamed { get; init; }
+
     /// <summary>Nothing to split, and nothing to say about it.</summary>
     public static CollectionSplit Nothing { get; } = new(null, null, MagazineNumbering.None, null, []);
 

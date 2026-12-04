@@ -107,7 +107,7 @@ public class CollectionPagesTests
 
         // The button, then its note, which starts with the checkbox, then says what the button does.
         Assert.Matches(
-            @"<button type=""submit"" class=""primary"">Refresh and relink</button>\s*<div class=""action-note"">\s*<input type=""hidden"" name=""splitShown"" value=""true"" />\s*<label class=""action-option""[^>]*><input type=""checkbox"" name=""split""[^>]*/> Split into its books <span class=""action-option-hint"">links each book of a collection on its own</span></label>\s*Updates the details from MAM",
+            @"<button type=""submit"" class=""primary"">Refresh and relink</button>\s*<div class=""action-note"">\s*<input type=""hidden"" name=""splitShown"" value=""true"" />\s*<label class=""action-option""[^>]*><input type=""checkbox"" name=""split""[^>]*/> Split into its books <span class=""action-option-hint"">links each book of a collection on its own</span></label>\s*<label class=""action-option split-series-name""[^>]*>Series for its books <input type=""text"" name=""seriesName""[^>]*/></label>\s*Updates the details from MAM",
             html);
     }
 
@@ -153,6 +153,48 @@ public class CollectionPagesTests
 
         using var scope = fixture.CreateScope();
         Assert.Equal(stored, scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().Torrents.Single().SplitCollection);
+    }
+
+    [Theory]
+    [InlineData("  Discworld Collected ", "Discworld Collected")]
+    [InlineData("", null)]
+    public async Task RefreshAndRelink_StoresTheSeriesForItsBooks_TrimmedAndEmptyClearingIt(string entered, string? stored)
+    {
+        using var fixture = SplittingFixture(librarySplits: true);
+        await SeedEbookAsync(fixture);
+        using (var seed = fixture.CreateScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            db.Torrents.Single().SplitSeriesName = "Earlier name";
+            await db.SaveChangesAsync();
+        }
+
+        var client = fixture.CreateClient();
+        var html = await client.GetStringAsync($"/torrents/{Hash}");
+        var token = System.Text.RegularExpressions.Regex.Match(html, @"name=""__RequestVerificationToken"" type=""hidden"" value=""([^""]+)""").Groups[1].Value;
+        await client.PostAsync($"/torrents/{Hash}?handler=RefreshAndRelink", new FormUrlEncodedContent(
+            [new("splitShown", "true"), new("split", "true"), new("seriesName", entered), new("__RequestVerificationToken", token)]));
+
+        using var scope = fixture.CreateScope();
+        Assert.Equal(stored, scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().Torrents.Single().SplitSeriesName);
+    }
+
+    [Fact]
+    public async Task TorrentPage_ShowsTheSeriesChosenForItsBooks()
+    {
+        using var fixture = SplittingFixture(librarySplits: true);
+        await SeedEbookAsync(fixture);
+        using (var seed = fixture.CreateScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            db.Torrents.Single().SplitSeriesName = "Discworld Collected";
+            await db.SaveChangesAsync();
+        }
+
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync($"/torrents/{Hash}"));
+
+        Assert.Contains("name=\"seriesName\" value=\"Discworld Collected\"", html);
+        Assert.Contains("Books split to the series “Discworld Collected”, chosen for this torrent.", html);
     }
 
     [Fact]

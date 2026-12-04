@@ -39,6 +39,16 @@ public static class FolderNameComputer
         return Path(values);
     }
 
+    /// <summary>
+    /// The book's edition as names show it: empty when it has none, or when its series already ends with it in brackets,
+    /// as a split collection's books do (<c>Lantern (Deluxe Edition)</c>), so a name doesn't say it twice.
+    /// </summary>
+    public static string EditionLabel(TorrentMetadata metadata) =>
+        metadata.Edition is { Label: { Length: > 0 } label }
+            && !metadata.Series.Any(s => s.Name.EndsWith($"({label})", StringComparison.OrdinalIgnoreCase))
+            ? label
+            : string.Empty;
+
     /// <summary>Each <see cref="FolderLayout.Tokens"/> token's value for <paramref name="metadata"/>, empty when the book has none.</summary>
     public static Dictionary<string, string> Values(TorrentMetadata metadata)
     {
@@ -50,7 +60,7 @@ public static class FolderNameComputer
             ["series"] = series?.Name ?? string.Empty,
             ["series_number"] = series is null ? string.Empty : string.Join(", ", series.SortedEntries.Select(e => e.Display)),
             ["title"] = metadata.Title,
-            ["edition"] = metadata.Edition?.Label ?? string.Empty,
+            ["edition"] = EditionLabel(metadata),
             ["narrator"] = metadata.Narrators.Count > 0 ? metadata.Narrators[0] : string.Empty,
             ["language"] = LanguageNameResolver.DisplayName(metadata.Language),
             ["year"] = metadata.UploadTime.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),

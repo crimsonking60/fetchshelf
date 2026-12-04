@@ -34,7 +34,7 @@ The setting renames the split's **main series**: the one the split gives its boo
 | Series numbered in the file names | The series read from the names (or the torrent's title, when it names it) |
 | Reading order | The series named after the torrent |
 | Magazine run | The magazine's series |
-| Bundle of unrelated books | None: the field is not offered, and the default does not apply |
+| Bundle of unrelated books | None: the field has no effect, and the default does not apply |
 
 Other series the split finds among the files (an *Annual* beside the issues, the books' own series inside a reading
 order) are left as they are. So are the numbers, titles and everything else of each book. A book the split leaves
@@ -75,7 +75,8 @@ from its edition.
 2. **Core:** `CollectionSplitter.Analyze` and `Split` take the name chosen by hand; the edition default; the namers
    (`FolderNameComputer`, `SeriesLayoutNamer`) skip an edition the series already names.
 3. **Link job:** `LinkRunner` passes `SplitSeriesName` wherever it splits (the link, **Refresh and relink**, bulk
-   **Relink**, the Library check's *Collection not split*), and logs where the name came from.
+   **Relink**), and logs where the name came from. The Library check's *Collection not split* counts books only, so it
+   doesn't need the name.
 4. **Torrent page:** the field, its hint, saving it with **Refresh and relink**, and the line under the split choice
    when a name is set (*Books split to the series "…", chosen for this torrent*).
 5. **Tests:**

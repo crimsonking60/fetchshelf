@@ -35,7 +35,7 @@ public static class SeriesLayoutNamer
             ["series"] = series?.Name ?? string.Empty,
             ["series_number"] = series is null ? string.Empty : string.Join(", ", series.SortedEntries.Select(Padded)),
             ["title"] = metadata.Title,
-            ["edition"] = metadata.Edition?.Label ?? string.Empty,
+            ["edition"] = FolderNameComputer.EditionLabel(metadata),
         };
         var reserve = Encoding.UTF8.GetByteCount(extension);
         var mark = markLanguage ? FolderNameComputer.LanguageMark(metadata.Language) : string.Empty;

@@ -331,6 +331,11 @@
                     {
                         <span class="action-option-hint split-own-choice">Chosen for this torrent; the library @(Model.LibrarySplits ? "splits" : "doesn't split").</span>
                     }
+                    <label class="action-option split-series-name" title="The series the books get when it is split, in place of the one most of them would get. Empty: the series the split reads, with the edition when the title names one, such as Lantern (Deluxe Edition). Books of other series, and books edited by hand, keep theirs.">Series for its books <input type="text" name="seriesName" value="@Model.SplitSeriesName" placeholder="@(Model.BooksSeries ?? "As the split reads it")" maxlength="200" /></label>
+                    @if (Model.SplitSeriesName is not null)
+                    {
+                        <span class="action-option-hint split-own-choice">Books split to the series “@Model.SplitSeriesName”, chosen for this torrent.</span>
+                    }
                 }
                 Updates the details from MAM, keeping the ones edited by hand, and moves the book's folder to match them. Also brings back a book that was unlinked or replaced. Runs in the background, with its progress at the top of the page.
             </div>

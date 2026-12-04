@@ -568,6 +568,8 @@ td .sub.unclamped, td .sub.job-description { display: block; -webkit-line-clamp:
 .action-option { display: block; margin-bottom: 0.15rem; color: var(--text); font-weight: 500; }
 .action-option input { margin: 0 0.35rem 0 0; }
 .action-option-hint { margin-left: 0.4rem; color: var(--text-muted); font-weight: 400; }
+.split-series-name { margin-top: 0.3rem; }
+.split-series-name input { margin: 0 0 0 0.35rem; width: min(22rem, 100%); }
 .split-own-choice { display: block; margin: 0 0 0.15rem 1.35rem; }
 @media (max-width: 40rem) {
     .action-list { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }

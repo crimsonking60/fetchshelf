@@ -115,4 +115,10 @@ public sealed class TorrentEntity
     /// <b>Split collections</b>: true or false overrides its library's `split_collections`; null follows it.
     /// </summary>
     public bool? SplitCollection { get; set; }
+
+    /// <summary>
+    /// The name the main series of this collection's books gets when it is split, chosen on its page as <b>Series for its
+    /// books</b>; null for the one the split reads, with the collection's edition when its title names one.
+    /// </summary>
+    public string? SplitSeriesName { get; set; }
 }
