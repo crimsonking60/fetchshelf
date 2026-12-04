@@ -35,17 +35,81 @@ public static partial class CollectionSplitter
     /// <paramref name="ebookTypes"/>.
     /// </summary>
     /// <param name="readEpub">Reads an epub inside the torrent, by its path there; null reads none.</param>
+    /// <param name="seriesName">The name the main series gets, chosen on the torrent's page; null or empty for its own.</param>
     public static IReadOnlyList<CollectionBook>? Split(
         TorrentMetadata collection, IReadOnlyList<TorrentFileEntry> files, IReadOnlyList<string> ebookTypes,
-        Func<string, EpubInfo?>? readEpub = null) => Analyze(collection, files, ebookTypes, readEpub).Books;
+        Func<string, EpubInfo?>? readEpub = null, string? seriesName = null) => Analyze(collection, files, ebookTypes, readEpub, seriesName).Books;
 
     /// <summary>
     /// <see cref="Split"/>, with how the books were read and what had to be guessed, for the Link job's log; or, for a
     /// torrent of several books left as one, why.
     /// </summary>
+    /// <param name="seriesName">
+    /// The name the main series (<see cref="MainSeries"/>) gets, chosen on the torrent's page; null or empty for its own,
+    /// with the collection's edition when it has one (<see cref="WithSeriesName"/>).
+    /// </param>
     public static CollectionSplit Analyze(
         TorrentMetadata collection, IReadOnlyList<TorrentFileEntry> files, IReadOnlyList<string> ebookTypes,
-        Func<string, EpubInfo?>? readEpub = null)
+        Func<string, EpubInfo?>? readEpub = null, string? seriesName = null) =>
+        WithSeriesName(Read(collection, files, ebookTypes, readEpub), collection, seriesName);
+
+    /// <summary>
+    /// The main series of a split's books: the series most of them are in (the first by name on a tie); null when none
+    /// has a series.
+    /// </summary>
+    public static string? MainSeries(IEnumerable<TorrentMetadata> books) =>
+        books
+            .Select(b => b.Series.FirstOrDefault()?.Name)
+            .OfType<string>()
+            .GroupBy(n => n, StringComparer.Ordinal)
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Key, StringComparer.Ordinal)
+            .FirstOrDefault()?.Key;
+
+    /// <summary>
+    /// The split with its main series given another name: <paramref name="byHand"/> when set, else, for a collection
+    /// whose title names an edition, the series with the edition after it, <c>Lantern (Deluxe Edition)</c>, unless the
+    /// name holds it already. A magazine run gets no edition: an edition there is more often a misreading than a reprint.
+    /// Books of other series, and books without one, are left alone.
+    /// </summary>
+    private static CollectionSplit WithSeriesName(CollectionSplit split, TorrentMetadata collection, string? byHand)
+    {
+        if (split.Books is not { } books || MainSeries(books.Select(b => b.Metadata)) is not { } main)
+        {
+            return split;
+        }
+
+        string name;
+        if (!string.IsNullOrWhiteSpace(byHand))
+        {
+            name = byHand.Trim();
+        }
+        else if (split.Strategy != SplitStrategy.MagazineRun && collection.Edition is { Label: { Length: > 0 } label }
+            && !main.Contains(label, StringComparison.OrdinalIgnoreCase))
+        {
+            name = $"{main} ({label})";
+        }
+        else
+        {
+            return split;
+        }
+
+        if (string.Equals(name, main, StringComparison.Ordinal))
+        {
+            return split;
+        }
+
+        var renamed = books
+            .Select(b => b.Metadata.Series is [{ } first, ..] && string.Equals(first.Name, main, StringComparison.Ordinal)
+                ? b with { Metadata = b.Metadata with { Series = [first with { Name = name }, .. b.Metadata.Series.Skip(1)] } }
+                : b)
+            .ToList();
+        return split with { Books = renamed, Renamed = new SeriesRename(main, name, !string.IsNullOrWhiteSpace(byHand)) };
+    }
+
+    /// <summary>What <see cref="Analyze"/> reads, before the main series is given another name.</summary>
+    private static CollectionSplit Read(
+        TorrentMetadata collection, IReadOnlyList<TorrentFileEntry> files, IReadOnlyList<string> ebookTypes, Func<string, EpubInfo?>? readEpub)
     {
         if (!IsEbookSide(collection.MediaType))
         {

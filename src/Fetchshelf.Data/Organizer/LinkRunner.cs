@@ -333,7 +333,7 @@ public sealed class LinkRunner(
 
         var library = libraries[matchedIndex.Value];
         var files = await client.ListFilesAsync(torrent.Hash, cancellationToken);
-        if (SplitCollection(library, metadata, files, mappedSavePath, existing?.SplitCollection) is { } books)
+        if (SplitCollection(library, metadata, files, mappedSavePath, existing?.SplitCollection, existing?.SplitSeriesName) is { } books)
         {
             await LinkBooksAsync(existing, torrent, library, metadata, books, files, mappedSavePath);
             return;
@@ -388,8 +388,9 @@ public sealed class LinkRunner(
     /// download folder for its own title, series number, ISBN and description.
     /// </summary>
     /// <param name="choice">The torrent's own choice from its page (<see cref="TorrentEntity.SplitCollection"/>); null follows the library.</param>
+    /// <param name="seriesName">The name its books' main series gets, from its page (<see cref="TorrentEntity.SplitSeriesName"/>); null for their own.</param>
     private IReadOnlyList<CollectionBook>? SplitCollection(
-        Library library, TorrentMetadata metadata, IReadOnlyList<QBittorrentFile> files, string mappedSavePath, bool? choice)
+        Library library, TorrentMetadata metadata, IReadOnlyList<QBittorrentFile> files, string mappedSavePath, bool? choice, string? seriesName)
     {
         if (!(choice ?? library.SplitCollections))
         {
@@ -410,7 +411,8 @@ public sealed class LinkRunner(
         }
 
         var split = CollectionSplitter.Analyze(
-            metadata, files.Select(f => new TorrentFileEntry(f.Name, f.Size)).ToList(), formatPreferenceLists.EbookSideFor(metadata.MediaType, library.EbookTypes, library.ComicTypes), ReadEpub);
+            metadata, files.Select(f => new TorrentFileEntry(f.Name, f.Size)).ToList(), formatPreferenceLists.EbookSideFor(metadata.MediaType, library.EbookTypes, library.ComicTypes), ReadEpub,
+            seriesName);
         LogSplit(metadata.Title, split);
         return split.Books;
     }
@@ -431,6 +433,12 @@ public sealed class LinkRunner(
                 _ => $"{string.Join(", ", series.Take(3))} and {series.Count - 3} more series",
             };
             _logger.LogInformation("{Title}: {How}, {Books} books in {Series}", title, split.Description, books.Count, named);
+            if (split.Renamed is { } renamed)
+            {
+                _logger.LogInformation(
+                    "{Title}: series {From} named {To}, {Why}", title, renamed.From, renamed.To,
+                    renamed.ByHand ? "as chosen on the torrent's page" : "after the collection's edition");
+            }
         }
         else if (split.NotSplitReason is { } reason)
         {
@@ -1069,7 +1077,7 @@ public sealed class LinkRunner(
         }
 
         var files = await client.ListFilesAsync(torrentId, cancellationToken);
-        var books = SplitCollection(library, metadata, files, mappedSavePath, existing.SplitCollection);
+        var books = SplitCollection(library, metadata, files, mappedSavePath, existing.SplitCollection, existing.SplitSeriesName);
         if (books is not null)
         {
             return await RelinkAsBooksAsync(existing, torrent, library, metadata, books, files, mappedSavePath, placed, cancellationToken);

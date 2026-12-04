@@ -63,6 +63,17 @@ public class SeriesLayoutNamerTests
     }
 
     [Fact]
+    public void Compute_ASeriesThatEndsWithTheEdition_LeavesItOutOfTheFileName()
+    {
+        var series = new Series { Name = "Saga (Deluxe Edition)", Entries = [SeriesEntry.ForNumber(1, "1")] };
+
+        var place = Compute(Build([series], title: "Book 01", edition: new Edition("Deluxe Edition", 0)));
+
+        Assert.Equal("Saga (Deluxe Edition) #001 - Book 01", place.FileBaseName);
+        Assert.Equal(Path.Combine("/comics", "Saga (Deluxe Edition)"), place.Folder);
+    }
+
+    [Fact]
     public void Compute_NarratorIsLeftOut()
     {
         var place = Compute(Build([Saga(SeriesEntry.ForNumber(1, "1"))], narrators: ["Someone"]));

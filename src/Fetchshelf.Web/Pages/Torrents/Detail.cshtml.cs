@@ -86,6 +86,12 @@ public class DetailModel(
     /// <summary>Whether <see cref="Splits"/> is this torrent's own choice and not its library's.</summary>
     public bool OwnSplitChoice { get; private set; }
 
+    /// <summary>The name chosen on this page for its books' main series (<see cref="Data.Entities.TorrentEntity.SplitSeriesName"/>); null for their own.</summary>
+    public string? SplitSeriesName { get; private set; }
+
+    /// <summary>For a split collection: the series most of its books are in now; null when it isn't split or they have none.</summary>
+    public string? BooksSeries { get; private set; }
+
     /// <summary>Whether this is a book of a split collection, whose qBittorrent actions are its collection's.</summary>
     public bool IsBook => Torrent is { } torrent && CollectionBookId.IsBook(torrent.Id);
 
@@ -152,6 +158,10 @@ public class DetailModel(
             LibrarySplits = await LibrarySplitsAsync(record);
             Splits = record.SplitCollection ?? LibrarySplits;
             OwnSplitChoice = record.SplitCollection is not null;
+            SplitSeriesName = record.SplitSeriesName;
+            BooksSeries = CollectionSplitter.MainSeries(
+                (await dbContext.Torrents.AsNoTracking().Where(t => t.CollectionTorrentId == id).Select(t => t.MetadataJson).ToListAsync())
+                    .Select(TorrentMetadataSerializer.Deserialize));
         }
 
         if (CollectionBookId.IsBook(id))
@@ -214,7 +224,10 @@ public class DetailModel(
 
     /// <param name="split">Whether <b>Split into its books</b> was ticked.</param>
     /// <param name="splitShown">Whether the form offered it, so an unticked box (which sends nothing) means "don't split".</param>
-    public async Task<IActionResult> OnPostRefreshAndRelinkAsync(string id, bool split = false, bool splitShown = false)
+    /// <param name="seriesName">
+    /// <b>Series for its books</b>: the name its books' main series gets when it is split; empty for their own.
+    /// </param>
+    public async Task<IActionResult> OnPostRefreshAndRelinkAsync(string id, bool split = false, bool splitShown = false, string? seriesName = null)
     {
         // The one waiting or running reads the choice it was queued with: nothing changes under it.
         if (RefreshAndRelinkQueued)
@@ -228,6 +241,7 @@ public class DetailModel(
         {
             // Stored only as an exception to the library, so a later change of the library's setting still reaches it.
             record.SplitCollection = SplitChoice.Stored(split, await LibrarySplitsAsync(record));
+            record.SplitSeriesName = string.IsNullOrWhiteSpace(seriesName) ? null : seriesName.Trim();
             await dbContext.SaveChangesAsync();
         }
 

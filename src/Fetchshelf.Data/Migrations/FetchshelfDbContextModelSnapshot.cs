@@ -854,6 +854,9 @@ namespace Fetchshelf.Data.Migrations
                     b.Property<bool?>("SplitCollection")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("SplitSeriesName")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");

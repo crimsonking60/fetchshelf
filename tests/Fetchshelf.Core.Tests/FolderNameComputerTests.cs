@@ -76,6 +76,17 @@ public class FolderNameComputerTests
     }
 
     [Fact]
+    public void Compute_ASeriesThatEndsWithTheEdition_LeavesItOutOfTheTitle()
+    {
+        var metadata = Build(series: [MakeSeries("Lantern (Deluxe Edition)", SeriesEntry.ForNumber(1, "1"))], edition: new Edition("Deluxe Edition", 0), title: "Book 01");
+
+        var result = FolderNameComputer.Compute("/library", metadata, excludeNarratorInLibraryDir: false, _ => false);
+
+        Assert.Equal(
+            Path.Combine("/library", "Brandon Sanderson", "Lantern (Deluxe Edition)", "Lantern (Deluxe Edition) #1 - Book 01"), result);
+    }
+
+    [Fact]
     public void Compute_ExcludeNarratorAndNarratorlessFolderDoesNotExist_OmitsNarrator()
     {
         var metadata = Build(narrators: ["Michael Kramer"]);
