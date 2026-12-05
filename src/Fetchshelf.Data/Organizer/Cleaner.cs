@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Fetchshelf.Clients.Abs;
 using Fetchshelf.Clients.QBittorrent;
+using Fetchshelf.Core.Audio;
 using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Organizer;
+using Fetchshelf.Data.Catalog;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +23,10 @@ public sealed record UnlinkResult(bool Succeeded, string Message);
 /// Takes copies out of the library: superseded duplicates among linked torrents, and torrents unlinked by hand.
 /// </summary>
 /// <param name="libraries">The configured libraries, to find the folder a copy's empty parent folders are removed up to.</param>
+/// <param name="audioQualityReader">
+/// Reads audiobook copies' bitrate and length from their files: the better bitrate is kept, and copies whose lengths
+/// differ aren't cleaned up. Without it, copies are compared by format and size alone.
+/// </param>
 public sealed class Cleaner(
     FetchshelfDbContext dbContext,
     EventStore eventStore,
@@ -29,9 +35,11 @@ public sealed class Cleaner(
     AbsClient? absClient = null,
     ILogger<Cleaner>? logger = null,
     LibraryWriteGate? writeGate = null,
-    SeedingHold? seedingHold = null)
+    SeedingHold? seedingHold = null,
+    AudioQualityReader? audioQualityReader = null)
 {
     private readonly ILogger<Cleaner> _logger = logger ?? NullLogger<Cleaner>.Instance;
+    private readonly Dictionary<string, BookAudioQuality?> _audioQuality = new(StringComparer.Ordinal);
     private readonly LibraryWriteGate _writeGate = writeGate ?? new LibraryWriteGate();
 
     /// <summary>
@@ -65,6 +73,11 @@ public sealed class Cleaner(
             var keeper = PickKeeper(group);
             foreach (var member in group.Where(m => m.Id != keeper.Id))
             {
+                if (LengthsDiffer(member, keeper))
+                {
+                    continue;
+                }
+
                 // The automatic pass only deletes the member's ABS item when the keeper ends
                 // up at a different library path.
                 var forceAbsDeletion = keeper.LibraryPath is not null && keeper.LibraryPath != member.LibraryPath;
@@ -142,6 +155,11 @@ public sealed class Cleaner(
                 continue;
             }
 
+            if (LengthsDiffer(target, other))
+            {
+                continue;
+            }
+
             var keeper = PickKeeper([target, other]);
             var loser = keeper.Id == target.Id ? other : target;
             // Manual clean always deletes the loser's ABS item when one is stored, regardless of path.
@@ -208,7 +226,54 @@ public sealed class Cleaner(
     }
 
     private TorrentEntity PickKeeper(IReadOnlyList<TorrentEntity> group) =>
-        DuplicateCopies.PickKeeper(group, LibraryCopyRank.RankerFor(group, formatPreferenceLists), TotalLinkedSize);
+        DuplicateCopies.PickKeeper(
+            group, LibraryCopyRank.RankerFor(group, formatPreferenceLists), TotalLinkedSize, copy => AudioQualityOf(copy)?.AverageBitrateKbps);
+
+    /// <summary>
+    /// Whether two audiobook copies play for lengths too different to be the same recording (abridged and unabridged, or
+    /// one missing files): neither is cleaned up. Logged, as the Clean job leaves them on every run.
+    /// </summary>
+    private bool LengthsDiffer(TorrentEntity copy, TorrentEntity other)
+    {
+        var (length, otherLength) = (LengthOf(copy), LengthOf(other));
+        if (!DuplicateCopies.LengthsDiffer(length, otherLength))
+        {
+            return false;
+        }
+
+        _logger.LogInformation(
+            "{Title} ({Id}, {Length}) and {Other} ({OtherId}, {OtherLength}) aren't cleaned up: their lengths differ by more than {Tolerance:P0}, so they may be an abridged and an unabridged recording, or one may miss files",
+            TitleOf(copy), copy.Id, AudioQualityText.Length(length!.Value), TitleOf(other), other.Id, AudioQualityText.Length(otherLength!.Value),
+            DuplicateCopies.LengthTolerance);
+        return true;
+    }
+
+    private static string TitleOf(TorrentEntity torrent) => TorrentMetadataSerializer.Deserialize(torrent.MetadataJson).Title;
+
+    /// <summary>The copy's whole length, when every one of its audio files could be read.</summary>
+    private TimeSpan? LengthOf(TorrentEntity torrent) => AudioQualityOf(torrent) is { Complete: true } quality ? quality.Duration : null;
+
+    /// <summary>The quality of the audio files the Link job placed for the copy; null for an ebook, or without a reader.</summary>
+    private BookAudioQuality? AudioQualityOf(TorrentEntity torrent)
+    {
+        if (audioQualityReader is null || torrent.LibraryPath is not { } folder || torrent.ChosenAudioExtension is not { } extension)
+        {
+            return null;
+        }
+
+        if (_audioQuality.TryGetValue(torrent.Id, out var known))
+        {
+            return known;
+        }
+
+        var paths = DeserializeLinkedFiles(torrent.LinkedFilesJson)
+            .Where(file => string.Equals(Path.GetExtension(file.RelativePath).TrimStart('.'), extension.TrimStart('.'), StringComparison.OrdinalIgnoreCase))
+            .Select(file => Path.Combine(folder, file.RelativePath))
+            .ToList();
+        var quality = paths.Count == 0 ? null : BookAudioQuality.Of(audioQualityReader.Read(paths));
+        _audioQuality[torrent.Id] = quality;
+        return quality;
+    }
 
     private static long TotalLinkedSize(TorrentEntity torrent) =>
         DeserializeLinkedFiles(torrent.LinkedFilesJson).Sum(f => f.SizeBytes);

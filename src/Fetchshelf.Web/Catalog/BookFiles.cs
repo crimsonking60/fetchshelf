@@ -74,12 +74,18 @@ public static class BookFiles
             CatalogFiles.NamedAfter(book, string.Empty, "zip"));
     }
 
-    /// <summary>The file's full path, or null when it would lead outside the book's folder or is missing.</summary>
-    private static string? PathOf(CatalogBook book, CatalogFile file, ILogger logger)
+    /// <summary>The file's full path, or null when it would lead outside the book's folder. It may be missing.</summary>
+    public static string? FullPath(CatalogBook book, CatalogFile file)
     {
         var folder = Path.GetFullPath(book.Folder);
         var path = Path.GetFullPath(Path.Combine(folder, file.RelativePath));
-        if (path == folder.TrimEnd(Path.DirectorySeparatorChar) || !PathPrefix.IsSameOrUnder(path, folder))
+        return path == folder.TrimEnd(Path.DirectorySeparatorChar) || !PathPrefix.IsSameOrUnder(path, folder) ? null : path;
+    }
+
+    /// <summary>The file's full path, or null when it would lead outside the book's folder or is missing.</summary>
+    private static string? PathOf(CatalogBook book, CatalogFile file, ILogger logger)
+    {
+        if (FullPath(book, file) is not { } path)
         {
             return null;
         }

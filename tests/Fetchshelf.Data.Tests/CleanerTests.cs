@@ -2,6 +2,7 @@ using Fetchshelf.Clients.QBittorrent;
 using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Core.Organizer;
+using Fetchshelf.Data.Catalog;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Entities;
 using Fetchshelf.Data.Organizer;
@@ -82,6 +83,89 @@ public sealed class CleanerTests : IDisposable
         var cleanedEvent = await context.Events.SingleAsync(e => e.Kind == EventKind.Cleaned);
         Assert.Equal("loser", cleanedEvent.TorrentId);
         Assert.Equal("keeper", cleanedEvent.ReplacedByTorrentId);
+    }
+
+    /// <summary>An MP3 of <paramref name="frames"/> MPEG 1 layer III frames at 44.1 kHz, after an ID3v2 tag of <paramref name="tagBytes"/>.</summary>
+    private static byte[] Mp3(int bitrateIndex, int frames, int tagBytes = 0)
+    {
+        var bitrate = new[] { 0, 32, 40, 48, 56, 64, 80, 96, 112, 128 }[bitrateIndex];
+        var frame = new byte[144 * bitrate * 1000 / 44100];
+        frame[0] = 0xFF;
+        frame[1] = 0xFB;
+        frame[2] = (byte)(bitrateIndex << 4);
+        frame[3] = 0xC0; // mono
+        var tag = new byte[tagBytes == 0 ? 0 : 10 + tagBytes];
+        if (tagBytes > 0)
+        {
+            "ID3"u8.CopyTo(tag);
+            tag[6] = (byte)((tagBytes >> 21) & 0x7F);
+            tag[7] = (byte)((tagBytes >> 14) & 0x7F);
+            tag[8] = (byte)((tagBytes >> 7) & 0x7F);
+            tag[9] = (byte)(tagBytes & 0x7F);
+        }
+
+        return [.. tag, .. Enumerable.Repeat(frame, frames).SelectMany(f => f)];
+    }
+
+    /// <summary>A linked MP3 copy whose file holds <paramref name="audio"/>, its linked size the file's.</summary>
+    private async Task AddLinkedMp3Async(FetchshelfDbContext context, string id, byte[] audio)
+    {
+        var path = Path.Combine(_root, id);
+        var torrent = await AddLinkedTorrentAsync(context, id, "mp3", 1, path);
+        await File.WriteAllBytesAsync(Path.Combine(path, $"{id}.mp3"), audio);
+        torrent.LinkedFilesJson = System.Text.Json.JsonSerializer.Serialize(new List<LinkedFileRecord> { new($"{id}.mp3", audio.Length) });
+        await context.SaveChangesAsync();
+    }
+
+    private Cleaner CreateCleanerReadingAudio(FetchshelfDbContext context) =>
+        new(context, new EventStore(context), Formats, [new Library { LibraryDir = LibraryDir }], audioQualityReader: new AudioQualityReader());
+
+    [Fact]
+    public async Task RunAsync_SameFormat_KeepsTheHigherBitrate_ThoughTheOtherCopyIsLarger()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await AddLinkedMp3Async(context, "at128", Mp3(9, 300));
+        await AddLinkedMp3Async(context, "at64", Mp3(5, 300, tagBytes: 400_000)); // a large cover makes it the larger file
+
+        await CreateCleanerReadingAudio(context).RunAsync([]);
+
+        Assert.Equal("at128", (await context.Torrents.SingleAsync(t => t.Id == "at64")).ReplacedWithTorrentId);
+        Assert.Null((await context.Torrents.SingleAsync(t => t.Id == "at128")).ReplacedWithTorrentId);
+    }
+
+    [Fact]
+    public async Task RunAsync_WithoutReadingAudio_KeepsTheLargerCopy()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await AddLinkedMp3Async(context, "at128", Mp3(9, 300));
+        await AddLinkedMp3Async(context, "at64", Mp3(5, 300, tagBytes: 400_000));
+
+        await CreateCleaner(context).RunAsync([]);
+
+        Assert.Equal("at64", (await context.Torrents.SingleAsync(t => t.Id == "at128")).ReplacedWithTorrentId);
+    }
+
+    [Fact]
+    public async Task RunAsync_LengthsTooDifferent_LeavesBothCopies()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await AddLinkedMp3Async(context, "abridged", Mp3(9, 300));
+        await AddLinkedMp3Async(context, "unabridged", Mp3(5, 900));
+
+        var summary = await CreateCleanerReadingAudio(context).RunAsync([]);
+
+        Assert.Equal(new CleanRunSummary(0, 0), summary);
+        Assert.All(await context.Torrents.ToListAsync(), t => Assert.NotNull(t.LibraryPath));
+    }
+
+    [Fact]
+    public async Task CleanOneAsync_LengthsTooDifferent_CleansNothing()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await AddLinkedMp3Async(context, "abridged", Mp3(9, 300));
+        await AddLinkedMp3Async(context, "unabridged", Mp3(5, 900));
+
+        Assert.False(await CreateCleanerReadingAudio(context).CleanOneAsync("abridged", []));
     }
 
     [Fact]

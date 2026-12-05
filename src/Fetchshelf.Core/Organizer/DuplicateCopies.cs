@@ -76,9 +76,49 @@ public static class DuplicateCopies
     }
 
     /// <summary>
-    /// The copy to keep: the best format rank (lowest, see <see cref="FormatRanker"/>), and between copies that rank
-    /// the same, the one with the most linked bytes. On a full tie the earlier copy is kept.
+    /// How close two bitrates must be to count as the same: an average read from VBR files, or rounded, is rarely
+    /// exactly the nominal one.
     /// </summary>
-    public static T PickKeeper<T>(IReadOnlyList<T> copies, Func<T, int> formatRankOf, Func<T, long> linkedSizeOf) =>
-        copies.OrderBy(formatRankOf).ThenByDescending(linkedSizeOf).First();
+    public const double BitrateTolerance = 0.05;
+
+    /// <summary>How much two copies' lengths may differ and still be the same recording.</summary>
+    public const double LengthTolerance = 0.10;
+
+    /// <summary>
+    /// The copy to keep: the best format rank (lowest, see <see cref="FormatRanker"/>); between copies that rank the
+    /// same, the highest bitrate when every one of them has one (within <see cref="BitrateTolerance"/>, as a tie); then
+    /// the one with the most linked bytes. On a full tie the earlier copy is kept.
+    /// </summary>
+    /// <param name="bitrateOf">A copy's average audio bitrate; null for an ebook, or audio whose headers couldn't be read.</param>
+    public static T PickKeeper<T>(IReadOnlyList<T> copies, Func<T, int> formatRankOf, Func<T, long> linkedSizeOf, Func<T, int?>? bitrateOf = null)
+    {
+        var bestRank = copies.Min(formatRankOf);
+        var best = copies.Where(copy => formatRankOf(copy) == bestRank).ToList();
+        if (bitrateOf is not null && best.Count > 1)
+        {
+            var bitrates = best.Select(bitrateOf).ToList();
+            if (bitrates.All(bitrate => bitrate is not null))
+            {
+                var top = bitrates.Max()!.Value;
+                best = best.Where((_, i) => bitrates[i] >= top * (1 - BitrateTolerance)).ToList();
+            }
+        }
+
+        return best.OrderByDescending(linkedSizeOf).First();
+    }
+
+    /// <summary>
+    /// Whether two copies' lengths differ by more than <see cref="LengthTolerance"/>: an abridged and an unabridged
+    /// recording, or a copy missing files, which aren't copies to clean up. False when either length isn't known.
+    /// </summary>
+    public static bool LengthsDiffer(TimeSpan? a, TimeSpan? b)
+    {
+        if (a is not { } first || b is not { } second)
+        {
+            return false;
+        }
+
+        var longer = Math.Max(first.TotalSeconds, second.TotalSeconds);
+        return longer > 0 && Math.Abs(first.TotalSeconds - second.TotalSeconds) / longer > LengthTolerance;
+    }
 }
