@@ -106,7 +106,7 @@ public static class FetchshelfApp
                 .AllowAnonymous();
         }
 
-        app.MapBookEndpoints(settings);
+        app.MapBookEndpoints();
         if (settings.Opds is { } opds)
         {
             app.MapOpdsEndpoints(opds);

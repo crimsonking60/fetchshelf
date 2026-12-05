@@ -67,11 +67,7 @@
     <p id="audio-quality" class="book-audio-quality" hx-get="@Url.Page("/Books/Detail", "Quality", new { id = book.Id })" hx-trigger="load"
        hx-target="this" hx-swap="outerHTML"><span class="label">Quality</span> <span class="muted">Reading the audio files…</span></p>
 }
-@if (!Model.DownloadsAvailable)
-{
-    <p id="downloads-off" class="muted">Downloads are offered with an <code>[opds]</code> section in the configuration, behind its login when it has one.</p>
-}
-else if (book.AudioFiles.Count > 0)
+@if (book.AudioFiles.Count > 0)
 {
     @* The browser's own player, through book-player.js: one file after the other, at a chosen speed, with the phone's
        lock screen controls. No saved position or chapters, and leaving the page stops it. *@
@@ -116,18 +112,11 @@ else if (book.AudioFiles.Count > 0)
             {
                 var file = files[i];
                 <li>
-                    @if (Model.DownloadsAvailable && kind == CatalogFileKind.Audio && files.Count > 1)
+                    @if (kind == CatalogFileKind.Audio && files.Count > 1)
                     {
                         <button type="button" class="book-file-play" data-player-track="@i" data-src="@BookEndpoints.FileHref(book, kind, i)" data-name="@file.RelativePath" title="Play from this file">Play</button>
                     }
-                    @if (Model.DownloadsAvailable)
-                    {
-                        <a href="@BookEndpoints.FileHref(book, kind, i)" download>@file.RelativePath</a>
-                    }
-                    else
-                    {
-                        @file.RelativePath
-                    }
+                    <a href="@BookEndpoints.FileHref(book, kind, i)" download>@file.RelativePath</a>
                     <span class="muted">@label, @file.Extension.ToUpperInvariant(), @Fetchshelf.Web.Pages.Books.DetailModel.Size(file.SizeBytes)</span>
                     @if (kind == CatalogFileKind.Audio && files.Count > 1)
                     {

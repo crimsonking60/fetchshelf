@@ -27,12 +27,6 @@ public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings setti
     /// <summary>"Open in Audiobookshelf", for a matched book when `[audiobookshelf]` is configured.</summary>
     public string? AbsLink { get; private set; }
 
-    /// <summary>Whether its files can be downloaded: only with an `[opds]` section.</summary>
-    public bool DownloadsAvailable => BookEndpoints.DownloadsAvailable(settings);
-
-    /// <summary>Whether the downloads ask for the `[opds]` login.</summary>
-    public bool DownloadsNeedLogin => settings.Opds?.RequiresLogin == true;
-
     public bool InDialog { get; private set; }
 
     /// <summary>The quality of each audio file, in the book's order; filled by <see cref="OnGetQualityAsync"/> only.</summary>
