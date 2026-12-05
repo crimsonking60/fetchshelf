@@ -994,9 +994,13 @@ table.burndown { width: auto; min-width: 20rem; }
 }
 .book-formats { margin-top: 0.15rem; }
 .book-files { padding-left: 1.2rem; }
-.book-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.5rem 0 1rem; }
-.book-preview .label { color: var(--text-muted); }
-.book-preview audio { width: min(28rem, 100%); }
+.book-player { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.5rem 0 1rem; }
+.book-player .label { color: var(--text-muted); }
+.book-player audio { width: min(28rem, 100%); }
+.book-player-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.book-player-now { flex-basis: 100%; overflow-wrap: anywhere; }
+.book-file-play { margin-right: 0.4rem; padding: 0 0.5rem; font-size: 0.85em; }
+.book-files li.playing { font-weight: 600; }
 .book-files li { margin-bottom: 0.25rem; overflow-wrap: anywhere; }
 
 /* The login page: a narrow form on its own, as the menus aren't shown before logging in. */

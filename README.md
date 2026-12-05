@@ -63,6 +63,7 @@ setup. If you use one, please report how it went, good or bad (see
   with `genres = true`), `description = "lookup"`, an ISBN MAM lacks for covers and list matching, and the first
   published year set by hand on the Edit page.
 - A split collection's series: **Series for its books** on its page, and the edition in the series name by default.
+- The audiobook player on the Books page: several files in a row, the speed, and the phone's lock screen controls.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.
