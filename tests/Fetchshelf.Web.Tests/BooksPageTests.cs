@@ -556,7 +556,7 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
-    public async Task Detail_SingleFileAudiobookGetsAPreview_SeveralFilesAZip()
+    public async Task Detail_AnAudiobookGetsAPlayer_SeveralFilesAZipAndAPlayButtonEach()
     {
         using var fixture = await LibraryAsync(Opds);
         using var withoutOpds = await LibraryAsync();
@@ -567,13 +567,23 @@ public sealed class BooksPageTests : IDisposable
         var ebook = await client.GetStringAsync("/books/justice");
         var off = await withoutOpds.CreateClient().GetStringAsync("/books/sword");
 
-        Assert.Contains("<audio id=\"book-preview\" controls preload=\"none\" src=\"/books/sword/audio/0\">", single);
+        Assert.Contains("<audio id=\"book-player\" controls preload=\"none\" src=\"/books/sword/audio/0\">", single);
+        Assert.Contains("data-player-speed", single);
         Assert.DoesNotContain("id=\"audio-zip\"", single);
+        Assert.DoesNotContain("data-player-track", single); // one file: the player's own controls are enough
+        Assert.DoesNotContain("data-player-step", single);
+
+        Assert.Contains("<audio id=\"book-player\" controls preload=\"none\" src=\"/books/dune/audio/0\">", several);
         Assert.Contains("id=\"audio-zip\" href=\"/books/dune/audio.zip\"", several);
-        Assert.DoesNotContain("<audio", several);
+        Assert.Contains("data-player-track=\"0\" data-src=\"/books/dune/audio/0\"", several);
+        Assert.Contains("data-player-track=\"1\" data-src=\"/books/dune/audio/1\"", several);
+        Assert.Contains("data-player-step=\"1\"", several);
+        Assert.Matches("data-player-now>File 1 of \\d+: ", several);
+
         Assert.DoesNotContain("<audio", ebook);
         Assert.DoesNotContain("id=\"audio-zip\"", ebook);
         Assert.DoesNotContain("<audio", off);
+        Assert.DoesNotContain("data-player-track", off);
     }
 
     private const string AwardsList = """

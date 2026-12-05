@@ -906,8 +906,13 @@ a book has several.
   Fetchshelf placed them, `Disc N` folders included. The zip is built while it downloads, so the browser can't show
   how long is left, and an interrupted download has to start over; for a large book over a slow connection,
   download the files one by one instead.
-- **An audiobook in one file** has a **Preview**: the browser's own player, to hear what it sounds like. It
-  remembers no position and shows no chapters, so for listening use Audiobookshelf, or download the file.
+- **An audiobook** has a **Listen** player: the browser's own, with a **Speed** choice (0.75× to 2×, remembered by
+  the browser for every book). A book in several files plays them one after the other, in the order listed; each
+  file has a **Play** button that starts there, **Previous** and **Next** move between them, and the line under the
+  player says which file is playing. On a phone the book shows on the lock screen, with its buttons to skip back 15
+  seconds, forward 30 seconds, or to the next or previous file. The player remembers no position and shows no
+  chapters inside a file, and leaving the page, or closing the book's dialog on the **Books** page, stops it; for
+  long listening use Audiobookshelf, or download the files.
 
 ### The gallery and the list
 

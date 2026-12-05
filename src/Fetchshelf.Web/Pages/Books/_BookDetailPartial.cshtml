@@ -66,19 +66,41 @@
 {
     <p id="downloads-off" class="muted">Downloads are offered with an <code>[opds]</code> section in the configuration, behind its login when it has one.</p>
 }
-else if (book.AudioFiles.Count == 1)
+else if (book.AudioFiles.Count > 0)
 {
-    @* The browser's own player: enough to hear what a book sounds like, not to listen to it (no saved position, no chapters). *@
-    <div class="book-preview">
-        <span class="label">Preview</span>
-        <audio id="book-preview" controls preload="none" src="@BookEndpoints.FileHref(book, CatalogFileKind.Audio, 0)"></audio>
-        <span class="muted">Plays in the browser, without a saved position or chapters. To listen, use Audiobookshelf or download it.</span>
+    @* The browser's own player, through book-player.js: one file after the other, at a chosen speed, with the phone's
+       lock screen controls. No saved position or chapters, and leaving the page stops it. *@
+    var several = book.AudioFiles.Count > 1;
+    <div class="book-player" data-book-player data-title="@book.Title" data-artist="@string.Join(", ", book.Authors)"
+         data-cover="@(book.MayHaveCover ? BookEndpoints.CoverHref(book) : null)">
+        <span class="label">Listen</span>
+        <audio id="book-player" controls preload="none" src="@BookEndpoints.FileHref(book, CatalogFileKind.Audio, 0)"></audio>
+        <span class="book-player-controls">
+            @if (several)
+            {
+                <button type="button" data-player-step="-1" title="The file before">Previous</button>
+                <button type="button" data-player-step="1" title="The next file">Next</button>
+            }
+            <label>Speed <select data-player-speed>
+                <option value="0.75">0.75×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+                <option value="1.75">1.75×</option>
+                <option value="2">2×</option>
+            </select></label>
+        </span>
+        @if (several)
+        {
+            <span class="book-player-now" data-player-now>File 1 of @book.AudioFiles.Count: @book.AudioFiles[0].RelativePath</span>
+        }
+        <span class="muted">Plays in the browser@(several ? ", each file after the other" : ""), without a saved position or chapters; leaving the page stops it. To listen for long, use Audiobookshelf or download it.</span>
     </div>
-}
-else if (book.AudioFiles.Count > 1)
-{
-    <p><a id="audio-zip" href="@BookEndpoints.AudioZipHref(book)" download>Download all @book.AudioFiles.Count audio files as a zip</a>
-        <span class="muted">(@Fetchshelf.Web.Pages.Books.DetailModel.Size(book.AudioFiles.Sum(file => file.SizeBytes)); a zip can't resume an interrupted download, so the files below can also be downloaded one by one)</span></p>
+    @if (several)
+    {
+        <p><a id="audio-zip" href="@BookEndpoints.AudioZipHref(book)" download>Download all @book.AudioFiles.Count audio files as a zip</a>
+            <span class="muted">(@Fetchshelf.Web.Pages.Books.DetailModel.Size(book.AudioFiles.Sum(file => file.SizeBytes)); a zip can't resume an interrupted download, so the files below can also be downloaded one by one)</span></p>
+    }
 }
 @foreach (var (kind, files, label) in new[] { (CatalogFileKind.Audio, book.AudioFiles, "Audio"), (CatalogFileKind.Ebook, book.EbookFiles, "Ebook") })
 {
@@ -89,6 +111,10 @@ else if (book.AudioFiles.Count > 1)
             {
                 var file = files[i];
                 <li>
+                    @if (Model.DownloadsAvailable && kind == CatalogFileKind.Audio && files.Count > 1)
+                    {
+                        <button type="button" class="book-file-play" data-player-track="@i" data-src="@BookEndpoints.FileHref(book, kind, i)" data-name="@file.RelativePath" title="Play from this file">Play</button>
+                    }
                     @if (Model.DownloadsAvailable)
                     {
                         <a href="@BookEndpoints.FileHref(book, kind, i)" download>@file.RelativePath</a>
