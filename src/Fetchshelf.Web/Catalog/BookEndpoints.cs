@@ -1,13 +1,11 @@
 using Fetchshelf.Core.Catalog;
-using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Opds;
-using Fetchshelf.Web.Opds;
 
 namespace Fetchshelf.Web.Catalog;
 
 /// <summary>
-/// The Books page's covers and downloads. Covers are always there; downloads only with an `[opds]` section, as the
-/// page then serves what an OPDS reader could fetch anyway. With an `[opds]` login, both ask for it, like the catalog.
+/// The Books page's covers and downloads, behind the pages' own login (`password_hash`) like the page itself. The OPDS
+/// catalog serves the same files under `/opds`, with its own login.
 /// </summary>
 public static class BookEndpoints
 {
@@ -18,17 +16,9 @@ public static class BookEndpoints
     public static string FileHref(CatalogBook book, CatalogFileKind kind, int index) =>
         $"/books/{Uri.EscapeDataString(book.Id)}/{(kind == CatalogFileKind.Audio ? "audio" : "ebook")}/{index}";
 
-    /// <summary>Whether the page offers downloads: only with an `[opds]` section.</summary>
-    public static bool DownloadsAvailable(FetchshelfSettings settings) => settings.Opds is not null;
-
-    public static void MapBookEndpoints(this IEndpointRouteBuilder endpoints, FetchshelfSettings settings)
+    public static void MapBookEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var books = endpoints.MapGroup("/books/{id}");
-        if (settings.Opds is { RequiresLogin: true } opds)
-        {
-            books.AddEndpointFilter(new OpdsLogin(opds, endpoints.ServiceProvider.GetRequiredService<ILogger<OpdsLogin>>()));
-        }
-
         books.MapGet("/cover", async (BookCatalogCache cache, OpdsCoverCache covers, HttpResponse response, string id, CancellationToken ct) =>
         {
             if ((await cache.GetAsync(ct)).Find(id) is not { } book || await covers.GetAsync(book, ct) is not { } cover)
@@ -39,11 +29,6 @@ public static class BookEndpoints
             response.Headers.CacheControl = "private, max-age=86400";
             return Results.Bytes(cover.Bytes, cover.ContentType);
         });
-
-        if (!DownloadsAvailable(settings))
-        {
-            return;
-        }
 
         books.MapGet("/audio/{index:int}", (BookCatalogCache cache, ILoggerFactory loggers, string id, int index, CancellationToken ct) =>
             ServeAsync(cache, loggers, id, CatalogFileKind.Audio, index, ct));

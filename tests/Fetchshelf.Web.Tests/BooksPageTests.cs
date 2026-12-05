@@ -439,23 +439,9 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
-    public async Task WithoutOpds_FilesAreListedButNotOffered()
+    public async Task EachFileDownloads_WithRangesAndAReadableName_WithoutAnOpdsSection()
     {
         using var fixture = await LibraryAsync();
-
-        var detail = await fixture.CreateClient().GetStringAsync("/books/sword");
-        using var download = await GetAsync(fixture, "/books/sword/audio/0");
-
-        Assert.Contains("id=\"downloads-off\"", detail);
-        Assert.Contains("Ancillary Sword.m4b", detail);
-        Assert.DoesNotContain("/books/sword/audio/0", detail);
-        Assert.Equal(HttpStatusCode.NotFound, download.StatusCode);
-    }
-
-    [Fact]
-    public async Task WithOpds_EachFileDownloads_WithRangesAndAReadableName()
-    {
-        using var fixture = await LibraryAsync(Opds);
 
         var detail = await fixture.CreateClient().GetStringAsync("/books/dune");
         using var part = await GetAsync(fixture, "/books/dune/audio/1");
@@ -477,7 +463,7 @@ public sealed class BooksPageTests : IDisposable
     [Fact]
     public async Task Download_StoredPathOutsideTheBookFolder_IsRefused()
     {
-        using var fixture = await LibraryAsync(Opds);
+        using var fixture = await LibraryAsync();
         await File.WriteAllTextAsync(Path.Combine(_root, "secret.mp3"), "secret");
         using (var scope = fixture.CreateScope())
         {
@@ -493,21 +479,17 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
-    public async Task OpdsLogin_GuardsDownloadsAndCovers_ButNotThePage()
+    public async Task OpdsLogin_IsTheCatalogsAlone_ThePagesDownloadsDontAskForIt()
     {
         using var fixture = await LibraryAsync(Opds + "username = \"reader\"\npassword = \"s3cret\"\n");
 
-        using var page = await GetAsync(fixture, "/books");
-        using var detail = await GetAsync(fixture, "/books/sword");
         using var download = await GetAsync(fixture, "/books/sword/audio/0");
-        using var cover = await GetAsync(fixture, "/books/justice/cover");
-        using var withLogin = await GetAsync(fixture, "/books/sword/audio/0", "reader:s3cret");
+        using var zip = await GetAsync(fixture, "/books/dune/audio.zip");
+        using var catalog = await GetAsync(fixture, "/opds");
 
-        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, download.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, cover.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, withLogin.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, zip.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, catalog.StatusCode);
     }
 
     [Fact]
@@ -523,7 +505,7 @@ public sealed class BooksPageTests : IDisposable
     [Fact]
     public async Task AudioZip_HoldsExactlyThePlacedAudioFiles_InTheirDiscFolders_Uncompressed()
     {
-        using var fixture = await LibraryAsync(Opds);
+        using var fixture = await LibraryAsync();
         await File.WriteAllTextAsync(Path.Combine(Audiobooks, "Frank Herbert", "Dune", "cover.jpg"), "not placed by the Link job");
 
         using var response = await GetAsync(fixture, "/books/dune/audio.zip");
@@ -539,33 +521,24 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
-    public async Task AudioZip_RefusedWithoutOpds_WithoutTheLogin_AndForABookWithoutAudio()
+    public async Task AudioZip_NotFoundForABookWithoutAudio()
     {
-        using var withoutOpds = await LibraryAsync();
-        using var withLogin = await LibraryAsync(Opds + "username = \"reader\"\npassword = \"s3cret\"\n");
+        using var fixture = await LibraryAsync();
 
-        using var notMapped = await GetAsync(withoutOpds, "/books/dune/audio.zip");
-        using var noLogin = await GetAsync(withLogin, "/books/dune/audio.zip");
-        using var loggedIn = await GetAsync(withLogin, "/books/dune/audio.zip", "reader:s3cret");
-        using var ebook = await GetAsync(withLogin, "/books/justice/audio.zip", "reader:s3cret");
+        using var ebook = await GetAsync(fixture, "/books/justice/audio.zip");
 
-        Assert.Equal(HttpStatusCode.NotFound, notMapped.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, noLogin.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, loggedIn.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, ebook.StatusCode);
     }
 
     [Fact]
     public async Task Detail_AnAudiobookGetsAPlayer_SeveralFilesAZipAndAPlayButtonEach()
     {
-        using var fixture = await LibraryAsync(Opds);
-        using var withoutOpds = await LibraryAsync();
+        using var fixture = await LibraryAsync();
         var client = fixture.CreateClient();
 
         var single = await client.GetStringAsync("/books/sword");
         var several = await client.GetStringAsync("/books/dune");
         var ebook = await client.GetStringAsync("/books/justice");
-        var off = await withoutOpds.CreateClient().GetStringAsync("/books/sword");
 
         Assert.Contains("<audio id=\"book-player\" controls preload=\"none\" src=\"/books/sword/audio/0\">", single);
         Assert.Contains("data-player-speed", single);
@@ -582,8 +555,6 @@ public sealed class BooksPageTests : IDisposable
 
         Assert.DoesNotContain("<audio", ebook);
         Assert.DoesNotContain("id=\"audio-zip\"", ebook);
-        Assert.DoesNotContain("<audio", off);
-        Assert.DoesNotContain("data-player-track", off);
     }
 
     [Fact]
@@ -602,7 +573,7 @@ public sealed class BooksPageTests : IDisposable
         var unreadable = await client.GetStringAsync("/books/sword?handler=Quality");
         var ebook = await client.GetStringAsync("/books/justice");
 
-        Assert.Contains("hx-get=\"/books/dune?handler=Quality\" hx-trigger=\"load\"", page); // without [opds] too
+        Assert.Contains("hx-get=\"/books/dune?handler=Quality\" hx-trigger=\"load\"", page);
         Assert.Contains("<span id=\"audio-quality-0\" class=\"book-file-quality muted\"></span>", page);
         Assert.Contains("MP3 · 64 kb/s CBR · 44.1 kHz mono · 16 s, from 1 of 2 files (the others couldn't be read)", quality);
         Assert.Contains("<span id=\"audio-quality-0\" class=\"book-file-quality muted\" hx-swap-oob=\"true\">64 kb/s CBR · 44.1 kHz mono · 16 s</span>", quality);

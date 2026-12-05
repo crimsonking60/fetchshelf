@@ -895,11 +895,9 @@ Each book:
   when Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and
   **Details**, its page under **Torrents**.
 
-**Downloads.** A book's files can be downloaded from it only with an [`[opds]`](configuration.md#opds) section in
-the configuration: the page then offers what an OPDS reader could fetch, audiobooks included. With a login in
-`[opds]`, the downloads and the covers ask for it too, while the page itself doesn't, so anyone who reaches
-Fetchshelf can see which books there are but needs the login to download them. Without an `[opds]` section the
-files are listed but not offered. A downloaded file is named like `Title - Author.m4b`, with the part number when
+**Downloads.** A book's files, audiobooks included, can be downloaded from it. Like the page, the downloads ask for
+the pages' password when [`password_hash`](configuration.md#logging-in-to-the-web-pages) is set, and for nothing
+otherwise; to keep them from anyone who can reach Fetchshelf, set it. A downloaded file is named like `Title - Author.m4b`, with the part number when
 a book has several.
 
 - **An audiobook in several files** can also be downloaded as one zip, `Title - Author.zip`, with the files as
@@ -917,7 +915,7 @@ a book has several.
   codec, the bitrate (a range, with the average, when the files differ, and *CBR* or *VBR* for MP3), the sample rate,
   mono or stereo, and the length. A book in several files shows each file's on its line as well. MP3, M4B and M4A
   (AAC, ALAC), FLAC, Opus and Vorbis are read; a file that can't be read, such as a damaged one, is left out and
-  counted. This shows without `[opds]` too, as it offers no download.
+  counted.
 
 ### The gallery and the list
 

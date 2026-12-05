@@ -228,6 +228,24 @@ public sealed partial class LoginTests : IDisposable
         Assert.Equal("/", login.Headers.Location?.OriginalString);
     }
 
+    [Theory]
+    [InlineData("/books/some-book/audio/0")]
+    [InlineData("/books/some-book/audio.zip")]
+    [InlineData("/books/some-book/ebook/0")]
+    [InlineData("/books/some-book/cover")]
+    public async Task BooksPageDownloadsAndCovers_AskForTheLogin_EvenWithAnOpdsLogin(string path)
+    {
+        using var fixture = new FetchshelfWebAppFixture(LoginConfig("[opds]\nusername = \"reader\"\npassword = \"s3cret\"\n"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Basic", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("reader:s3cret")));
+
+        var response = await fixture.CreateNoRedirectClient().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.StartsWith("/login?returnUrl=", response.Headers.Location?.PathAndQuery, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task LogOut_EndsTheLogin()
     {
