@@ -24,6 +24,7 @@ public static class DataServices
             options => options.Cookie.Name = $".Fetchshelf.TempData.{instanceId}");
 
         services.AddSingleton<IJobRunStore, JobRunStore>();
+        services.AddSingleton<Fetchshelf.Data.Catalog.AudioQualityReader>(); // the Books page and the Clean job share what it has read
 
         // A single AddDbContextFactory registration backs both the scoped FetchshelfDbContext (for
         // EventStore/LinkRunner/Cleaner) and the short-lived contexts DatabaseHealthCheck creates itself -

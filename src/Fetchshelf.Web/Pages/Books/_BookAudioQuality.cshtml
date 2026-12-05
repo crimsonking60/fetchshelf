@@ -1,0 +1,21 @@
+@model Fetchshelf.Web.Pages.Books.DetailModel
+@* The audio files' quality, read from their headers: a line for the book, and a note on each file's row when there
+   are several (swapped in by id). Fetched once the book's page or dialog shows. *@
+<p id="audio-quality" class="book-audio-quality">
+    <span class="label">Quality</span>
+    @if (Model.AudioQuality is { } quality)
+    {
+        <span class="value">@quality.Describe()</span>
+    }
+    else
+    {
+        <span class="muted">Not known: the audio files' headers couldn't be read.</span>
+    }
+</p>
+@if (Model.AudioFileQualities.Count > 1)
+{
+    @for (var i = 0; i < Model.AudioFileQualities.Count; i++)
+    {
+        <span id="audio-quality-@i" class="book-file-quality muted" hx-swap-oob="true">@(Model.AudioFileQualities[i] is { } file ? file.Describe() : "quality not known")</span>
+    }
+}

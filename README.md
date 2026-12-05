@@ -64,6 +64,8 @@ setup. If you use one, please report how it went, good or bad (see
   published year set by hand on the Edit page.
 - A split collection's series: **Series for its books** on its page, and the edition in the series name by default.
 - The audiobook player on the Books page: several files in a row, the speed, and the phone's lock screen controls.
+- An audiobook's quality on the Books page, and the Clean job keeping the higher bitrate of two audiobook copies in one
+  format and leaving copies of different lengths.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.

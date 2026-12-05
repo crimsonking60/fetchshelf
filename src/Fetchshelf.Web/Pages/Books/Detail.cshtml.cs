@@ -1,3 +1,4 @@
+using Fetchshelf.Core.Audio;
 using Fetchshelf.Core.Catalog;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data.Catalog;
@@ -9,7 +10,8 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace Fetchshelf.Web.Pages.Books;
 
 /// <summary>One book of the Books page: its own page, and the body of the dialog the Books page opens.</summary>
-public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore) : PageModel
+public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore, AudioQualityReader audioQualityReader)
+    : PageModel
 {
     /// <summary>Every shelf, and whether the book is on it, for its Shelves row.</summary>
     public IReadOnlyList<(int Id, string Name, bool On)> Shelves { get; private set; } = [];
@@ -33,6 +35,12 @@ public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings setti
 
     public bool InDialog { get; private set; }
 
+    /// <summary>The quality of each audio file, in the book's order; filled by <see cref="OnGetQualityAsync"/> only.</summary>
+    public IReadOnlyList<AudioQuality?> AudioFileQualities { get; private set; } = [];
+
+    /// <summary>The audio files' quality together; null when none could be read.</summary>
+    public BookAudioQuality? AudioQuality { get; private set; }
+
     public string LanguageName => Book is null ? string.Empty : LanguageNameResolver.DisplayName(Book.Language);
 
     public async Task<IActionResult> OnGetAsync(string id, CancellationToken cancellationToken) =>
@@ -42,6 +50,27 @@ public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings setti
     {
         InDialog = true;
         return await LoadAsync(id, cancellationToken) ? Partial("_BookDetailPartial", this) : NotFound();
+    }
+
+    /// <summary>
+    /// The audio files' quality, read from their headers: the line under the Files heading, and each file's note. It
+    /// is fetched once the page or dialog shows, as reading a book in many files the first time can take a moment.
+    /// </summary>
+    public async Task<IActionResult> OnGetQualityAsync(string id, CancellationToken cancellationToken)
+    {
+        if ((await catalogCache.GetAsync(cancellationToken)).Find(id) is not { } book)
+        {
+            return NotFound();
+        }
+
+        Book = book;
+        AudioFileQualities = await Task.Run(
+            () => book.AudioFiles
+                .Select(file => BookFiles.FullPath(book, file) is { } path ? audioQualityReader.Read(path) : null)
+                .ToList(),
+            cancellationToken);
+        AudioQuality = BookAudioQuality.Of(AudioFileQualities);
+        return Partial("_BookAudioQuality", this);
     }
 
     /// <summary>

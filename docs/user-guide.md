@@ -913,6 +913,11 @@ a book has several.
   seconds, forward 30 seconds, or to the next or previous file. The player remembers no position and shows no
   chapters inside a file, and leaving the page, or closing the book's dialog on the **Books** page, stops it; for
   long listening use Audiobookshelf, or download the files.
+- **An audiobook's quality** shows under **Files**, read from the files' own headers once the book is shown: the
+  codec, the bitrate (a range, with the average, when the files differ, and *CBR* or *VBR* for MP3), the sample rate,
+  mono or stereo, and the length. A book in several files shows each file's on its line as well. MP3, M4B and M4A
+  (AAC, ALAC), FLAC, Opus and Vorbis are read; a file that can't be read, such as a damaged one, is left out and
+  counted. This shows without `[opds]` too, as it offers no download.
 
 ### The gallery and the list
 
@@ -2208,10 +2213,15 @@ split. When they are wrong, there are several ways out:
 
 Your format lists (`audio_types`, `ebook_types`, `comic_types`, `music_types` and `radio_types`) are in order of
 preference. If two copies of the same book are linked, the one whose format comes earlier in the list is
-kept, and ties go to the larger one. A copy is ranked by the format it was linked in, with its library's own
+kept. Between audiobooks in the same format, the higher bitrate is kept, read from the files' headers (bitrates within
+5% of each other count as the same); otherwise, and when a file's headers can't be read, ties go to the larger copy. A copy is ranked by the format it was linked in, with its library's own
 `audio_types`, `ebook_types` or `comic_types` when the library sets them; when the copies were linked into libraries with
 different lists, all of them are ranked with the top-level list instead. With `ebook_types = ["epub", "pdf"]`, an
 epub replaces a pdf of the same book.
+
+Two audiobook copies whose lengths differ by more than 10% are left alone: they may be an abridged and an unabridged
+recording, or one may be missing files. The Clean job logs them on each run, and **Unlink** on either's page takes
+one out by hand.
 
 Two torrents count as **the same book** when their titles match, they have the same media type (ebooks and
 comics count as one), language and edition, they share an author, and they share a narrator or both have none.

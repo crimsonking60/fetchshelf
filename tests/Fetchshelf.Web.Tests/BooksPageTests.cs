@@ -586,6 +586,31 @@ public sealed class BooksPageTests : IDisposable
         Assert.DoesNotContain("data-player-track", off);
     }
 
+    [Fact]
+    public async Task Detail_AnAudiobooksQuality_IsReadFromItsFilesOnceThePageShows()
+    {
+        using var fixture = await LibraryAsync();
+        // Disc 1 becomes 600 frames of 64 kb/s mono MP3 at 44.1 kHz; Disc 2 stays text, which can't be read.
+        var frame = new byte[208];
+        (frame[0], frame[1], frame[2], frame[3]) = (0xFF, 0xFB, 0x50, 0xC0);
+        await File.WriteAllBytesAsync(
+            Path.Combine(Audiobooks, "Frank Herbert", "Dune", "Disc 1", "01.mp3"), Enumerable.Repeat(frame, 600).SelectMany(f => f).ToArray());
+        var client = fixture.CreateClient();
+
+        var page = await client.GetStringAsync("/books/dune");
+        var quality = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books/dune?handler=Quality"));
+        var unreadable = await client.GetStringAsync("/books/sword?handler=Quality");
+        var ebook = await client.GetStringAsync("/books/justice");
+
+        Assert.Contains("hx-get=\"/books/dune?handler=Quality\" hx-trigger=\"load\"", page); // without [opds] too
+        Assert.Contains("<span id=\"audio-quality-0\" class=\"book-file-quality muted\"></span>", page);
+        Assert.Contains("MP3 · 64 kb/s CBR · 44.1 kHz mono · 16 s, from 1 of 2 files (the others couldn't be read)", quality);
+        Assert.Contains("<span id=\"audio-quality-0\" class=\"book-file-quality muted\" hx-swap-oob=\"true\">64 kb/s CBR · 44.1 kHz mono · 16 s</span>", quality);
+        Assert.Contains("hx-swap-oob=\"true\">quality not known</span>", quality);
+        Assert.Contains("Not known: the audio files", unreadable);
+        Assert.DoesNotContain("audio-quality", ebook);
+    }
+
     private const string AwardsList = """
 
         [[file_list]]

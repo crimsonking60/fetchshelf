@@ -123,6 +123,48 @@ public class DuplicateCopiesTests
     }
 
     [Fact]
+    public void PickKeeper_EqualFormatRanks_KeepsTheHigherBitrate_EvenIfSmaller()
+    {
+        // The larger copy has a bonus interview at 64 kb/s; the smaller one is the book at 128.
+        Copy[] copies = [new("64", Book("Dune"), LinkedSize: 900), new("128", Book("Dune"), LinkedSize: 600)];
+        var bitrates = new Dictionary<string, int?> { ["64"] = 64, ["128"] = 128 };
+
+        var keeper = DuplicateCopies.PickKeeper(copies, c => c.FormatRank, c => c.LinkedSize, c => bitrates[c.Id]);
+
+        Assert.Equal("128", keeper.Id);
+    }
+
+    [Fact]
+    public void PickKeeper_BitratesWithinTheTolerance_AreATie_TheLargerCopyWins()
+    {
+        Copy[] copies = [new("small", Book("Dune"), LinkedSize: 100), new("large", Book("Dune"), LinkedSize: 900)];
+        var bitrates = new Dictionary<string, int?> { ["small"] = 64, ["large"] = 62 };
+
+        var keeper = DuplicateCopies.PickKeeper(copies, c => c.FormatRank, c => c.LinkedSize, c => bitrates[c.Id]);
+
+        Assert.Equal("large", keeper.Id);
+    }
+
+    [Fact]
+    public void PickKeeper_ABitrateNotKnown_FallsBackToSize_AndTheFormatStillComesFirst()
+    {
+        Copy[] sameFormat = [new("read", Book("Dune"), LinkedSize: 100), new("unread", Book("Dune"), LinkedSize: 900)];
+        var bitrates = new Dictionary<string, int?> { ["read"] = 128, ["unread"] = null, ["mp3"] = 320, ["m4b"] = 32 };
+        Copy[] formats = [new("mp3", Book("Dune"), FormatRank: 1), new("m4b", Book("Dune"), FormatRank: 0)];
+
+        Assert.Equal("unread", DuplicateCopies.PickKeeper(sameFormat, c => c.FormatRank, c => c.LinkedSize, c => bitrates[c.Id]).Id);
+        Assert.Equal("m4b", DuplicateCopies.PickKeeper(formats, c => c.FormatRank, c => c.LinkedSize, c => bitrates[c.Id]).Id);
+    }
+
+    [Theory]
+    [InlineData(600, 640, false)] // within 10%
+    [InlineData(600, 900, true)] // abridged against unabridged
+    [InlineData(null, 900, false)] // a length not known says nothing
+    public void LengthsDiffer_ByMoreThanTenPercent(int? minutes, int? otherMinutes, bool differ) =>
+        Assert.Equal(differ, DuplicateCopies.LengthsDiffer(
+            minutes is null ? null : TimeSpan.FromMinutes(minutes.Value), otherMinutes is null ? null : TimeSpan.FromMinutes(otherMinutes.Value)));
+
+    [Fact]
     public void GroupBySameBook_TwoDifferentRussianBooksBySameAuthor_KeepsThemApart()
     {
         var groups = DuplicateCopies.GroupBySameBook([Book("Война и мир", "Лев Толстой"), Book("Анна Каренина", "Лев Толстой")], b => b);

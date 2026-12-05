@@ -62,6 +62,11 @@
 </div>
 
 <h3>Files</h3>
+@if (book.AudioFiles.Count > 0)
+{
+    <p id="audio-quality" class="book-audio-quality" hx-get="@Url.Page("/Books/Detail", "Quality", new { id = book.Id })" hx-trigger="load"
+       hx-target="this" hx-swap="outerHTML"><span class="label">Quality</span> <span class="muted">Reading the audio files…</span></p>
+}
 @if (!Model.DownloadsAvailable)
 {
     <p id="downloads-off" class="muted">Downloads are offered with an <code>[opds]</code> section in the configuration, behind its login when it has one.</p>
@@ -124,6 +129,10 @@ else if (book.AudioFiles.Count > 0)
                         @file.RelativePath
                     }
                     <span class="muted">@label, @file.Extension.ToUpperInvariant(), @Fetchshelf.Web.Pages.Books.DetailModel.Size(file.SizeBytes)</span>
+                    @if (kind == CatalogFileKind.Audio && files.Count > 1)
+                    {
+                        <span id="audio-quality-@i" class="book-file-quality muted"></span>
+                    }
                 </li>
             }
         </ul>
