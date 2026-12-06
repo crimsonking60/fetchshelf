@@ -121,32 +121,11 @@ public static class FetchshelfJobs
             }, "Searches MAM for new matches and queues them for download.");
         }
 
-        for (var i = 0; i < settings.HardcoverList.Count; i++)
+        // The lists in config.toml; those set on the Lists page are registered by PageListJobs, which follows them as they change.
+        foreach (var list in ListDefinition.AllOf(settings))
         {
-            var entry = settings.HardcoverList[i];
-            var list = ListDefinition.ForHardcover(entry, i);
-            RegisterList(jobRegistry, scopeFactory, settings, ignoreTorrents, list,
-                scope => new HardcoverListSource(scope.ServiceProvider.GetRequiredService<HardcoverBookSource>(), entry),
-                $"Searches MAM for the books on a Hardcover shelf or list and {ListOutcome(list, "them")}.");
-        }
-
-        for (var i = 0; i < settings.FileList.Count; i++)
-        {
-            var entry = settings.FileList[i];
-            var list = ListDefinition.ForFile(entry, i);
-            RegisterList(jobRegistry, scopeFactory, settings, ignoreTorrents, list,
-                scope => new FileListSource(entry, scope.ServiceProvider.GetRequiredService<ILogger<FileListSource>>()),
-                $"Searches MAM for the books in a list file and {ListOutcome(list, "them")}.");
-        }
-
-        foreach (var entry in settings.BookmarksList)
-        {
-            var list = ListDefinition.ForBookmarks(entry);
-            RegisterList(jobRegistry, scopeFactory, settings, ignoreTorrents, list,
-                scope => new MamBookmarksSource(
-                    scope.ServiceProvider.GetRequiredService<MamClient>(), scope.ServiceProvider.GetRequiredService<MamAccessGate>(),
-                    list.DisplayName, logger: scope.ServiceProvider.GetRequiredService<ILogger<MamBookmarksSource>>()),
-                $"Reads the torrents bookmarked on MAM and {ListOutcome(list, "those its grab blocks take")}.");
+            var job = ListJob(services, settings, list);
+            jobRegistry.Register(list.JobName, job.RunAsync, job.Description, job.DryRunAsync);
         }
 
         if (settings.Follow is { } follow)
@@ -202,16 +181,35 @@ public static class FetchshelfJobs
     private static string ListOutcome(ListDefinition list, string what) =>
         list.Followed ? $"lists {what} on the list's page, to download by hand" : $"queues {what} for download";
 
-    /// <summary>Registers a list's job: <paramref name="source"/> gives the scope's reader of the list's books.</summary>
-    private static void RegisterList(
-        IJobRegistry jobRegistry, IServiceScopeFactory scopeFactory, FetchshelfSettings settings, IReadOnlyList<long> ignoreTorrents,
-        ListDefinition list, Func<IServiceScope, IListBookSource> source, string description) =>
-        RegisterSelecting(jobRegistry, scopeFactory, settings, list.JobName, list.DryRun, async (scope, dryRun, ct) =>
+    /// <summary>A list's job: what it runs, its description and its dry run, for a list from the file or the Lists page.</summary>
+    public static SelectingJob ListJob(IServiceProvider services, FetchshelfSettings settings, ListDefinition list)
+    {
+        var jobRegistry = services.GetRequiredService<IJobRegistry>();
+        var scopeFactory = services.GetRequiredService<IServiceScopeFactory>();
+        var ignoreTorrents = settings.IgnoreTorrents.Select(long.Parse).ToList();
+        var (source, description) = list.Entry switch
+        {
+            HardcoverListEntry entry => (
+                (Func<IServiceScope, IListBookSource>)(scope => new HardcoverListSource(scope.ServiceProvider.GetRequiredService<HardcoverBookSource>(), entry)),
+                $"Searches MAM for the books on a Hardcover shelf or list and {ListOutcome(list, "them")}."),
+            FileListEntry entry => (
+                scope => new FileListSource(entry, scope.ServiceProvider.GetRequiredService<ILogger<FileListSource>>()),
+                $"Searches MAM for the books in a list file and {ListOutcome(list, "them")}."),
+            BookmarksListEntry => (
+                scope => new MamBookmarksSource(
+                    scope.ServiceProvider.GetRequiredService<MamClient>(), scope.ServiceProvider.GetRequiredService<MamAccessGate>(),
+                    list.DisplayName, logger: scope.ServiceProvider.GetRequiredService<ILogger<MamBookmarksSource>>()),
+                $"Reads the torrents bookmarked on MAM and {ListOutcome(list, "those its grab blocks take")}."),
+            _ => throw new ArgumentException($"The list '{list.DisplayName}' has no block to read its books with.", nameof(list)),
+        };
+
+        return Selecting(jobRegistry, scopeFactory, settings, list.DryRun, async (scope, dryRun, ct) =>
         {
             var summary = await scope.ServiceProvider.GetRequiredService<ListImporter>()
                 .RunAsync(list, source(scope), settings.UnsatBuffer, ignoreTorrents, ct, dryRun);
             return (summary.SelectedForDownload, () => JobOutcomes.List(summary));
-        }, description);
+        }, list.FromPage ? $"{description} Set on the Lists page." : description);
+    }
 
     /// <summary>
     /// Registers a job that selects torrents: an autograb, a list, Follow or Upgrade. <paramref name="run"/> runs
@@ -222,6 +220,14 @@ public static class FetchshelfJobs
     /// </summary>
     private static void RegisterSelecting(
         IJobRegistry jobRegistry, IServiceScopeFactory scopeFactory, FetchshelfSettings settings, string jobName, bool configuredDryRun,
+        Func<IServiceScope, bool?, CancellationToken, Task<(int SelectedForDownload, Func<JobOutcome> Outcome)>> run, string description)
+    {
+        var job = Selecting(jobRegistry, scopeFactory, settings, configuredDryRun, run, description);
+        jobRegistry.Register(jobName, job.RunAsync, job.Description, job.DryRunAsync);
+    }
+
+    private static SelectingJob Selecting(
+        IJobRegistry jobRegistry, IServiceScopeFactory scopeFactory, FetchshelfSettings settings, bool configuredDryRun,
         Func<IServiceScope, bool?, CancellationToken, Task<(int SelectedForDownload, Func<JobOutcome> Outcome)>> run, string description)
     {
         async Task<JobOutcome?> RunAsync(bool? dryRun, CancellationToken ct)
@@ -244,8 +250,8 @@ public static class FetchshelfJobs
             }
         }
 
-        jobRegistry.Register(
-            jobName, ct => RunAsync(null, ct),
+        return new SelectingJob(
+            ct => RunAsync(null, ct),
             configuredDryRun ? $"{description} dry_run is set, so every run is a dry run." : description,
             configuredDryRun ? null : ct => RunAsync(true, ct));
     }
@@ -301,3 +307,7 @@ public static class FetchshelfJobs
         mam.AccountStateRead += (previous, current) => hitAndRuns.Enqueue(current.State);
     }
 }
+
+/// <summary>A job that selects torrents, ready to register: its run, description and dry run (null when it has none).</summary>
+public sealed record SelectingJob(
+    Func<CancellationToken, Task<JobOutcome?>> RunAsync, string Description, Func<CancellationToken, Task<JobOutcome?>>? DryRunAsync);

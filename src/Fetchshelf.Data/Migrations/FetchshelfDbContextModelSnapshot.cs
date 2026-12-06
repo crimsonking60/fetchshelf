@@ -445,12 +445,18 @@ namespace Fetchshelf.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("JobName")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ListType")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
@@ -599,6 +605,30 @@ namespace Fetchshelf.Data.Migrations
                     b.HasKey("Key");
 
                     b.ToTable("NotificationStates");
+                });
+
+            modelBuilder.Entity("Fetchshelf.Data.Entities.PageListEntity", b =>
+                {
+                    b.Property<string>("ListId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Toml")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ListId");
+
+                    b.ToTable("PageLists");
                 });
 
             modelBuilder.Entity("Fetchshelf.Data.Entities.SelectedTorrentEntity", b =>

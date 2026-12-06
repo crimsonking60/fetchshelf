@@ -16,6 +16,28 @@ public interface IJobRegistry
     /// <summary>Registers a job that reports nothing beyond how its run ended.</summary>
     void Register(string name, Func<CancellationToken, Task> runAsync, string? description = null);
 
+    /// <summary>
+    /// Gives a registered job a new run, description and dry run, keeping its history and state; a run that is going
+    /// finishes as it started. For a job whose settings changed while Fetchshelf runs, such as a list set on the Lists page.
+    /// </summary>
+    void Replace(
+        string name, Func<CancellationToken, Task<JobOutcome?>> runAsync, string? description = null,
+        Func<CancellationToken, Task<JobOutcome?>>? dryRunAsync = null);
+
+    /// <summary>
+    /// Removes a job, such as a list removed on the Lists page; a run that is going is cancelled. Its runs stay in the
+    /// store. Returns false when no job has the name.
+    /// </summary>
+    bool Unregister(string name);
+
+    /// <summary>
+    /// Gives a job a new name, keeping its state and last runs, as for a renamed list; its runs in the store are moved by
+    /// whoever renamed it. A run that is going is recorded under the name it started with. Returns false when no job has
+    /// <paramref name="oldName"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A job already has <paramref name="newName"/>.</exception>
+    bool Rename(string oldName, string newName);
+
     IReadOnlyList<RegisteredJob> GetAll();
 
     RegisteredJob? Get(string name);

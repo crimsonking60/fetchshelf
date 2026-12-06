@@ -134,7 +134,7 @@ public static class FetchshelfApp
 
         if (args.Contains(ConfigCheck.Argument))
         {
-            return ConfigCheck.Run(paths.ConfigFile, Console.Out);
+            return ConfigCheck.Run(paths.ConfigFile, Console.Out, paths.DataFile);
         }
 
         var logLevel = Environment.GetEnvironmentVariable("FETCHSHELF_LOG");
@@ -182,6 +182,10 @@ public static class FetchshelfApp
         {
             FetchshelfJobs.ConnectAccountSnapshots(app.Services);
         }
+
+        // The lists set on the Lists page, checked against the file. Before the job runs are read: a list renamed since
+        // they were written has its runs moved to its new name.
+        await app.Services.GetRequiredService<ListCatalog>().LoadAsync();
 
         // Before the schedulers start, which plan each job's first run from its last one.
         var jobRegistry = app.Services.GetRequiredService<IJobRegistry>();

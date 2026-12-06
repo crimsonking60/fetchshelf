@@ -1,3 +1,4 @@
+using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Core.Jobs;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Organizer;
@@ -10,6 +11,7 @@ namespace Fetchshelf.Web.Pages.Jobs;
 public class IndexModel(
     IJobRegistry jobRegistry,
     FetchshelfSettings settings,
+    ListCatalog listCatalog,
     Account.AccountSummaryBuilder accountSummaryBuilder,
     BulkOperationQueue bulkOperations,
     LibraryCheckResults libraryCheck)
@@ -89,7 +91,7 @@ public class IndexModel(
 
     private JobListViewModel BuildJobList()
     {
-        var list = JobGrouping.Build(jobRegistry.GetAll().Select(JobStatusViewModel.From), settings);
+        var list = JobGrouping.Build(jobRegistry.GetAll().Select(JobStatusViewModel.From), listCatalog.Settings);
         return list with { Version = JobListVersion.Of(list, settings.JobExplanations, settings.DryJobButtons, libraryCheck.Findings.Count) };
     }
 }

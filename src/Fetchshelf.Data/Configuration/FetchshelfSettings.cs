@@ -110,6 +110,10 @@ public sealed class FetchshelfSettings
     [YamlIgnore]
     public List<string> Warnings { get; } = [];
 
+    /// <summary>The file these settings were read from, and its text as read, so lists set on the pages can be checked against it.</summary>
+    [YamlIgnore]
+    public ConfigSource? Source { get; internal set; }
+
     /// <summary>The `split_collections` of every `[[library]]` that does not set its own: whether collections are split into one book each.</summary>
     public bool SplitCollections { get; set; }
 

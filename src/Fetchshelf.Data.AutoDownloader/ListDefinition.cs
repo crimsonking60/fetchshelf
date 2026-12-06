@@ -72,6 +72,18 @@ public sealed record ListDefinition(string ListId, string DisplayName, string Li
     /// <summary>Where a file list's books are read from: its `path` as configured. Null for other lists.</summary>
     public string? FilePath { get; init; }
 
+    /// <summary>
+    /// What its rows record as where the books come from (<see cref="ListEntity.Source"/>): a file list's full path, which
+    /// finds its rows again after a rename. Null for other lists.
+    /// </summary>
+    public string? Source { get; init; }
+
+    /// <summary>Whether the list was set on the Lists page rather than in config.toml.</summary>
+    public bool FromPage { get; init; }
+
+    /// <summary>The block it was read from: a <see cref="HardcoverListEntry"/>, <see cref="FileListEntry"/> or <see cref="BookmarksListEntry"/>.</summary>
+    public object? Entry { get; init; }
+
     /// <summary>Every configured list, Hardcover ones first, then files, each in the order the config file has them.</summary>
     public static IReadOnlyList<ListDefinition> AllOf(FetchshelfSettings settings) =>
         settings.HardcoverList.Select((entry, i) => ForHardcover(entry, i))
@@ -93,6 +105,7 @@ public sealed record ListDefinition(string ListId, string DisplayName, string Li
             SearchInterval = entry.SearchInterval,
             DryRun = entry.DryRun,
             Mode = entry.Mode,
+            Entry = entry,
         };
 
     /// <summary>
@@ -116,6 +129,8 @@ public sealed record ListDefinition(string ListId, string DisplayName, string Li
             DryRun = entry.DryRun,
             Mode = entry.Mode,
             FilePath = entry.Path,
+            Source = string.IsNullOrEmpty(entry.FullPath) ? null : entry.FullPath,
+            Entry = entry,
         };
     }
 
@@ -135,6 +150,7 @@ public sealed record ListDefinition(string ListId, string DisplayName, string Li
             SearchInterval = entry.SearchInterval,
             DryRun = entry.DryRun,
             Mode = entry.Mode,
+            Entry = entry,
         };
     }
 

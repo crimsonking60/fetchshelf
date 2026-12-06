@@ -15,7 +15,7 @@ namespace Fetchshelf.Web.Pages.Config;
 /// </summary>
 public class IndexModel(
     FetchshelfSettings settings, RetroactiveTagApplier retroactiveTagApplier, Notifier notifier, NotificationDelivery notificationDelivery,
-    ILogger<IndexModel> logger) : PageModel
+    ListCatalog listCatalog, ILogger<IndexModel> logger) : PageModel
 {
     public const string HiddenPlaceholder = "(hidden)";
 
@@ -27,6 +27,9 @@ public class IndexModel(
     public bool ActionFailed { get; set; }
 
     public FetchshelfSettings Settings => settings;
+
+    /// <summary>How many lists are set on the Lists page, run or not; this page only shows config.toml's.</summary>
+    public int PageLists => listCatalog.Lists.Count(list => list.FromPage) + listCatalog.Problems.Count;
 
     /// <summary>The `[[notify]]` blocks, as they are used.</summary>
     public IReadOnlyList<NotifyTarget> NotifyTargets => notifier.Targets;

@@ -15,6 +15,38 @@ public sealed class ListEntity
 
     /// <summary>When the list was last read from its service.</summary>
     public DateTimeOffset? UpdatedAt { get; set; }
+
+    /// <summary>
+    /// The list's job name when last seen, so a renamed list keeps its job history and queued selections. Null for a row
+    /// written before it was kept.
+    /// </summary>
+    public string? JobName { get; set; }
+
+    /// <summary>
+    /// Where the books come from when last seen: a file list's full path. Finds the rows of a file list that was renamed,
+    /// as its id is made from its name. Null for other lists and for rows written before it was kept.
+    /// </summary>
+    public string? Source { get; set; }
+}
+
+/// <summary>
+/// A list set on the Lists page rather than in config.toml: its block, kept as the TOML it would be in the file, so it is
+/// read and checked exactly as the file's lists are.
+/// </summary>
+public sealed class PageListEntity
+{
+    /// <summary>The list's id (<see cref="ListEntity.Id"/>), given when it is made and kept through every change.</summary>
+    public required string ListId { get; set; }
+
+    /// <summary>The block's section: `hardcover_list`, `file_list` or `bookmarks_list`.</summary>
+    public required string Kind { get; set; }
+
+    /// <summary>The block, from its <c>[[kind]]</c> line on, grab blocks included.</summary>
+    public required string Toml { get; set; }
+
+    public required DateTimeOffset CreatedAt { get; set; }
+
+    public required DateTimeOffset UpdatedAt { get; set; }
 }
 
 /// <summary>What Fetchshelf found for one format (audiobook or ebook) of a book on a list.</summary>

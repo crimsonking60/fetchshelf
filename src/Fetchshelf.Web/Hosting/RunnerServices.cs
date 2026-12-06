@@ -100,11 +100,10 @@ public static class RunnerServices
             .ToList());
         services.AddScoped<SelectionRunner>();
         services.AddScoped<AutograbberRunner>();
-        if (ListDefinition.AllOf(settings).Count > 0)
-        {
-            services.AddScoped<ListImporter>();
-            services.AddScoped<ListService>();
-        }
+        // Lists can be set on the Lists page, so their services are there without a list in config.toml.
+        services.AddSingleton(sp => new ListCatalog(settings, sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<ILogger<ListCatalog>>()));
+        services.AddScoped<ListImporter>();
+        services.AddScoped<ListService>();
 
         if (settings.Follow is { } followSettings)
         {
@@ -133,7 +132,11 @@ public static class RunnerServices
         }
 
         // The buffers each queued torrent is held to: the Download job checks them, the Account page shows what they leave.
-        services.AddSingleton(new SafetyBuffers(settings.UnsatBuffer, settings.WedgeBuffer, BlockBuffersOf(settings)));
+        services.AddSingleton(sp =>
+        {
+            var lists = sp.GetRequiredService<ListCatalog>();
+            return new SafetyBuffers(settings.UnsatBuffer, settings.WedgeBuffer, () => BlockBuffersOf(settings, lists.Lists));
+        });
         services.AddSingleton(new DownloadRunnerOptions(settings.MinRatio, settings.AddTorrentsStopped));
         services.AddScoped<DownloadRunner>();
         services.AddScoped<RetroactiveTagApplier>();
@@ -144,9 +147,9 @@ public static class RunnerServices
     /// Every block's own buffers, under the grabber name its selections carry: a named autograb's name, a list's job
     /// name, `Upgrade`, and every "Follow: …" name for `[follow]`.
     /// </summary>
-    public static IReadOnlyList<BlockBuffers> BlockBuffersOf(FetchshelfSettings settings) =>
+    public static IReadOnlyList<BlockBuffers> BlockBuffersOf(FetchshelfSettings settings, IReadOnlyList<ListDefinition> lists) =>
         settings.Autograb.Where(a => a.Name is not null).Select(a => new BlockBuffers(a.Name!, a.UnsatBuffer, a.WedgeBuffer))
-            .Concat(ListDefinition.AllOf(settings).Select(list => new BlockBuffers(list.JobName, list.UnsatBuffer, list.WedgeBuffer)))
+            .Concat(lists.Select(list => new BlockBuffers(list.JobName, list.UnsatBuffer, list.WedgeBuffer)))
             .Concat(settings.Upgrade is { } upgrade ? [new BlockBuffers(JobNames.Upgrade, upgrade.UnsatBuffer, upgrade.WedgeBuffer)] : [])
             .Concat(settings.Follow is { } follow ? [new BlockBuffers(FollowRunner.GrabberPrefix, follow.UnsatBuffer, follow.WedgeBuffer, IsPrefix: true)] : [])
             .ToList();

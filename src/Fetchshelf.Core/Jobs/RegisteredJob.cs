@@ -3,18 +3,20 @@ namespace Fetchshelf.Core.Jobs;
 /// <summary>A background job registered by name, with its most recent run record.</summary>
 public sealed class RegisteredJob
 {
-    public required string Name { get; init; }
+    /// <summary>The job's name; <see cref="IJobRegistry.Rename"/> changes it.</summary>
+    public required string Name { get; set; }
 
-    public required Func<CancellationToken, Task<JobOutcome?>> RunAsync { get; init; }
+    /// <summary>The job's run; <see cref="IJobRegistry.Replace"/> can swap it for the next run while one is going.</summary>
+    public required Func<CancellationToken, Task<JobOutcome?>> RunAsync { get; set; }
 
     /// <summary>
     /// The job's dry run, which <b>Dry run</b> on the Jobs page starts (<see cref="JobTrigger.DryRun"/>): it decides as
     /// usual and writes nothing. Null for a job that has none.
     /// </summary>
-    public Func<CancellationToken, Task<JobOutcome?>>? DryRunAsync { get; init; }
+    public Func<CancellationToken, Task<JobOutcome?>>? DryRunAsync { get; set; }
 
     /// <summary>Brief, user-facing description of what this job does. Null if none was given.</summary>
-    public string? Description { get; init; }
+    public string? Description { get; set; }
 
     /// <summary>The last run that ended, or that a restart interrupted. Null if the job has never run.</summary>
     public JobRunRecord? LastRun { get; internal set; }

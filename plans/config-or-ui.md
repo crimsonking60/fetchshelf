@@ -62,9 +62,10 @@ is decided again once the lists are done.
 
 ### Other decisions
 
-- **Ids:** a page list keeps the `ListEntity.Id` it gets on creation. Its job name and history are keyed on that id, so
-  a rename keeps its rows and history. Whether a file list can be renamed without losing its rows is checked in phase
-  2, and made to work if it doesn't.
+- **Ids:** a page list keeps the `ListEntity.Id` it gets on creation, so a rename keeps its rows. Its job is named
+  after the list, as everywhere else; a rename moves its job history and queued selections to the new name
+  (`ListRenames`, from the job name each list row records). A renamed file list in config.toml is found by its file,
+  which its row records too, and its rows move with it. Events keep the name they were written with.
 - **When a change takes effect:** at the next run; a run that is going keeps the settings it started with. Saving a
   new list, or a change to its search settings, has its first run start soon, as **Schedule search** does.
 - **Removing a page list:** asks for confirmation, then removes its rows, its job and its job history. Torrents it
