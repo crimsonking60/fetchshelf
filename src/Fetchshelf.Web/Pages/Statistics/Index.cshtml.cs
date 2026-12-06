@@ -1,3 +1,4 @@
+using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Statistics;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -5,7 +6,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Fetchshelf.Web.Pages.Statistics;
 
-public class IndexModel(LibraryStatistics statistics, FetchshelfSettings settings, IMemoryCache cache, TimeProvider timeProvider) : PageModel
+public class IndexModel(LibraryStatistics statistics, ListCatalog listCatalog, IMemoryCache cache, TimeProvider timeProvider) : PageModel
 {
     /// <summary>How long the numbers are kept, so reloading the page doesn't read every torrent and event again.</summary>
     public static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(60);
@@ -19,7 +20,7 @@ public class IndexModel(LibraryStatistics statistics, FetchshelfSettings setting
         View = (await cache.GetOrCreateAsync(CacheKey, entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheFor;
-            return StatisticsView.BuildAsync(statistics, settings, timeProvider.GetUtcNow(), cancellationToken);
+            return StatisticsView.BuildAsync(statistics, listCatalog.Settings, timeProvider.GetUtcNow(), cancellationToken);
         }))!;
     }
 

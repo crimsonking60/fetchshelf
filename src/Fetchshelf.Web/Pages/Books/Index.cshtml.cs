@@ -14,7 +14,7 @@ namespace Fetchshelf.Web.Pages.Books;
 /// best. Shows every book, or lists authors, narrators, series or lists that lead to theirs; books are sorted, narrowed by media
 /// type, main category and genre, and filtered by title or author while typing.
 /// </summary>
-public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore) : PageModel
+public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore, ListCatalog listCatalog) : PageModel
 {
     public const string ViewShelves = "shelves";
 
@@ -79,7 +79,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     public bool HasNarrators { get; private set; }
 
     /// <summary>Whether a `[[hardcover_list]]`, `[[file_list]]` or `[[bookmarks_list]]` is configured, which shows the Lists view.</summary>
-    public bool HasLists => ListDefinition.AllOf(settings).Count > 0;
+    public bool HasLists => listCatalog.Lists.Count > 0;
 
     /// <summary>Whether more than one library has books, which shows the Libraries view.</summary>
     public bool HasLibraries { get; private set; }

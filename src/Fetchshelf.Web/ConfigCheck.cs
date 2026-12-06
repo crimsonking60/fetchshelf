@@ -13,7 +13,13 @@ public static class ConfigCheck
 {
     public const string Argument = "--check-config";
 
-    public static int Run(string configFilePath, TextWriter output)
+    /// <param name="configFilePath">The configuration file.</param>
+    /// <param name="output">Where to print.</param>
+    /// <param name="dataFilePath">
+    /// The database, read (only) for the lists set on the Lists page, which are checked against the file as startup would;
+    /// none when it isn't given or isn't there yet.
+    /// </param>
+    public static int Run(string configFilePath, TextWriter output, string? dataFilePath = null)
     {
         if (!File.Exists(configFilePath))
         {
@@ -29,6 +35,7 @@ public static class ConfigCheck
             var mamIdFromEnvironment = Environment.GetEnvironmentVariable("FETCHSHELF_CONF_mam_id") is not null;
             output.Write(ConfigSummary.Build(settings, configFilePath, mamIdFromEnvironment));
             WriteListFiles(settings, output);
+            WritePageLists(settings, dataFilePath, output);
             return 0;
         }
         catch (ConfigurationException ex)
@@ -36,6 +43,72 @@ public static class ConfigCheck
             output.WriteLine($"Fetchshelf would not start with {configFilePath}: {ex.Message}");
             return 1;
         }
+    }
+
+    /// <summary>
+    /// The lists set on the Lists page, which aren't in the file: each that is run, and each that isn't with why, such as a
+    /// `client` the file no longer has. Such a list doesn't stop Fetchshelf starting; it isn't run until it is fixed.
+    /// </summary>
+    private static void WritePageLists(FetchshelfSettings settings, string? dataFilePath, TextWriter output)
+    {
+        var pageLists = PageListsIn(dataFilePath);
+        if (pageLists.Count == 0)
+        {
+            return;
+        }
+
+        var catalog = ListCatalog.Of(settings, pageLists);
+        output.WriteLine("Lists set on the Lists page:");
+        foreach (var list in catalog.Lists.Where(list => list.FromPage))
+        {
+            output.WriteLine($"  {list.JobName}: {list.ListType}");
+        }
+
+        foreach (var problem in catalog.Problems)
+        {
+            output.WriteLine($"  {problem.ListId}: not run: {problem.Problem}");
+        }
+    }
+
+    /// <summary>The lists set on the Lists page, read from the database without changing it; none if it has none or isn't there.</summary>
+    private static IReadOnlyList<Data.Entities.PageListEntity> PageListsIn(string? dataFilePath)
+    {
+        if (dataFilePath is null || !File.Exists(dataFilePath))
+        {
+            return [];
+        }
+
+        var connectionString = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+        {
+            DataSource = dataFilePath,
+            Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly,
+        }.ToString();
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection(connectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'PageLists'";
+        if (command.ExecuteScalar() is null)
+        {
+            // A database from before lists could be set on the page.
+            return [];
+        }
+
+        command.CommandText = "SELECT ListId, Kind, Toml, CreatedAt, UpdatedAt FROM PageLists";
+        using var reader = command.ExecuteReader();
+        var lists = new List<Data.Entities.PageListEntity>();
+        while (reader.Read())
+        {
+            lists.Add(new Data.Entities.PageListEntity
+            {
+                ListId = reader.GetString(0),
+                Kind = reader.GetString(1),
+                Toml = reader.GetString(2),
+                CreatedAt = DateTimeOffset.Parse(reader.GetString(3), System.Globalization.CultureInfo.InvariantCulture),
+                UpdatedAt = DateTimeOffset.Parse(reader.GetString(4), System.Globalization.CultureInfo.InvariantCulture),
+            });
+        }
+
+        return lists;
     }
 
     /// <summary>

@@ -26,6 +26,7 @@ namespace Fetchshelf.Web.Pages.Lists;
 public class DetailModel(
     FetchshelfDbContext dbContext,
     FetchshelfSettings settings,
+    ListCatalog listCatalog,
     BookCatalogCache catalogCache,
     IJobRegistry jobRegistry,
     FormatPreferenceLists formatPreferenceLists,
@@ -100,7 +101,7 @@ public class DetailModel(
         id = ListIdOf(id);
         var list = await dbContext.Lists.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id);
         // A configured list has no stored row until its first real (not dry) run; show it as not read yet.
-        var configured = ListDefinition.AllOf(settings).FirstOrDefault(l => l.ListId == id);
+        var configured = listCatalog.Lists.FirstOrDefault(l => l.ListId == id);
         if (list is null && configured is null)
         {
             return NotFound();

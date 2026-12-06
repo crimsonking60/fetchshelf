@@ -94,6 +94,12 @@ public static class JobServices
             AddScheduler(JobNames.Download, settings.SearchInterval, ++startupPosition);
         }
 
+        // The lists set on the Lists page, which come and go while Fetchshelf runs; those due at start run after Download.
+        var pageListsStart = StartupStagger * (startupPosition + 1);
+        services.AddSingleton<IHostedService>(sp => new PageListJobs(
+            sp.GetRequiredService<Fetchshelf.Data.AutoDownloader.ListCatalog>(), sp.GetRequiredService<IJobRegistry>(), sp, settings,
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<PageListJobs>>(), pageListsStart));
+
         // Follows what is downloading into the library, so it is linked minutes after it finishes, whether a page is open
         // or not, rather than at the Link job's next interval.
         if (settings.QBittorrent.Count > 0)

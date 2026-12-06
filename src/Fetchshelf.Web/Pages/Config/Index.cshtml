@@ -245,6 +245,13 @@
     }
 </section>
 
+@if (Model.PageLists > 0)
+{
+    <p id="page-lists" class="muted">
+        @(Model.PageLists == 1 ? "1 list is" : $"{Model.PageLists} lists are") set on the <a asp-page="/Lists/Index">Lists page</a>, beside those below from config.toml.
+    </p>
+}
+
 <section>
     <h3>Hardcover lists</h3>
     @if (settings.HardcoverList.Count == 0)

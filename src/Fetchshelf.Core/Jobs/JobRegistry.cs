@@ -81,6 +81,58 @@ public sealed class JobRegistry(
             return (JobOutcome?)null;
         }, description);
 
+    public void Replace(
+        string name, Func<CancellationToken, Task<JobOutcome?>> runAsync, string? description = null,
+        Func<CancellationToken, Task<JobOutcome?>>? dryRunAsync = null)
+    {
+        var job = Find(name);
+        lock (job.Gate)
+        {
+            job.RunAsync = runAsync;
+            job.DryRunAsync = dryRunAsync;
+            job.Description = description;
+        }
+    }
+
+    public bool Unregister(string name)
+    {
+        if (!_jobs.TryRemove(name, out var job))
+        {
+            return false;
+        }
+
+        _loadedRuns.TryRemove(name, out _);
+        Cancel(job, null);
+        return true;
+    }
+
+    public bool Rename(string oldName, string newName)
+    {
+        if (oldName == newName)
+        {
+            return _jobs.ContainsKey(oldName);
+        }
+
+        if (!_jobs.TryGetValue(oldName, out var job))
+        {
+            return false;
+        }
+
+        if (!_jobs.TryAdd(newName, job))
+        {
+            throw new InvalidOperationException($"A job named '{newName}' is already registered.");
+        }
+
+        _jobs.TryRemove(oldName, out _);
+        if (_loadedRuns.TryRemove(oldName, out var runs))
+        {
+            _loadedRuns[newName] = runs;
+        }
+
+        job.Name = newName;
+        return true;
+    }
+
     public IReadOnlyList<RegisteredJob> GetAll() => _jobs.Values.OrderBy(j => j.Name, StringComparer.Ordinal).ToList();
 
     public RegisteredJob? Get(string name) => _jobs.GetValueOrDefault(name);
@@ -170,13 +222,10 @@ public sealed class JobRegistry(
         return Track(RunUntilNothingQueuedAsync(job, trigger, cancellationToken));
     }
 
-    public bool Cancel(string name, long? runNumber = null)
-    {
-        if (!_jobs.TryGetValue(name, out var job))
-        {
-            return false;
-        }
+    public bool Cancel(string name, long? runNumber = null) => _jobs.TryGetValue(name, out var job) && Cancel(job, runNumber);
 
+    private bool Cancel(RegisteredJob job, long? runNumber)
+    {
         CancellationTokenSource? cancellation;
         TaskCompletionSource? dropped;
         lock (job.Gate)

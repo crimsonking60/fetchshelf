@@ -62,6 +62,7 @@ public sealed partial class AccountSummaryBuilder(
     MamClient mamClient,
     MamClientOptions mamOptions,
     FetchshelfSettings settings,
+    ListCatalog listCatalog,
     SafetyBuffers safetyBuffers,
     FetchshelfDbContext dbContext,
     ILogger<AccountSummaryBuilder> logger)
@@ -197,7 +198,7 @@ public sealed partial class AccountSummaryBuilder(
     private IEnumerable<OwnBudgets> BlocksWithOwnBudgets() =>
         settings.Autograb.Where(a => !string.IsNullOrWhiteSpace(a.Name))
             .Select(a => new OwnBudgets($"Autograb {a.Name}", a.Name!, false, a.UnsatBuffer, a.WedgeBuffer, a.MaxActiveDownloads))
-            .Concat(ListDefinition.AllOf(settings)
+            .Concat(listCatalog.Lists
                 .Select(l => new OwnBudgets($"{l.ListType} list {l.JobName}", l.JobName, false, l.UnsatBuffer, l.WedgeBuffer, l.MaxActiveDownloads)))
             .Concat(settings.Follow is { } follow
                 ? [new OwnBudgets("Follow", FollowRunner.GrabberPrefix, true, follow.UnsatBuffer, follow.WedgeBuffer, follow.MaxActiveDownloads)]

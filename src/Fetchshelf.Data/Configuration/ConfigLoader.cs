@@ -93,7 +93,24 @@ public static partial class ConfigLoader
     {
         DetermineFormat(configFilePath);
         EnsureConfigFileExists(configFilePath);
-        var text = File.ReadAllText(configFilePath);
+        return LoadText(configFilePath, File.ReadAllText(configFilePath));
+    }
+
+    /// <summary>
+    /// Loads settings from <paramref name="fileSettings"/>' file as it was read, with <paramref name="blocks"/> (list
+    /// blocks set on the pages, see <see cref="PageListBlock"/>) added after it, so they are read and checked by every rule
+    /// the file's own blocks are. The file isn't read again: a change to it only counts after a restart.
+    /// </summary>
+    /// <exception cref="ConfigurationException">A block can't be used with the file; the message says why.</exception>
+    public static FetchshelfSettings LoadWith(FetchshelfSettings fileSettings, IEnumerable<string> blocks)
+    {
+        var source = fileSettings.Source ?? throw new InvalidOperationException("These settings weren't read from a file.");
+        var text = string.Join("\n\n", blocks.Select(block => block.Trim()).Prepend(source.Text.TrimEnd()));
+        return LoadText(source.Path, text);
+    }
+
+    private static FetchshelfSettings LoadText(string configFilePath, string text)
+    {
         var yaml = ConvertTomlToYaml(text);
         var settings = Deserialize(yaml);
         ApplyEnvironmentOverrides(settings);
@@ -121,7 +138,28 @@ public static partial class ConfigLoader
         ValidateLogin(settings);
         ValidateAudiobookshelf(settings);
         ConfigValueValidator.ValidateNotify(settings);
+        settings.Source = new ConfigSource(configFilePath, text);
         return settings;
+    }
+
+    /// <summary>
+    /// The sections <paramref name="toml"/> has and how many tables each, without binding it to the settings: lets
+    /// <see cref="PageListBlock"/> make sure a block is one list and nothing else.
+    /// </summary>
+    /// <exception cref="ConfigurationException">It isn't TOML.</exception>
+    internal static IReadOnlyDictionary<string, int> SectionsOf(string toml)
+    {
+        try
+        {
+            return ReadTomlDocument(toml).ToDictionary(
+                entry => (string)entry.Key,
+                entry => entry.Value is List<object?> tables ? tables.Count : 1,
+                StringComparer.Ordinal);
+        }
+        catch (TomlException ex)
+        {
+            throw new ConfigurationException($"Invalid configuration: {ex.Message}", ex);
+        }
     }
 
     private static void DetermineFormat(string configFilePath)

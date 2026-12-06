@@ -24,6 +24,8 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
 
     public DbSet<ListItemEntity> ListItems => Set<ListItemEntity>();
 
+    public DbSet<PageListEntity> PageLists => Set<PageListEntity>();
+
     public DbSet<JobRunEntity> JobRuns => Set<JobRunEntity>();
 
     public DbSet<NotificationStateEntity> NotificationStates => Set<NotificationStateEntity>();
@@ -225,6 +227,11 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
         modelBuilder.Entity<ListEntity>(entity =>
         {
             entity.HasKey(l => l.Id);
+        });
+
+        modelBuilder.Entity<PageListEntity>(entity =>
+        {
+            entity.HasKey(l => l.ListId);
         });
 
         modelBuilder.Entity<ListItemEntity>(entity =>

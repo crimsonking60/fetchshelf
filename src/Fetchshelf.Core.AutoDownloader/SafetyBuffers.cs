@@ -14,8 +14,13 @@ public sealed record BlockBuffers(string GrabberName, int? UnsatBuffer, int? Wed
 /// prefix); anything else, including a manual download and a torrent whose block has been removed or renamed, follows
 /// the global ones.
 /// </summary>
-public sealed class SafetyBuffers(int globalUnsatBuffer, int globalWedgeBuffer, IReadOnlyList<BlockBuffers> blocks)
+public sealed class SafetyBuffers(int globalUnsatBuffer, int globalWedgeBuffer, Func<IReadOnlyList<BlockBuffers>> blocksNow)
 {
+    public SafetyBuffers(int globalUnsatBuffer, int globalWedgeBuffer, IReadOnlyList<BlockBuffers> blocks)
+        : this(globalUnsatBuffer, globalWedgeBuffer, () => blocks)
+    {
+    }
+
     public int UnsatBufferFor(string? grabberName) =>
         BlockFor(grabberName)?.UnsatBuffer ?? globalUnsatBuffer;
 
@@ -23,9 +28,15 @@ public sealed class SafetyBuffers(int globalUnsatBuffer, int globalWedgeBuffer, 
         BlockFor(grabberName)?.WedgeBuffer ?? globalWedgeBuffer;
 
     /// <summary>The block that makes selections under this name; names are unique, which the configuration loader makes sure of.</summary>
-    private BlockBuffers? BlockFor(string? grabberName) =>
-        grabberName is null
-            ? null
-            : blocks.FirstOrDefault(b => !b.IsPrefix && b.GrabberName == grabberName)
-                ?? blocks.FirstOrDefault(b => b.IsPrefix && grabberName.StartsWith(b.GrabberName, StringComparison.Ordinal));
+    private BlockBuffers? BlockFor(string? grabberName)
+    {
+        if (grabberName is null)
+        {
+            return null;
+        }
+
+        var blocks = blocksNow();
+        return blocks.FirstOrDefault(b => !b.IsPrefix && b.GrabberName == grabberName)
+            ?? blocks.FirstOrDefault(b => b.IsPrefix && grabberName.StartsWith(b.GrabberName, StringComparison.Ordinal));
+    }
 }

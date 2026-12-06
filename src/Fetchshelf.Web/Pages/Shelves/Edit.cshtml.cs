@@ -1,3 +1,4 @@
+using Fetchshelf.Data.AutoDownloader;
 using System.Globalization;
 using Fetchshelf.Core.Catalog;
 using Fetchshelf.Core.Metadata;
@@ -14,7 +15,7 @@ namespace Fetchshelf.Web.Pages.Shelves;
 /// rule or group added or removed, a field changed) posts it and gets the editor back, unsaved; a value changed gets
 /// the preview back. <b>Save</b> stores the rules.
 /// </summary>
-public class EditModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore) : PageModel
+public class EditModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore, ListCatalog listCatalog) : PageModel
 {
     /// <summary>The <see cref="Op"/> that saves.</summary>
     public const string Save = "save";
@@ -56,7 +57,7 @@ public class EditModel(BookCatalogCache catalogCache, FetchshelfSettings setting
     public IReadOnlyList<ShelfRuleField> Fields =>
         ShelfRuleFields.All
             .Where(f => settings.Genres || f.Name is not (ShelfRuleFields.Genre or ShelfRuleFields.Fiction))
-            .Where(f => f.Name != ShelfRuleFields.List || Data.AutoDownloader.ListDefinition.AllOf(settings).Count > 0)
+            .Where(f => f.Name != ShelfRuleFields.List || listCatalog.Lists.Count > 0)
             .ToList();
 
     /// <summary>The names suggested for the author, narrator and series fields: the catalog's.</summary>
@@ -217,7 +218,7 @@ public class EditModel(BookCatalogCache catalogCache, FetchshelfSettings setting
             ShelfRuleFields.Format => _catalog.Books.SelectMany(book => book.AudioFiles.Concat(book.EbookFiles)).Select(file => file.Extension).Distinct()
                 .Order(StringComparer.Ordinal).Select(extension => (extension, extension)).ToList(),
             ShelfRuleFields.Shelf => _shelves.Manual.Select(shelf => (shelf.Id.ToString(CultureInfo.InvariantCulture), shelf.Name)).ToList(),
-            ShelfRuleFields.List => Data.AutoDownloader.ListDefinition.AllOf(settings).Select(list => (list.ListId, list.DisplayName)).ToList(),
+            ShelfRuleFields.List => listCatalog.Lists.Select(list => (list.ListId, list.DisplayName)).ToList(),
             ShelfRuleFields.CameFrom => CameFromChoices(),
             _ => [],
         };

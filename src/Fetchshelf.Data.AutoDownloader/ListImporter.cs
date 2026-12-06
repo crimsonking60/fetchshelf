@@ -197,7 +197,16 @@ public sealed class ListImporter(
             var stored = await dbContext.Lists.FindAsync([listId], cancellationToken);
             if (stored is null)
             {
-                dbContext.Lists.Add(new ListEntity { Id = listId, Name = name, ListType = list.ListType, CreatedAt = now, UpdatedAt = now });
+                dbContext.Lists.Add(new ListEntity
+                {
+                    Id = listId,
+                    Name = name,
+                    ListType = list.ListType,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                    JobName = list.JobName,
+                    Source = list.Source,
+                });
             }
             else
             {

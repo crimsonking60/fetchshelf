@@ -108,8 +108,10 @@ mounts the folder read-only. Pass the same `FETCHSHELF_CONF_...` variables (`-e`
 running container uses any, and mount whatever `mam_id_file` points to if it is outside `/config`.
 
 The summary lists the libraries and every job under the name and schedule the **Jobs** page shows, and for each
-[`[[file_list]]`](#file_list) whether its file is there and how many books it holds. Secrets appear only as set or
-not set. The exit code is `0` when the configuration is good and `1` when it isn't, or when
+[`[[file_list]]`](#file_list) whether its file is there and how many books it holds. With the database at hand
+(`FETCHSHELF_DATA_FILE`), which it only reads, it also lists the lists set on the **Lists** page, and why any of them
+isn't run with this configuration, such as a `client` the file no longer has. Such a list doesn't stop Fetchshelf
+starting. Secrets appear only as set or not set. The exit code is `0` when the configuration is good and `1` when it isn't, or when
 there is no configuration file (which `--check-config` doesn't create).
 
 ## How the pieces fit together
@@ -689,7 +691,7 @@ list per status or Hardcover list, so two blocks reading the same one are refuse
 
 | Setting | Default | Description |
 |---|---|---|
-| `name` | unset | Shown in logs, on the Jobs page and on the **Lists** page. Unnamed entries are called `hardcover_list[0]`, `hardcover_list[1]`, ... on the Jobs page. The same rules as for an autograb's [`name`](#the-shared-torrent-filter) apply. |
+| `name` | unset | Shown in logs, on the Jobs page and on the **Lists** page. Unnamed entries are called `hardcover_list[0]`, `hardcover_list[1]`, ... on the Jobs page. The same rules as for an autograb's [`name`](#the-shared-torrent-filter) apply. Renaming the list keeps its job history and its queued selections, from the next start. |
 | `status` | — | A reading status: `want_to_read`, `currently_reading`, `read`, `paused` or `did_not_finish`. Set either `status` or `list`. |
 | `list` | — | A Hardcover list, in any of three forms. One of your own lists by its slug, the last part of its address, such as `books-to-fetch` in `hardcover.app/@you/lists/books-to-fetch`. Another user's public list as `@someone/books-to-fetch`, also written `@someone/lists/books-to-fetch`. Or the list's address as the browser shows it, such as `https://hardcover.app/@someone/lists/books-to-fetch`. An address of your own list counts as another user's, so stay with one form for a list once it has been read: the Lists page keeps a list by the slug, or by the user's name and the slug, and a list given another way is a new one. Two blocks reading the same list in different forms are refused. An empty `list` counts as not set. |
 | `mode` | `"auto"` | `"auto"`: what is found is selected for download, as far as the `grab` blocks and the budgets allow. `"follow"`: what is found is only listed on the list's page, as *Found on MAM*, with **Download**, **Wedge download** and **Dismiss**; nothing is selected by itself, so neither the account's unsatisfied slots nor `max_active_downloads` limit the run. Use it for a list kept by someone else, such as an award's winners, to look through rather than download in full. A list switched from `"follow"` to `"auto"` selects its found books on its next run; dismissed ones stay dismissed. |
@@ -817,8 +819,9 @@ such lines and the log names them. A book taken out of the file is no longer sea
 
 Everything after reading the file is as for a [`[[hardcover_list]]`](#hardcover_list): the library is checked,
 MAM is searched with each `grab` block in turn, and a book still missing a format is searched for again a day
-later, then once a week when MAM has had nothing for it for a week. The list is known by its `name`: renaming the file keeps the list's books and what was found for them,
-while renaming the list starts a new one.
+later, then once a week when MAM has had nothing for it for a week. Renaming the file keeps the list's books and what
+was found for them, and so does renaming the list while it keeps its file: its books move to the new name at the next
+start (a list renamed before this version, which hadn't recorded its file yet, starts a new one).
 
 ## `[[bookmarks_list]]`
 

@@ -1,6 +1,5 @@
 using Fetchshelf.Data;
 using Fetchshelf.Data.AutoDownloader;
-using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Entities;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -18,11 +17,14 @@ public sealed record ListSummaryViewModel(
 /// The Lists page: every configured `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with how many of its books still miss a format, plus any
 /// list in the database whose entry has been removed from the config, shown separately.
 /// </summary>
-public class IndexModel(FetchshelfDbContext dbContext, FetchshelfSettings settings) : PageModel
+public class IndexModel(FetchshelfDbContext dbContext, ListCatalog listCatalog) : PageModel
 {
     public IReadOnlyList<ListSummaryViewModel> ConfiguredLists { get; private set; } = [];
 
     public IReadOnlyList<ListSummaryViewModel> InactiveLists { get; private set; } = [];
+
+    /// <summary>The lists set on the Lists page that aren't run, and why, by their names.</summary>
+    public IReadOnlyList<(string Name, string Problem)> NotRun { get; private set; } = [];
 
     public async Task OnGetAsync()
     {
@@ -44,7 +46,11 @@ public class IndexModel(FetchshelfDbContext dbContext, FetchshelfSettings settin
             return new ListSummaryViewModel(id, name, source, books, missing, stored.GetValueOrDefault(id)?.UpdatedAt, toLookAt, followed);
         }
 
-        var configured = ListDefinition.AllOf(settings);
+        var configured = listCatalog.Lists;
+        // A list that isn't run keeps its books: it shows with the lists no longer configured, and why above them.
+        NotRun = listCatalog.Problems
+            .Select(problem => (stored.GetValueOrDefault(problem.ListId)?.Name ?? problem.ListId, problem.Problem))
+            .ToList();
         var configuredIds = configured.Select(l => l.ListId).ToHashSet(StringComparer.Ordinal);
         ConfiguredLists = configured
             .Select(list => Summary(list.ListId, list.DisplayName, list.FilePath is { } path ? $"{list.ListType} {path}" : list.ListType, list.Followed))
