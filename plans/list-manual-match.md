@@ -39,12 +39,9 @@ On saving a match, the torrent is looked up on MAM by id, mapped (`MamTorrentMap
 - **In the library already** (by MAM id, or as the library check matches it today): the side becomes *Existing*.
 - **Otherwise:** the side becomes *Found* with the MAM id, as a followed list's match. The list's page then offers
   **Download** and **Wedge download** for it, as now.
-  - On a list with `mode = "auto"`, its next run selects it through the list's grab blocks in turn: the first block
-    whose `cost` accepts it takes it (its category and placement). None accepting it makes it *Wanted* (costs more
-    than the grab blocks allow), with the download buttons. The grab blocks' filters (languages, formats, size and the
-    like) are not applied: choosing the torrent by hand overrides them. Open question in review: whether the filters
-    should apply too, with a message when they turn it down.
-  - On a followed list it waits for a download by hand, as any *Found*.
+  - On every list, `mode = "auto"` included, it waits for a download by hand, as a followed list's *Found* does: runs
+    never select a side matched by hand. A book matched by hand already has someone looking at it, so one more click
+    costs little, and a run can't grab a torrent that the grab blocks' filters or costs would have turned down.
 
 A new nullable column per side, `AudioMatchedByHandAt` and `EbookMatchedByHandAt`, records the hand match. While it is
 set:
@@ -55,19 +52,21 @@ set:
 - the match survives the list being read again (the row is keyed by list and the book's id at its service), and goes
   with the row when the book leaves the list.
 
-A hand match on a side that is *Dismissed* first undoes the dismissal. One on a side already *Selected* or *Existing*
-is not offered.
+A hand match is offered on a side that is *Not found*, *Found*, *Wanted* or *Dismissed*, so that a torrent a run matched
+wrongly can be put right before anything is downloaded. On a *Found* or *Wanted* side it replaces the torrent; on a
+*Dismissed* side it first undoes the dismissal. It is not offered on a side that is *Selected*, *Existing* or *Not
+wanted*.
 
 ### Entering a MAM id
 
-Each book still missing a format gets **Match by hand** on the list's page. It opens a small form (an htmx dialog, as
+Each side a hand match is offered on (see above) gets **Match by hand** on the list's page. It opens a small form (an htmx dialog, as
 other page actions use) with one field: a MAM id, or a MAM torrent link, from which the id is taken
 (`/t/<id>`). On submit the torrent is looked up and shown for confirmation: title, authors, narrators, series,
 format, file types, size and cost, the same lines the search result page shows (`_HitDetailsPartial` or a part of it),
 with **This is the one** and **Cancel**. Only **This is the one** saves the match.
 
 When the title or the authors are far from the book's (below the thresholds the runs use), the confirmation says so,
-as a note, not a refusal.
+as a note, not a refusal: books whose title or authors are written differently are what matching by hand is for.
 
 ### Searching MAM from the book
 
@@ -89,20 +88,27 @@ No other part of the Search page changes, and without the book in the query stri
    look up, map, check the format and the library, and set the side as above; results as a small record with the
    problem text, as `DownloadAsync` returns. The MAM lookup for the confirmation is a separate
    `PreviewMatchAsync`, so nothing is saved before **This is the one**.
-3. **`ListImporter`:** skip the search for a side matched by hand; on an auto list, select a *Found* side matched by
-   hand through the grab blocks' costs (the path `foundToSelect` already takes for a list switched from followed,
-   without the filters' check); never replace a hand match with a search result. `ListSearchSchedule` is unchanged.
+3. **`ListImporter`:** skip the search for a side matched by hand, never replace a hand match with a search result,
+   and never select it on an auto list (`foundToSelect` leaves it out). `ListSearchSchedule` is unchanged.
 4. **Lists page:** **Match by hand** and the dialog, the *matched by hand* label and **Clear match**, and the handlers
    (`OnPostMatchAsync`, `OnPostClearMatchAsync`, `OnGetMatchPreviewAsync`).
 5. **Search page and search result page:** the book in the query string, the banner and **This is the one**.
 6. **Tests:**
    - `ListService`: a match of each format; a format the list doesn't take for the book; a torrent in the library;
      a dismissed side; clearing.
-   - `ListImporter`: a side matched by hand isn't searched and isn't replaced; on an auto list it is selected by the
-     first grab block whose cost accepts it, or becomes *Wanted*; the other side is searched as usual.
-   - Pages: the buttons show only where they apply; the Search page without a book is unchanged.
+   - `ListImporter`: a side matched by hand isn't searched, isn't replaced and, on an auto list, isn't selected; the
+     other side is searched and selected as usual.
+   - Pages: **Match by hand** shows on *Not found*, *Found*, *Wanted* and *Dismissed* sides only; the Search page without a book is unchanged.
 7. **Docs:** the Lists page in the user guide (matching by hand, from an id and from a search), a line in the list
    steps of `configuration.md`, and the README's Untested list.
+
+## Pull requests
+
+Two, in order:
+
+1. **Matching from a MAM id:** steps 1–4, with their tests and docs. A book can then be matched from a MAM id or a
+   torrent link, found by searching MAM separately.
+2. **Matching from a search:** step 5, with its tests and docs. Without it the Search page is unchanged.
 
 ## Not in this plan
 
