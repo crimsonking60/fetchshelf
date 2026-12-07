@@ -1,0 +1,249 @@
+@page
+@using Fetchshelf.Core.Metadata
+@using Fetchshelf.Web.Pages.Lists
+@model Fetchshelf.Web.Pages.Lists.EditModel
+@{
+    var title = Model.Id is null ? "New Hardcover list" : $"Hardcover list {Model.Form.Name}";
+    ViewData["Title"] = title;
+    var form = Model.Form;
+    var languages = Enum.GetValues<Language>().Select(LanguageNameResolver.DisplayName).Order(StringComparer.OrdinalIgnoreCase).ToList();
+    var inherited = Model.TopLevelLanguages.Count == 0 ? "any language" : string.Join(", ", Model.TopLevelLanguages);
+}
+
+<p><a id="back" href="@Model.BackUrl">@(Model.Id is null ? "Back to the lists" : "Back to the list")</a></p>
+<h2>@(Model.Id is null ? "New Hardcover list" : form.Name)</h2>
+@await Html.PartialAsync("_PageExplanation", "A Hardcover list set on this page works as a [[hardcover_list]] block in config.toml does, without a restart: Save checks it with the configuration's own rules, and its job runs from then on. Each grab block is tried in turn for a book, and the first whose filter takes a torrent decides how it is paid for.")
+
+@functions {
+    private static object? Checked(bool on) => on ? "checked" : null;
+}
+
+<form id="list-form" method="post" class="list-editor" novalidate>
+    @* The first button, so Enter in a box saves rather than adding or removing a grab block. *@
+    <button type="submit" name="op" value="@EditModel.Save" class="visually-hidden" tabindex="-1">Save</button>
+    @if (Model.Error is { } error)
+    {
+        <p id="list-error" class="notice error" role="alert">@error</p>
+    }
+
+    <fieldset>
+        <legend>The list</legend>
+        <p>
+            <label>Name <input type="text" name="Form.Name" value="@form.Name" required /></label>
+            @Field("name")
+        </p>
+        <p>
+            <label><input type="radio" name="Form.Source" value="@HardcoverListForm.FromStatus" checked="@Checked(form.Source != HardcoverListForm.FromList)" /> The books with the reading status</label>
+            <select name="Form.Status" aria-label="Reading status">
+                @foreach (var (value, label) in HardcoverListForm.Statuses)
+                {
+                    <option value="@value" selected="@(value == form.Status)">@label</option>
+                }
+            </select>
+            @Field("status")
+        </p>
+        <p>
+            <label><input type="radio" name="Form.Source" value="@HardcoverListForm.FromList" checked="@Checked(form.Source == HardcoverListForm.FromList)" /> The books on the list</label>
+            <input type="text" name="Form.List" value="@form.List" aria-label="Hardcover list" placeholder="books-to-fetch, @@someone/books-to-fetch or its address" size="40" />
+            @Field("list")
+        </p>
+        <p>
+            <label>
+                Found books are
+                <select name="Form.Mode">
+                    <option value="auto" selected="@(form.Mode != "follow")">selected for download</option>
+                    <option value="follow" selected="@(form.Mode == "follow")">listed, to download by hand</option>
+                </select>
+            </label>
+            @Field("mode")
+            <label>
+                Preferred format
+                <select name="Form.PreferFormat">
+                    <option value="" selected="@string.IsNullOrEmpty(form.PreferFormat)">Both formats</option>
+                    <option value="audio" selected="@(form.PreferFormat == "audio")">Audiobook, else ebook</option>
+                    <option value="ebook" selected="@(form.PreferFormat == "ebook")">Ebook, else audiobook</option>
+                </select>
+            </label>
+            @Field("prefer_format")
+        </p>
+    </fieldset>
+
+    <fieldset>
+        <legend>Downloads</legend>
+        <p>
+            <label>qBittorrent category <input type="text" name="Form.Category" value="@form.Category" placeholder="from the [[tag]] rules" /></label>
+            @Field("category")
+            @if (Model.Clients.Count > 1)
+            {
+                <label>
+                    qBittorrent
+                    <select name="Form.Client">
+                        <option value="" selected="@string.IsNullOrEmpty(form.Client)">From the [[tag]] rules, else the first</option>
+                        @foreach (var client in Model.Clients.Concat(string.IsNullOrEmpty(form.Client) || Model.Clients.Contains(form.Client) ? [] : [form.Client]))
+                        {
+                            <option value="@client" selected="@(client == form.Client)">@client</option>
+                        }
+                    </select>
+                </label>
+            }
+            else if (!string.IsNullOrEmpty(form.Client))
+            {
+                <input type="hidden" name="Form.Client" value="@form.Client" />
+            }
+            @Field("client")
+        </p>
+        <p>
+            <label>Save path <input type="text" name="Form.SavePath" value="@form.SavePath" placeholder="qBittorrent decides" size="40" /></label>
+            @Field("save_path")
+        </p>
+    </fieldset>
+
+    <fieldset>
+        <legend>Schedule and limits</legend>
+        <p>
+            <label>Minutes between runs <input type="number" name="Form.SearchInterval" value="@form.SearchInterval" min="0" placeholder="@Model.TopLevelSearchInterval" /></label>
+            @Field("search_interval")
+            <label><input type="checkbox" name="Form.DryRun" value="true" checked="@Checked(form.DryRun)" /> Dry run: search, but select nothing</label>
+        </p>
+        <p>
+            <label>Unsatisfied slots kept free <input type="number" name="Form.UnsatBuffer" value="@form.UnsatBuffer" min="0" placeholder="unsat_buffer" /></label>
+            @Field("unsat_buffer")
+            <label>Wedges kept <input type="number" name="Form.WedgeBuffer" value="@form.WedgeBuffer" min="0" placeholder="wedge_buffer" /></label>
+            @Field("wedge_buffer")
+            <label>Most waiting to download <input type="number" name="Form.MaxActiveDownloads" value="@form.MaxActiveDownloads" min="1" placeholder="no cap" /></label>
+            @Field("max_active_downloads")
+        </p>
+    </fieldset>
+
+    <h3>Grab blocks</h3>
+    @Field("grab")
+    @for (var g = 0; g < form.Grabs.Count; g++)
+    {
+        var grab = form.Grabs[g];
+        var prefix = $"Form.Grabs[{g}]";
+        <fieldset class="grab-block" id="grab-@(g + 1)">
+            <legend>Grab block @(g + 1)</legend>
+            <p>
+                <label>
+                    Cost
+                    <select name="@(prefix).Cost">
+                        @foreach (var (value, label) in GrabForm.Costs)
+                        {
+                            <option value="@value" selected="@(value == grab.Cost)">@label</option>
+                        }
+                    </select>
+                </label>
+                @Field("cost", g)
+                <button type="submit" name="op" value="@EditModel.RemoveGrab:@g" class="link-button">Remove this grab block</button>
+            </p>
+            <p>
+                Media types:
+                @foreach (var type in Enum.GetValues<MediaType>())
+                {
+                    <label><input type="checkbox" name="@(prefix).MediaTypes" value="@type" checked="@Checked(grab.MediaTypes.Contains(type.ToString()))" /> @System.Text.RegularExpressions.Regex.Replace(type.ToString(), "(?<=[a-z])(?=[A-Z])", " ")</label>
+                }
+                <span class="muted">(none ticked: any)</span>
+                @Field("media_type", g)
+            </p>
+            <div class="grab-categories">
+                Categories:
+                @foreach (var (mainType, label) in new[] { (FilterMainType.Audio, "Audio"), (FilterMainType.Ebook, "Ebook"), (FilterMainType.Musicology, "Musicology"), (FilterMainType.Radio, "Radio") })
+                {
+                    var choice = grab.Categories(mainType);
+                    var name = $"{prefix}.{mainType}";
+                    <details open="@(choice.Mode == CategoryChoice.Picked ? "open" : null)">
+                        <summary>
+                            @label:
+                            <select name="@(name).Mode" aria-label="@label categories">
+                                <option value="@CategoryChoice.All" selected="@(choice.Mode == CategoryChoice.All)">all</option>
+                                <option value="@CategoryChoice.None" selected="@(choice.Mode == CategoryChoice.None)">none</option>
+                                <option value="@CategoryChoice.Picked" selected="@(choice.Mode == CategoryChoice.Picked)">those ticked</option>
+                            </select>
+                        </summary>
+                        <div class="check-columns">
+                            @foreach (var category in CategoryNameResolver.Names(mainType))
+                            {
+                                <label><input type="checkbox" name="@(name).Names" value="@category" checked="@Checked(choice.Names.Contains(category))" /> @category</label>
+                            }
+                        </div>
+                    </details>
+                }
+                @Field("categories", g)
+            </div>
+            <div class="grab-languages">
+                <label><input type="radio" name="@(prefix).LanguagesMode" value="@GrabForm.LanguagesInherited" checked="@Checked(grab.LanguagesMode == GrabForm.LanguagesInherited)" /> Languages as configured (@inherited)</label>
+                <label><input type="radio" name="@(prefix).LanguagesMode" value="@GrabForm.LanguagesAny" checked="@Checked(grab.LanguagesMode == GrabForm.LanguagesAny)" /> Any language</label>
+                <details open="@(grab.LanguagesMode == GrabForm.LanguagesPicked ? "open" : null)">
+                    <summary><label><input type="radio" name="@(prefix).LanguagesMode" value="@GrabForm.LanguagesPicked" checked="@Checked(grab.LanguagesMode == GrabForm.LanguagesPicked)" /> These languages</label></summary>
+                    <div class="check-columns">
+                        @foreach (var language in languages)
+                        {
+                            <label><input type="checkbox" name="@(prefix).Languages" value="@language" checked="@Checked(grab.Languages.Contains(language))" /> @language</label>
+                        }
+                    </div>
+                </details>
+                @Field("languages", g)
+            </div>
+            <p>
+                Flags:
+                @foreach (var (key, label) in GrabForm.FlagNames)
+                {
+                    var value = grab.Flags.GetValueOrDefault(key);
+                    <label>
+                        @label
+                        <select name="@(prefix).Flags[@key]">
+                            <option value="" selected="@(value is not (GrabForm.Required or GrabForm.Forbidden))">either</option>
+                            <option value="@GrabForm.Required" selected="@(value == GrabForm.Required)">required</option>
+                            <option value="@GrabForm.Forbidden" selected="@(value == GrabForm.Forbidden)">not wanted</option>
+                        </select>
+                    </label>
+                }
+                @Field("flags", g)
+            </p>
+            <p>
+                <label>Size from <input type="text" name="@(prefix).MinSize" value="@grab.MinSize" placeholder="such as 50 MiB" size="14" /></label>
+                @Field("min_size", g)
+                <label>to <input type="text" name="@(prefix).MaxSize" value="@grab.MaxSize" placeholder="such as 2 GiB" size="14" /></label>
+                @Field("max_size", g)
+            </p>
+            <p>
+                <label>Uploaded from <input type="date" name="@(prefix).UploadedAfter" value="@grab.UploadedAfter" /></label>
+                @Field("uploaded_after", g)
+                <label>to <input type="date" name="@(prefix).UploadedBefore" value="@grab.UploadedBefore" /></label>
+                @Field("uploaded_before", g)
+            </p>
+            <p>
+                <label>Seeders from <input type="number" name="@(prefix).MinSeeders" value="@grab.MinSeeders" min="0" placeholder="@Model.TopLevelMinSeeders" /></label>
+                <label>to <input type="number" name="@(prefix).MaxSeeders" value="@grab.MaxSeeders" min="0" /></label>
+                @Field("min_seeders", g) @Field("max_seeders", g)
+                <label>Leechers from <input type="number" name="@(prefix).MinLeechers" value="@grab.MinLeechers" min="0" /></label>
+                <label>to <input type="number" name="@(prefix).MaxLeechers" value="@grab.MaxLeechers" min="0" /></label>
+                @Field("min_leechers", g) @Field("max_leechers", g)
+            </p>
+            <p>
+                <label>Snatched from <input type="number" name="@(prefix).MinSnatched" value="@grab.MinSnatched" min="0" /></label>
+                <label>to <input type="number" name="@(prefix).MaxSnatched" value="@grab.MaxSnatched" min="0" /></label>
+                @Field("min_snatched", g) @Field("max_snatched", g)
+                <label>Most authors <input type="number" name="@(prefix).MaxAuthors" value="@grab.MaxAuthors" min="1" /></label>
+                @Field("max_authors", g)
+            </p>
+            <p>
+                <label>Uploaders to leave out <input type="text" name="@(prefix).ExcludeUploader" value="@grab.ExcludeUploader" placeholder="names, separated by commas" size="40" /></label>
+                @Field("exclude_uploader", g)
+            </p>
+        </fieldset>
+    }
+    <p><button type="submit" name="op" value="@EditModel.AddGrab">Add a grab block</button></p>
+
+    <p class="toolbar">
+        <button type="submit" name="op" value="@EditModel.Save" class="primary">Save</button>
+        <a href="@Model.BackUrl">Cancel</a>
+    </p>
+</form>
+
+@{
+    Microsoft.AspNetCore.Html.IHtmlContent? Field(string setting, int? grab = null) =>
+        Model.FieldError(setting, grab) is { } problem
+            ? new Microsoft.AspNetCore.Html.HtmlString($"<span class=\"field-error\" role=\"alert\">{System.Net.WebUtility.HtmlEncode(problem)}</span>")
+            : null;
+}

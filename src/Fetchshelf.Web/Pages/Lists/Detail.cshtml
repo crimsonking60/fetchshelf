@@ -17,6 +17,41 @@
 {
     <p id="list-followed" class="muted">Followed: what the list finds is listed here to download or dismiss, and nothing is selected by itself.</p>
 }
+@if (Model.NotRunProblem is { } notRun)
+{
+    <p id="list-not-run" class="notice error" role="alert">This list, set on the Lists page, isn't run: @notRun</p>
+}
+@if (Model.CopyWaiting)
+{
+    <p id="list-copy-waiting" class="muted">This list has a copy on the Lists page. Once its [[hardcover_list]] block is removed from config.toml and Fetchshelf restarted, it is run from there, with its books.</p>
+}
+@if (Model.Editable || Model.IsPageList || Model.CanCopy || Model.CopyWaiting)
+{
+    <div class="toolbar" id="list-actions">
+        @if (Model.Editable)
+        {
+            <a id="edit-list" asp-page="/Lists/Edit" asp-route-id="@Model.ListId">Edit</a>
+        }
+        @if (Model.IsPageList)
+        {
+            <form method="post" asp-page-handler="Remove" asp-route-id="@Model.ListId" class="inline">
+                <button type="submit" class="danger" data-confirm="Remove the list @Model.ListName, with its books and its job's history? Torrents it selected stay as they are." data-confirm-label="Remove">Remove</button>
+            </form>
+        }
+        @if (Model.CanCopy)
+        {
+            <form method="post" asp-page-handler="Copy" asp-route-id="@Model.ListId" class="inline">
+                <button type="submit" id="copy-list">Copy to the Lists page</button>
+            </form>
+        }
+        @if (Model.CopyWaiting)
+        {
+            <form method="post" asp-page-handler="Remove" asp-route-id="@Model.ListId" class="inline">
+                <button type="submit" data-confirm="Remove the copy of @Model.ListName from the Lists page? The list in config.toml stays as it is." data-confirm-label="Remove the copy">Remove the copy</button>
+            </form>
+        }
+    </div>
+}
 @if (Model.Message is { } message)
 {
     <p id="list-message" class="notice@(Model.MessageIsError ? " error" : "")" role="@(Model.MessageIsError ? "alert" : "status")">@message</p>

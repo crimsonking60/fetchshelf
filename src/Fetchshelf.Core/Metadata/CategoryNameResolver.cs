@@ -15,6 +15,41 @@ public enum FilterMainType
 /// </summary>
 public static class CategoryNameResolver
 {
+    private static readonly string[] SharedNames =
+    [
+        "Action/Adventure", "Art", "Biographical", "Business", "Computer/Internet", "Crafts", "Crime/Thriller", "Fantasy", "Food",
+        "General Fiction", "General Non-fic", "Historical Fiction", "History", "Home/Garden", "Horror", "Humor", "Instructional",
+        "Juvenile", "Language", "Literary Classics", "Math/Science/Tech", "Medical", "Mystery", "Nature", "Philosophy",
+        "Pol/Soc/Relig", "Recreation", "Romance", "Science Fiction", "Self-Help", "Travel/Adventure", "True Crime",
+        "Urban Fantasy", "Western", "Young Adult",
+    ];
+
+    /// <summary>
+    /// The categories of a main type by their names as the configuration reference gives them, alphabetical: what a
+    /// form offers to pick from.
+    /// </summary>
+    public static IReadOnlyList<string> Names(FilterMainType mainType) => mainType switch
+    {
+        FilterMainType.Audio => SharedNames,
+        FilterMainType.Ebook => SharedNames
+            .Concat(["Comics/Graphic Novels", "Illusion/Magic", "Magazines/Newspapers", "Mixed Collections"])
+            .Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+        FilterMainType.Musicology =>
+        [
+            "Guitar/Bass Tabs", "Individual Sheet", "Individual Sheet MP3", "Instructional Book with Video", "Instructional Media - Music",
+            "Lick Library - LTP/Jam With", "Lick Library - Techniques/QL", "Music - Complete Editions", "Music Book", "Music Book MP3",
+            "Sheet Collection", "Sheet Collection MP3",
+        ],
+        FilterMainType.Radio => ["Comedy", "Drama", "Factual/Documentary", "Reading"],
+        _ => throw new ArgumentOutOfRangeException(nameof(mainType)),
+    };
+
+    /// <summary>The name <see cref="Names"/> gives a category written any way the configuration accepts; null for an unknown one.</summary>
+    public static string? CanonicalName(FilterMainType mainType, string name) =>
+        TryResolve(mainType, name, out var category)
+            ? Names(mainType).FirstOrDefault(known => TryResolve(mainType, known, out var other) && other == category)
+            : null;
+
     public static bool TryResolve(FilterMainType mainType, string name, out LegacyCategory category)
     {
         var table = mainType switch

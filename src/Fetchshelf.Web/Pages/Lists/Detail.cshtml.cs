@@ -27,6 +27,7 @@ public class DetailModel(
     FetchshelfDbContext dbContext,
     FetchshelfSettings settings,
     ListCatalog listCatalog,
+    PageListStore pageLists,
     BookCatalogCache catalogCache,
     IJobRegistry jobRegistry,
     FormatPreferenceLists formatPreferenceLists,
@@ -102,15 +103,24 @@ public class DetailModel(
         var list = await dbContext.Lists.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id);
         // A configured list has no stored row until its first real (not dry) run; show it as not read yet.
         var configured = listCatalog.Lists.FirstOrDefault(l => l.ListId == id);
-        if (list is null && configured is null)
+        var pageProblem = listCatalog.Problems.FirstOrDefault(p => p.ListId == id);
+        var pageList = pageProblem is null && configured is not { FromPage: true } ? null : await pageLists.FindAsync(id);
+        if (list is null && configured is null && pageList is null)
         {
             return NotFound();
         }
 
         (ListId, ListName, UpdatedAt) = list is not null
             ? (list.Id, list.Name, list.UpdatedAt)
-            : (id, configured!.DisplayName, (DateTimeOffset?)null);
-        var listType = list?.ListType ?? configured!.ListType;
+            : configured is not null
+            ? (id, configured.DisplayName, (DateTimeOffset?)null)
+            : (id, PageListName(pageList!) ?? id, (DateTimeOffset?)null);
+        var listType = list?.ListType ?? configured?.ListType ?? (pageList!.Kind == PageListBlock.FileList ? "File" : pageList.Kind == PageListBlock.BookmarksList ? ListDefinition.BookmarksListType : "Hardcover");
+        CopyWaiting = pageProblem is { WaitingForFile: true };
+        NotRunProblem = pageProblem is { WaitingForFile: false } ? pageProblem.Problem : null;
+        IsPageList = configured is { FromPage: true } || NotRunProblem is not null;
+        Editable = IsPageList && pageList?.Kind == PageListBlock.HardcoverList;
+        CanCopy = configured is { FromPage: false, Entry: HardcoverListEntry } && !CopyWaiting;
         IsFile = listType == "File";
         IsBookmarks = listType == ListDefinition.BookmarksListType;
         FilePath = configured?.FilePath;
@@ -296,6 +306,58 @@ public class DetailModel(
     }
 
     /// <summary>Has the list's next run search MAM for the book, whenever it was last searched.</summary>
+    /// <summary>Whether the list is set on the Lists page (run or not), so it can be removed there.</summary>
+    public bool IsPageList { get; private set; }
+
+    /// <summary>Whether the list editor takes it: a Hardcover list set on the page.</summary>
+    public bool Editable { get; private set; }
+
+    /// <summary>Why a list set on the page isn't run; null when it is, or isn't set on the page.</summary>
+    public string? NotRunProblem { get; private set; }
+
+    /// <summary>Whether a Hardcover list in config.toml can be copied to the page.</summary>
+    public bool CanCopy { get; private set; }
+
+    /// <summary>Whether the list in config.toml has a copy on the page, waiting for its block to be removed from the file.</summary>
+    public bool CopyWaiting { get; private set; }
+
+    /// <summary><b>Copy to the Lists page</b>: the list's block from config.toml, kept on the page.</summary>
+    public async Task<IActionResult> OnPostCopyAsync(string id, CancellationToken cancellationToken)
+    {
+        id = ListIdOf(id);
+        var copied = await pageLists.CopyFromFileAsync(id, cancellationToken);
+        (Message, MessageIsError) = copied.Saved
+            ? ("Copied to the Lists page. Remove the list's [[hardcover_list]] block from config.toml and restart Fetchshelf; it is then run from the page, with its books.", false)
+            : (copied.Problem, true);
+        return RedirectToPage(new { id });
+    }
+
+    /// <summary><b>Remove</b> a list set on the page, or a copy of a file's list waiting there.</summary>
+    public async Task<IActionResult> OnPostRemoveAsync(string id, CancellationToken cancellationToken)
+    {
+        id = ListIdOf(id);
+        var copy = listCatalog.Problems.Any(p => p.ListId == id && p.WaitingForFile);
+        var name = listCatalog.Lists.FirstOrDefault(l => l.ListId == id && l.FromPage)?.DisplayName
+            ?? (await pageLists.FindAsync(id, cancellationToken) is { } page ? PageListName(page) : null) ?? id;
+        if (await pageLists.RemoveAsync(id, cancellationToken) is { } problem)
+        {
+            (Message, MessageIsError) = (problem, true);
+            return RedirectToPage(new { id });
+        }
+
+        if (copy)
+        {
+            Message = "The copy on the Lists page is removed; the list in config.toml is as it was.";
+            return RedirectToPage(new { id });
+        }
+
+        TempData[nameof(IndexModel.Message)] = $"The list {name} is removed, with its books and its job's history.";
+        return RedirectToPage("/Lists/Index");
+    }
+
+    private static string? PageListName(Data.Entities.PageListEntity page) =>
+        ConfigLoader.TablesOf(page.Toml, page.Kind).FirstOrDefault()?.GetValueOrDefault("name") as string;
+
     public Task<IActionResult> OnPostSearchAgainAsync(string id, string externalId) => ChangeAsync(id, externalId, item => item.LastSearchedAt = null);
 
     private Task<IActionResult> SetDoneAsync(string id, string externalId, DateTimeOffset? doneAt) => ChangeAsync(id, externalId, item =>

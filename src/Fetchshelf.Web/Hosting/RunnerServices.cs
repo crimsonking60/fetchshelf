@@ -104,6 +104,7 @@ public static class RunnerServices
         services.AddSingleton(sp => new ListCatalog(settings, sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<ILogger<ListCatalog>>()));
         services.AddScoped<ListImporter>();
         services.AddScoped<ListService>();
+        services.AddScoped<PageListStore>();
 
         if (settings.Follow is { } followSettings)
         {
