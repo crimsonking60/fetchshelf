@@ -197,8 +197,8 @@ public sealed class GenreFilterPageTests : IDisposable
         // A media type no book shown has stays offered while it is chosen.
         Assert.Equal(["", "Audiobook"], Values(all, "MediaType"));
         Assert.Equal(["", "Audiobook", "Ebook"], Values(ebooks, "MediaType"));
-        // Typing in the box brings the choices back with the books.
-        Assert.Contains("hx-select-oob=\"#books-filters,#books-layout\"", all);
+        // Typing in the box brings the choices back with the books, and the shelf box with their count.
+        Assert.Contains("hx-select-oob=\"#books-filters,#books-layout,#put-on-shelf-area\"", all);
     }
 
     [Fact]

@@ -138,7 +138,7 @@ else if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves)
     <div class="toolbar search-line" id="books-filter-line">
         <input type="text" name="Q" value="@Model.Q" placeholder="@Model.FilterPlaceholder" aria-label="@Model.FilterPlaceholder"
                hx-get="@Url.Page("/Books/Index")" hx-trigger="input changed delay:300ms" hx-include="#books-search"
-               hx-target="#books-results" hx-select="#books-results" hx-select-oob="@(Model.ShowsBooks ? "#books-filters,#books-layout" : null)" hx-swap="outerHTML" hx-push-url="true" />
+               hx-target="#books-results" hx-select="#books-results" hx-select-oob="@(Model.ShowsBooks ? "#books-filters,#books-layout,#put-on-shelf-area" : null)" hx-swap="outerHTML" hx-push-url="true" />
         @if (Model.ShowsBooks)
         {
             @* How the books are shown, remembered in a cookie; the links keep what is shown and its sort. *@
@@ -372,6 +372,8 @@ else if (Model.Books is { } books)
 
 </div>
 
+@* Always there, so the search box's swap brings this along with the books it shows: the count and the filters it posts. *@
+<div id="put-on-shelf-area">
 @if (Model.ShowsBooks && Model.TotalCount > 0)
 {
     @* Every book the view shows, all pages, with its filters: the same address is posted, and the books worked out again. *@
@@ -395,6 +397,7 @@ else if (Model.Books is { } books)
         </form>
     </details>
 }
+</div>
 
 <dialog id="book-dialog" class="hit-dialog" aria-label="Book details">
     <div class="hit-dialog-bar">

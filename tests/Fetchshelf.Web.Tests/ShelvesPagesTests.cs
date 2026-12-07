@@ -239,6 +239,23 @@ public sealed partial class ShelvesPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task PutTheseOnAShelf_ComesAlongWithTheSearchBoxsSwap_SoItCountsTheBooksFound()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config);
+        await SeedBookAsync(fixture, "radch1", "Radch 1", 1);
+        await SeedBookAsync(fixture, "other", "Dune", 2);
+        var client = fixture.CreateClient();
+
+        var all = await client.GetStringAsync("/books");
+        var oob = Regex.Match(all, @"name=""Q""[\s\S]*?hx-select-oob=""([^""]*)""").Groups[1].Value;
+        Assert.Contains("#put-on-shelf-area", oob.Split(','));
+
+        // What the swap takes from the answer to a search: the area, with the found books' count, or empty.
+        Assert.Matches(@"<div id=""put-on-shelf-area"">\s*<details id=""put-on-shelf"">\s*<summary>Put this book on a shelf", await client.GetStringAsync("/books?Q=dune"));
+        Assert.Matches(@"<div id=""put-on-shelf-area"">\s*</div>", await client.GetStringAsync("/books?Q=nothing-matches"));
+    }
+
+    [Fact]
     public async Task ABooksDetails_TickBoxesPutItOnAndOffShelves_AndMakeANewOne()
     {
         using var fixture = new FetchshelfWebAppFixture(Config);
