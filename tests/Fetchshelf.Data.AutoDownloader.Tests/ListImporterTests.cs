@@ -1034,6 +1034,7 @@ public sealed class ListImporterTests : IDisposable
         Assert.Empty(harness.Context.SelectedTorrents);
         var item = Item(harness, 1);
         Assert.Equal((ListItemSideStatus.Found, 11L, harness.Clock.Now), (item.AudioStatus, item.AudioMamId, item.AudioAt));
+        Assert.Equal(100L * 1024 * 1024, item.AudioSizeBytes);
     }
 
     [Fact]
@@ -1059,10 +1060,15 @@ public sealed class ListImporterTests : IDisposable
         await harness.RunAsync(Followed(grab: AudioOnly()));
         var foundAt = harness.Clock.Now;
 
+        // Found before sizes were kept: found again, it has its size.
+        harness.Context.ListItems.Single().AudioSizeBytes = null;
+        harness.Context.SaveChanges();
+
         harness.Clock.Now += TimeSpan.FromDays(1);
         await harness.RunAsync(Followed(grab: AudioOnly()));
         Assert.Equal(2, harness.Searches.Count);
         Assert.Equal((11L, foundAt), (Item(harness, 1).AudioMamId!.Value, Item(harness, 1).AudioAt!.Value));
+        Assert.Equal(100L * 1024 * 1024, Item(harness, 1).AudioSizeBytes);
 
         mamId = 12;
         harness.Clock.Now += TimeSpan.FromDays(1);

@@ -603,7 +603,7 @@ public sealed class ListImporter(
         (item.LastSearchedAt, item.MissingSince) = (_time.GetUtcNow(), null);
         if (taken.Winner is null && tooExpensive is null)
         {
-            SetSide(item, side, ListItemSideStatus.NoGrabBlock, torrent.MamId);
+            SetSide(item, side, ListItemSideStatus.NoGrabBlock, torrent.MamId, torrent.SizeRaw);
             _logger.Log(
                 Detail(), "\"{Title}\": MAM torrent {MamId} doesn't pass any grab block's filter", item.BookTitle, torrent.MamId);
             return (0, true);
@@ -620,7 +620,7 @@ public sealed class ListImporter(
         var format = side == FilterMainType.Audio ? "audiobook" : "ebook";
         if (winner is null && tooExpensive is not null)
         {
-            SetSide(item, side, ListItemSideStatus.Wanted, tooExpensive.Payload.MamId);
+            SetSide(item, side, ListItemSideStatus.Wanted, tooExpensive.Payload.MamId, tooExpensive.Payload.SizeRaw);
             _logger.Log(
                 Detail(), "\"{Title}\": {Format} MAM torrent {MamId} matches, but no grab block's cost accepts it",
                 item.BookTitle, format, tooExpensive.Payload.MamId);
@@ -637,7 +637,7 @@ public sealed class ListImporter(
         if (list.Followed)
         {
             // Listed to be looked at; the Download button selects it, at the cost it has then.
-            SetSide(item, side, ListItemSideStatus.Found, winner.Payload.MamId);
+            SetSide(item, side, ListItemSideStatus.Found, winner.Payload.MamId, winner.Payload.SizeRaw);
             _logger.Log(
                 Detail(), "\"{Title}\": {Format} MAM torrent {MamId} found, to be looked at on the list's page",
                 item.BookTitle, format, winner.Payload.MamId);
@@ -654,7 +654,7 @@ public sealed class ListImporter(
             SelectionOutcome.CostNotFree => ListItemSideStatus.Wanted,
             _ => ListItemSideStatus.NotFound,
         };
-        SetSide(item, side, status, winner.Payload.MamId);
+        SetSide(item, side, status, winner.Payload.MamId, winner.Payload.SizeRaw);
         _logger.Log(
             Detail(), "\"{Title}\": {Format} MAM torrent {MamId}: {Outcome}",
             item.BookTitle, format, winner.Payload.MamId, outcome.Describe(_dryRun));
@@ -800,12 +800,28 @@ public sealed class ListImporter(
         return null;
     }
 
-    private void SetSide(ListItemEntity item, FilterMainType side, string status, long? mamId)
+    /// <param name="item">The book.</param>
+    /// <param name="side">The format.</param>
+    /// <param name="status">Its new status.</param>
+    /// <param name="mamId">The torrent seen for it, if any.</param>
+    /// <param name="sizeText">That torrent's size as MAM gave it, when the run has its listing; else the size is kept for the same torrent.</param>
+    private void SetSide(ListItemEntity item, FilterMainType side, string status, long? mamId, string? sizeText = null)
     {
         var (oldStatus, oldMamId) = side == FilterMainType.Audio ? (item.AudioStatus, item.AudioMamId) : (item.EbookStatus, item.EbookMamId);
+        var oldSize = side == FilterMainType.Audio ? item.AudioSizeBytes : item.EbookSizeBytes;
+        var size = MamSizeParser.ParseOrNull(sizeText) ?? (oldMamId == mamId ? oldSize : null);
+        if (side == FilterMainType.Audio)
+        {
+            item.AudioSizeBytes = size;
+        }
+        else
+        {
+            item.EbookSizeBytes = size;
+        }
+
         if (status == ListItemSideStatus.Found && oldStatus == status && oldMamId == mamId)
         {
-            return; // found again: it keeps the time it was first found
+            return; // found again: it keeps the time it was first found (and has its size, if it hadn't)
         }
 
         var now = _time.GetUtcNow();

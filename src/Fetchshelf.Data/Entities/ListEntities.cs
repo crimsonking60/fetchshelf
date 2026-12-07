@@ -136,11 +136,20 @@ public sealed class ListItemEntity
 
     public DateTimeOffset? AudioAt { get; set; }
 
+    /// <summary>
+    /// The size of the audiobook torrent last seen (<see cref="AudioMamId"/>), from MAM's listing; null when MAM gave none,
+    /// or it was seen before sizes were kept.
+    /// </summary>
+    public long? AudioSizeBytes { get; set; }
+
     public long? EbookMamId { get; set; }
 
     public string? EbookStatus { get; set; }
 
     public DateTimeOffset? EbookAt { get; set; }
+
+    /// <summary>The size of the ebook torrent last seen (<see cref="EbookMamId"/>), as <see cref="AudioSizeBytes"/>.</summary>
+    public long? EbookSizeBytes { get; set; }
 
     /// <summary>
     /// The book's ISBNs and ASINs at the list's service, as a JSON array of <c>BookIdentifiers</c> keys; null when it has

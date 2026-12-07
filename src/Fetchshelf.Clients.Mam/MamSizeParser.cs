@@ -30,4 +30,17 @@ public static partial class MamSizeParser
 
         return (long)(value * multiplier);
     }
+
+    /// <summary>A size MAM gave, in bytes; null when it gave none or one that can't be read, for sizes only shown.</summary>
+    public static long? ParseOrNull(string? sizeText)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(sizeText) ? null : ParseBytes(sizeText);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
 }

@@ -415,7 +415,7 @@ public class ListsPagesTests
     private static ListItemEntity FoundItem(string externalId, string title, int position = 0)
     {
         var item = Item(externalId, title, position);
-        (item.AudioStatus, item.AudioMamId) = (ListItemSideStatus.Found, 11);
+        (item.AudioStatus, item.AudioMamId, item.AudioSizeBytes) = (ListItemSideStatus.Found, 11, 1_288_490_189);
         (item.EbookStatus, item.EbookMamId) = (ListItemSideStatus.Dismissed, 12);
         return item;
     }
@@ -445,7 +445,7 @@ public class ListsPagesTests
 
         Assert.Contains("id=\"list-followed\"", html);
         var audio = html[html.IndexOf("data-side=\"audio\"", StringComparison.Ordinal)..html.IndexOf("data-side=\"ebook\"", StringComparison.Ordinal)];
-        Assert.Contains("Found on MAM", audio);
+        Assert.Contains("Found on MAM, 1.2 GiB", audio);
         Assert.Contains("href=\"/search/11\"", audio);
         Assert.Contains("form=\"bulk-list\" name=\"selectedIds\" value=\"audio:1\"", audio);
         Assert.Contains(">Download</button>", audio);
@@ -453,6 +453,7 @@ public class ListsPagesTests
         Assert.Contains(">Dismiss</button>", audio);
         var ebook = html[html.IndexOf("data-side=\"ebook\"", StringComparison.Ordinal)..];
         Assert.Contains("Dismissed", ebook);
+        Assert.DoesNotContain("Dismissed,", ebook); // its size isn't known
         Assert.Contains("value=\"ebook:1\"", ebook);
         Assert.Contains(">Undo dismiss</button>", ebook);
         Assert.DoesNotContain(">Download</button>", ebook[..ebook.IndexOf("</div>", StringComparison.Ordinal)]);

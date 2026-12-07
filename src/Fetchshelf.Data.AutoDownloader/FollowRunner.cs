@@ -435,17 +435,7 @@ public sealed class FollowRunner(
             follow.DisplayName, candidate.Metadata.Title, candidate.Record.MamId, what);
 
     /// <summary>The torrent's size from MAM's listing; null when MAM gives none or one that can't be read, as it is only shown.</summary>
-    private static long? SizeOf(MamTorrentRecord record)
-    {
-        try
-        {
-            return string.IsNullOrWhiteSpace(record.SizeRaw) ? null : MamSizeParser.ParseBytes(record.SizeRaw);
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
-    }
+    private static long? SizeOf(MamTorrentRecord record) => MamSizeParser.ParseOrNull(record.SizeRaw);
 
     /// <summary>Adds or updates the follow's find for the torrent. In a dry run nothing is kept: the run discards it.</summary>
     private void Record(FollowEntity follow, Candidate candidate, FollowFindStatus status, Dictionary<long, FollowFindEntity> finds, DateTimeOffset now)
