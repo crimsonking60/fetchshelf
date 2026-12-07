@@ -39,7 +39,7 @@ public sealed class PageListStore(
     /// </summary>
     public async Task<PageListSaved> AddAsync(string toml, CancellationToken cancellationToken = default)
     {
-        if (catalog.Check(toml) is { } problem)
+        if ((catalog.Check(toml) ?? await FileProblemAsync(toml, cancellationToken)) is { } problem)
         {
             return PageListSaved.Refused(problem);
         }
@@ -70,7 +70,7 @@ public sealed class PageListStore(
             return PageListSaved.Refused("config.toml has this list too: remove its block from the file and restart Fetchshelf, then change it here.");
         }
 
-        if (catalog.Check(toml, listId) is { } problem)
+        if ((catalog.Check(toml, listId) ?? await FileProblemAsync(toml, cancellationToken)) is { } problem)
         {
             return PageListSaved.Refused(problem);
         }
@@ -193,6 +193,29 @@ public sealed class PageListStore(
         await dbContext.SaveChangesAsync(cancellationToken);
         await catalog.LoadAsync(cancellationToken);
         return new PageListSaved(listId);
+    }
+
+    /// <summary>
+    /// Why a list file's file can't be read, such as when it isn't there; null for a file that can, and for other lists.
+    /// The file may still be put there later for a list in config.toml, but one set on the page is saved with its file at hand.
+    /// </summary>
+    private async Task<string?> FileProblemAsync(string toml, CancellationToken cancellationToken)
+    {
+        if (PageListBlock.KindOf(toml) != PageListBlock.FileList)
+        {
+            return null;
+        }
+
+        var entry = ConfigLoader.LoadWith(settings, [toml]).FileList[^1];
+        try
+        {
+            await FileListSource.ReadTextAsync(entry, cancellationToken);
+            return null;
+        }
+        catch (ListFileException ex)
+        {
+            return $"The 'path' {entry.Path} can't be read: {ex.Message} ({entry.FullPath}).";
+        }
     }
 
     /// <summary>The name of the list's job while a run of it is going; null otherwise.</summary>

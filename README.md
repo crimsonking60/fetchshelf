@@ -66,7 +66,8 @@ setup. If you use one, please report how it went, good or bad (see
 - The audiobook player on the Books page: several files in a row, the speed, and the phone's lock screen controls.
 - An audiobook's quality on the Books page, and the Clean job keeping the higher bitrate of two audiobook copies in one
   format and leaving copies of different lengths.
-- Hardcover lists set on the Lists page: adding, changing and removing one, and copying one from config.toml.
+- Lists set on the Lists page (Hardcover lists, list files and the bookmarks list): adding, changing and removing
+  one, and copying one from config.toml.
 - Renaming a list in config.toml: its job history and queued selections move to the new name, and a renamed
   `[[file_list]]` keeps its books.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been

@@ -15,9 +15,19 @@
 {
     <p class="notice error page-list-problem" role="alert">The list <a asp-page="/Lists/Detail" asp-route-id="@id">@name</a>, set on this page, isn't run: @problem</p>
 }
-@if (Model.CanAddHardcoverList)
+@if (Model.KindsToAdd.Count > 0)
 {
-    <p class="toolbar"><a id="add-hardcover-list" asp-page="/Lists/Edit">Add a Hardcover list</a></p>
+    <p class="toolbar" id="add-list">
+        @foreach (var kind in Model.KindsToAdd)
+        {
+            <a id="add-@kind.Replace('_', '-')" asp-page="/Lists/Edit" asp-route-kind="@kind">@(kind switch
+            {
+                Fetchshelf.Data.Configuration.PageListBlock.FileList => "Add a list file",
+                Fetchshelf.Data.Configuration.PageListBlock.BookmarksList => "Add the bookmarks list",
+                _ => "Add a Hardcover list",
+            })</a>
+        }
+    </p>
 }
 
 @if (Model.ConfiguredLists.Count == 0)

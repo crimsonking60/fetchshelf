@@ -119,8 +119,15 @@ public class DetailModel(
         CopyWaiting = pageProblem is { WaitingForFile: true };
         NotRunProblem = pageProblem is { WaitingForFile: false } ? pageProblem.Problem : null;
         IsPageList = configured is { FromPage: true } || NotRunProblem is not null;
-        Editable = IsPageList && pageList?.Kind == PageListBlock.HardcoverList;
-        CanCopy = configured is { FromPage: false, Entry: HardcoverListEntry } && !CopyWaiting;
+        Editable = IsPageList && pageList is not null;
+        CanCopy = configured is { FromPage: false, Entry: not null } && !CopyWaiting;
+        BlockKind = (configured?.Entry ?? (object?)null) switch
+        {
+            FileListEntry => PageListBlock.FileList,
+            BookmarksListEntry => PageListBlock.BookmarksList,
+            HardcoverListEntry => PageListBlock.HardcoverList,
+            _ => pageList?.Kind ?? PageListBlock.HardcoverList,
+        };
         IsFile = listType == "File";
         IsBookmarks = listType == ListDefinition.BookmarksListType;
         FilePath = configured?.FilePath;
@@ -309,7 +316,10 @@ public class DetailModel(
     /// <summary>Whether the list is set on the Lists page (run or not), so it can be removed there.</summary>
     public bool IsPageList { get; private set; }
 
-    /// <summary>Whether the list editor takes it: a Hardcover list set on the page.</summary>
+    /// <summary>The section of the list's block: `hardcover_list`, `file_list` or `bookmarks_list`.</summary>
+    public string BlockKind { get; private set; } = PageListBlock.HardcoverList;
+
+    /// <summary>Whether the list editor takes it: a list set on the page.</summary>
     public bool Editable { get; private set; }
 
     /// <summary>Why a list set on the page isn't run; null when it is, or isn't set on the page.</summary>
@@ -327,7 +337,7 @@ public class DetailModel(
         id = ListIdOf(id);
         var copied = await pageLists.CopyFromFileAsync(id, cancellationToken);
         (Message, MessageIsError) = copied.Saved
-            ? ("Copied to the Lists page. Remove the list's [[hardcover_list]] block from config.toml and restart Fetchshelf; it is then run from the page, with its books.", false)
+            ? ($"Copied to the Lists page. Remove the list's [[{(await pageLists.FindAsync(id, cancellationToken))?.Kind}]] block from config.toml and restart Fetchshelf; it is then run from the page, with its books.", false)
             : (copied.Problem, true);
         return RedirectToPage(new { id });
     }

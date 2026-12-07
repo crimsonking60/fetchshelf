@@ -2725,21 +2725,25 @@ One row per `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]`: wher
 (*Auto* or *Followed*), how many books it has, how many still miss a format, how many have a format found and
 waiting to be looked at (linked to them), and when it was last read. Lists removed from the configuration are shown below, with what was found for them.
 
-#### Hardcover lists set on the page
+#### Lists set on the page
 
-With [`[hardcover]`](configuration.md#hardcover) set, **Add a Hardcover list** opens the list editor: every setting of a
-[`[[hardcover_list]]`](configuration.md#hardcover_list), and its grab blocks with every part of the
-[shared torrent filter](configuration.md#the-shared-torrent-filter) and the [cost](configuration.md#cost). **Save**
-checks the list with the same rules as config.toml, says what is wrong beside the setting it is about, and the list's
-job runs from then on, without a restart. Such a list shows *set on this page* on the Lists page, and its own page
-has **Edit** and **Remove**. Changing what its books are searched with (the status or list, `prefer_format` or a grab
-block) has them searched again, and its job run, soon; a new list's job first runs half a minute after it is saved, unless its minutes between runs are 0.
-**Remove** takes the list away with its books and its job's history; torrents it selected stay as they are. A list
-whose job is running can't be renamed or removed until the run ends.
+Lists can be set on this page as well as in config.toml: **Add a Hardcover list** (with
+[`[hardcover]`](configuration.md#hardcover) set), **Add a list file**, and **Add the bookmarks list** while there is
+none, in the file or here. Each opens the list editor: every setting of a
+[`[[hardcover_list]]`](configuration.md#hardcover_list), [`[[file_list]]`](configuration.md#file_list) or
+[`[[bookmarks_list]]`](configuration.md#bookmarks_list), and its grab blocks with every part of the
+[shared torrent filter](configuration.md#the-shared-torrent-filter) and the [cost](configuration.md#cost). A list
+file's file must be there when it is saved; a relative path is under config.toml's folder. **Save** checks the list
+with the same rules as config.toml, says what is wrong beside the setting it is about, and the list's job runs from
+then on, without a restart. Such a list shows *set on this page* on the Lists page, and its own page has **Edit** and
+**Remove**. Changing what its books are searched with (the status, list, file or shelf, `prefer_format` or a grab
+block) has them searched again, and its job run, soon; a new list's job first runs half a minute after it is saved,
+unless its minutes between runs are 0. **Remove** takes the list away with its books and its job's history; torrents
+it selected stay as they are. A list whose job is running can't be renamed or removed until the run ends.
 
-A Hardcover list in config.toml has **Copy to the Lists page** on its own page. The copy keeps the list's books, and
-waits: once the list's block is removed from config.toml and Fetchshelf is restarted, the list is run from the page.
-Until then the file's list is the one that runs, and **Remove the copy** takes the copy back.
+A list in config.toml has **Copy to the Lists page** on its own page. The copy keeps the list's books, and waits: once
+the list's block is removed from config.toml and Fetchshelf is restarted, the list is run from the page. Until then
+the file's list is the one that runs, and **Remove the copy** takes the copy back.
 
 A list set on the page that config.toml no longer allows, such as one naming a `client` the file has since dropped,
 isn't run: the Lists page says why, and its own page has **Edit** to put it right. `--check-config` says so too.

@@ -690,8 +690,9 @@ them. Needs
 list per status or Hardcover list, so two blocks reading the same one are refused at startup.
 
 A Hardcover list can also be set on the **Lists** page instead, with the same settings and without a restart; see
-[Hardcover lists set on the page](user-guide.md#hardcover-lists-set-on-the-page). Such a list is kept in the
-database, checked by the same rules as the blocks here, and needs a `name`.
+[Lists set on the page](user-guide.md#lists-set-on-the-page). Such a list is kept in the database, checked by the
+same rules as the blocks here, and needs a `name`. So can a [`[[file_list]]`](#file_list) and the
+[`[[bookmarks_list]]`](#bookmarks_list).
 
 | Setting | Default | Description |
 |---|---|---|
@@ -766,7 +767,7 @@ What each run does:
 
 Repeatable. Reads wanted books from a CSV or text file, such as a Goodreads or StoryGraph export or a list
 typed by hand, and searches MAM for each of them like a [`[[hardcover_list]]`](#hardcover_list). Needs no
-account or API.
+account or API. It can also be set on the **Lists** page; see [Lists set on the page](user-guide.md#lists-set-on-the-page).
 
 | Setting | Default | Description |
 |---|---|---|
@@ -832,7 +833,8 @@ start (a list renamed before this version, which hadn't recorded its file yet, s
 At most one. Shows the torrents bookmarked on MAM on the **Lists** page, with what happened to each, and
 downloads them through its `grab` blocks. A bookmark names a torrent rather than a book, so nothing is searched
 for: each run reads the bookmarks, newest first, and puts each torrent through the `grab` blocks and the usual
-selection rules.
+selection rules. It can also be set on the **Lists** page, while config.toml has none; see
+[Lists set on the page](user-guide.md#lists-set-on-the-page).
 
 | Setting | Default | Description |
 |---|---|---|
