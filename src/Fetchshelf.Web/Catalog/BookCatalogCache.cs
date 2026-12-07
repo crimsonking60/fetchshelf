@@ -10,10 +10,11 @@ namespace Fetchshelf.Web.Catalog;
 /// <summary>
 /// The <see cref="BookCatalog"/>, read from the database at most once a minute and shared by the OPDS feeds and the Books
 /// page. A reader paging through a large library then doesn't have every page re-read 10,000 torrents; a book the Link
-/// job adds shows up within a minute. Works with or without an `[opds]` section. The configured lists' books in the
-/// library are read with it (<see cref="ListShelfReader"/>).
+/// job adds shows up within a minute. Works with or without an `[opds]` section. The lists' books in the library (those
+/// of config.toml and of the Lists page) are read with it (<see cref="ListShelfReader"/>).
 /// </summary>
-public sealed class BookCatalogCache(IServiceScopeFactory scopeFactory, FetchshelfSettings settings, TimeProvider? timeProvider = null) : IBookCatalogSource
+public sealed class BookCatalogCache(
+    IServiceScopeFactory scopeFactory, FetchshelfSettings settings, ListCatalog listCatalog, TimeProvider? timeProvider = null) : IBookCatalogSource
 {
     public static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(1);
 
@@ -48,7 +49,8 @@ public sealed class BookCatalogCache(IServiceScopeFactory scopeFactory, Fetchshe
             using var scope = scopeFactory.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
             var catalog = await new BookCatalogReader(dbContext, settings.Library, settings.Genres, settings.LookedUpDescription).ReadAsync(cancellationToken);
-            var lists = ListDefinition.AllOf(settings).Select(list => (list.ListId, list.DisplayName)).ToList();
+            // The lists set on the Lists page too, under the ids their books are stored with.
+            var lists = listCatalog.Lists.Select(list => (list.ListId, list.DisplayName)).ToList();
             catalog = catalog.WithLists(await new ListShelfReader(dbContext).ReadAsync(lists, catalog, cancellationToken));
             var served = (settings.Opds ?? new OpdsSettings()).ServedLibraryIndexes(settings.Library);
             var read = new Snapshot(catalog, new Lazy<BookCatalog>(() => OpdsCatalog.From(catalog, served)), _time.GetUtcNow());

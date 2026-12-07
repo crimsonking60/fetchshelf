@@ -44,7 +44,9 @@ public sealed class ListServiceTests : IDisposable
 
     /// <param name="preferFormat">The list's `prefer_format`.</param>
     /// <param name="configured">Whether the list is in the configuration.</param>
-    private Harness CreateHarness(FilterMainType? preferFormat = null, bool configured = true)
+    /// <param name="catalog">The lists, when not those of the configuration.</param>
+    /// <param name="listId">The list the book is on.</param>
+    private Harness CreateHarness(FilterMainType? preferFormat = null, bool configured = true, ListCatalog? catalog = null, string listId = ListId)
     {
         var context = SelectionTestSupport.CreateContext(Path.Combine(_root, "test.db"));
         var searches = new List<string>();
@@ -72,10 +74,10 @@ public sealed class ListServiceTests : IDisposable
         };
         var service = new ListService(
             context, mamClient, new MamAccessGate(),
-            new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists), settings);
+            new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists), catalog ?? new ListCatalog(settings));
         context.ListItems.Add(new ListItemEntity
         {
-            ListId = ListId,
+            ListId = listId,
             ExternalId = "1",
             BookTitle = "Dune",
             AuthorsJson = "[\"Frank Herbert\"]",
@@ -168,6 +170,44 @@ public sealed class ListServiceTests : IDisposable
 
         Assert.Equal("The list is no longer configured.", result.Problem);
         Assert.Empty(harness.Searches);
+    }
+
+    [Fact]
+    public async Task Download_FromAListSetOnTheListsPage_SelectsItWithThatListsPlacementAndName()
+    {
+        var configPath = Path.Combine(_root, "config.toml");
+        File.WriteAllText(configPath, """
+            mam_id = ""
+
+            [hardcover]
+            token = "t"
+            """);
+        var catalog = ListCatalog.Of(ConfigLoader.Load(configPath), [new PageListEntity
+        {
+            ListId = "hardcover:list:lantern-books",
+            Kind = PageListBlock.HardcoverList,
+            Toml = """
+                [[hardcover_list]]
+                name = "Lantern"
+                list = "lantern-books"
+                mode = "follow"
+                category = "lantern"
+
+                [[hardcover_list.grab]]
+                cost = "free"
+                """,
+            CreatedAt = DateTimeOffset.UnixEpoch,
+            UpdatedAt = DateTimeOffset.UnixEpoch,
+        }]);
+        var harness = CreateHarness(configured: false, catalog: catalog, listId: "hardcover:list:lantern-books");
+
+        var result = await harness.Service.DownloadAsync("hardcover:list:lantern-books", "1", FilterMainType.Ebook, wedge: false);
+
+        Assert.Null(result.Problem);
+        Assert.True(result.Outcome?.IsSelected());
+        var selected = Assert.Single(harness.Context.SelectedTorrents.AsNoTracking());
+        Assert.Equal((12L, "lantern", "Lantern"), (selected.MamId, selected.Category, selected.GrabberName));
+        Assert.Equal(ListItemSideStatus.Selected, Item(harness).EbookStatus);
     }
 
     [Fact]

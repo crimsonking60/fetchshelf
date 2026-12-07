@@ -13,7 +13,7 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// don't select; a wanted torrent of any list can be downloaded the same way, a wedge spent on it by hand.
 /// </summary>
 public sealed class ListService(
-    FetchshelfDbContext dbContext, MamClient mamClient, MamAccessGate accessGate, SelectionRunner selectionRunner, FetchshelfSettings settings,
+    FetchshelfDbContext dbContext, MamClient mamClient, MamAccessGate accessGate, SelectionRunner selectionRunner, ListCatalog listCatalog,
     TimeProvider? timeProvider = null)
 {
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
@@ -48,7 +48,8 @@ public sealed class ListService(
             return new FindDownloadResult(null, null, $"There is no {Format(side)} to download for it.");
         }
 
-        if (ListDefinition.AllOf(settings).FirstOrDefault(l => l.ListId == listId) is not { } list)
+        // Lists set on the Lists page too, under the id they are stored with.
+        if (listCatalog.Lists.FirstOrDefault(l => l.ListId == listId) is not { } list)
         {
             return new FindDownloadResult(null, null, "The list is no longer configured.");
         }

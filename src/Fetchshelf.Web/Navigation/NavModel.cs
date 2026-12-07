@@ -33,7 +33,10 @@ public sealed record NavSection(string Label, IReadOnlyList<NavEntry> Entries, I
 /// <summary>What the navigation needs to know to decide on its entries and badges; every value is already read.</summary>
 /// <param name="HasAccount">There is a MAM account to read, so the Account page has something to show.</param>
 /// <param name="FollowConfigured">There is a <c>[follow]</c> section.</param>
-/// <param name="ListsConfigured">At least one list (Hardcover, file or bookmarks) is configured.</param>
+/// <param name="ListsConfigured">
+/// At least one list (Hardcover, file or bookmarks) is in config.toml or set on the Lists page, or MAM is set up, so one
+/// can be added there.
+/// </param>
 /// <param name="ErrorCount">Failing jobs and new errors; the Errors badge.</param>
 /// <param name="ErrorDescription">The Errors badge's tooltip.</param>
 /// <param name="FollowCount">Finds waiting to be looked at; the Following badge.</param>
