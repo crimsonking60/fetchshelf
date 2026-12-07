@@ -3,16 +3,22 @@
 @using Fetchshelf.Web.Pages.Lists
 @model Fetchshelf.Web.Pages.Lists.EditModel
 @{
-    var title = Model.Id is null ? "New Hardcover list" : $"Hardcover list {Model.Form.Name}";
-    ViewData["Title"] = title;
     var form = Model.Form;
+    var kindLabel = ListForm.KindLabel(form.Kind);
+    ViewData["Title"] = Model.Id is null ? $"New {kindLabel.ToLowerInvariant()}" : $"{kindLabel} {form.Name}";
+    var explanation = form.Kind switch
+    {
+        Fetchshelf.Data.Configuration.PageListBlock.FileList => "A list file set on this page works as a [[file_list]] block in config.toml does, without a restart: its books are read from the file, a CSV such as a Goodreads or StoryGraph export or a text file of one book a line, and searched on MAM.",
+        Fetchshelf.Data.Configuration.PageListBlock.BookmarksList => "The bookmarks list set on this page works as a [[bookmarks_list]] block in config.toml does, without a restart: the torrents bookmarked on MAM, each taken by the first grab block whose filter allows it.",
+        _ => "A Hardcover list set on this page works as a [[hardcover_list]] block in config.toml does, without a restart: its books are read from Hardcover and searched on MAM.",
+    };
     var languages = Enum.GetValues<Language>().Select(LanguageNameResolver.DisplayName).Order(StringComparer.OrdinalIgnoreCase).ToList();
     var inherited = Model.TopLevelLanguages.Count == 0 ? "any language" : string.Join(", ", Model.TopLevelLanguages);
 }
 
 <p><a id="back" href="@Model.BackUrl">@(Model.Id is null ? "Back to the lists" : "Back to the list")</a></p>
-<h2>@(Model.Id is null ? "New Hardcover list" : form.Name)</h2>
-@await Html.PartialAsync("_PageExplanation", "A Hardcover list set on this page works as a [[hardcover_list]] block in config.toml does, without a restart: Save checks it with the configuration's own rules, and its job runs from then on. Each grab block is tried in turn for a book, and the first whose filter takes a torrent decides how it is paid for.")
+<h2>@(Model.Id is null ? $"New {kindLabel.ToLowerInvariant()}" : form.Name)</h2>
+@await Html.PartialAsync("_PageExplanation", $"{explanation} Save checks it with the configuration's own rules, and its job runs from then on. Each grab block is tried in turn, and the first whose filter takes a torrent decides how it is paid for.")
 
 @functions {
     private static object? Checked(bool on) => on ? "checked" : null;
@@ -32,21 +38,37 @@
             <label>Name <input type="text" name="Form.Name" value="@form.Name" required /></label>
             @Field("name")
         </p>
-        <p>
-            <label><input type="radio" name="Form.Source" value="@HardcoverListForm.FromStatus" checked="@Checked(form.Source != HardcoverListForm.FromList)" /> The books with the reading status</label>
-            <select name="Form.Status" aria-label="Reading status">
-                @foreach (var (value, label) in HardcoverListForm.Statuses)
-                {
-                    <option value="@value" selected="@(value == form.Status)">@label</option>
-                }
-            </select>
-            @Field("status")
-        </p>
-        <p>
-            <label><input type="radio" name="Form.Source" value="@HardcoverListForm.FromList" checked="@Checked(form.Source == HardcoverListForm.FromList)" /> The books on the list</label>
-            <input type="text" name="Form.List" value="@form.List" aria-label="Hardcover list" placeholder="books-to-fetch, @@someone/books-to-fetch or its address" size="40" />
-            @Field("list")
-        </p>
+        @if (form.IsHardcover)
+        {
+            <p>
+                <label><input type="radio" name="Form.Source" value="@ListForm.FromStatus" checked="@Checked(form.Source != ListForm.FromList)" /> The books with the reading status</label>
+                <select name="Form.Status" aria-label="Reading status">
+                    @foreach (var (value, label) in ListForm.Statuses)
+                    {
+                        <option value="@value" selected="@(value == form.Status)">@label</option>
+                    }
+                </select>
+                @Field("status")
+            </p>
+            <p>
+                <label><input type="radio" name="Form.Source" value="@ListForm.FromList" checked="@Checked(form.Source == ListForm.FromList)" /> The books on the list</label>
+                <input type="text" name="Form.List" value="@form.List" aria-label="Hardcover list" placeholder="books-to-fetch, @@someone/books-to-fetch or its address" size="40" />
+                @Field("list")
+            </p>
+        }
+        else if (form.IsFile)
+        {
+            <p>
+                <label>File <input type="text" name="Form.Path" value="@form.Path" placeholder="lists/to-read.csv" size="50" /></label>
+                @Field("path")
+                <br /><span class="muted">As Fetchshelf sees it; a relative path is under @Model.ConfigFolder.</span>
+            </p>
+            <p>
+                <label>Shelf <input type="text" name="Form.Shelf" value="@form.Shelf" placeholder="every row" /></label>
+                @Field("shelf")
+                <span class="muted">Only the rows on this shelf, for a file with a shelf column, such as to-read.</span>
+            </p>
+        }
         <p>
             <label>
                 Found books are
@@ -56,14 +78,17 @@
                 </select>
             </label>
             @Field("mode")
-            <label>
-                Preferred format
-                <select name="Form.PreferFormat">
-                    <option value="" selected="@string.IsNullOrEmpty(form.PreferFormat)">Both formats</option>
-                    <option value="audio" selected="@(form.PreferFormat == "audio")">Audiobook, else ebook</option>
-                    <option value="ebook" selected="@(form.PreferFormat == "ebook")">Ebook, else audiobook</option>
-                </select>
-            </label>
+            @if (!form.IsBookmarks)
+            {
+                <label>
+                    Preferred format
+                    <select name="Form.PreferFormat">
+                        <option value="" selected="@string.IsNullOrEmpty(form.PreferFormat)">Both formats</option>
+                        <option value="audio" selected="@(form.PreferFormat == "audio")">Audiobook, else ebook</option>
+                        <option value="ebook" selected="@(form.PreferFormat == "ebook")">Ebook, else audiobook</option>
+                    </select>
+                </label>
+            }
             @Field("prefer_format")
         </p>
     </fieldset>

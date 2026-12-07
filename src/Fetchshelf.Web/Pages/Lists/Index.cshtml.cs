@@ -27,8 +27,9 @@ public class IndexModel(FetchshelfDbContext dbContext, ListCatalog listCatalog, 
     [TempData]
     public string? Message { get; set; }
 
-    /// <summary>Whether a Hardcover list can be added here: `[hardcover]` has the token.</summary>
-    public bool CanAddHardcoverList => settings.Hardcover is not null;
+    /// <summary>The kinds of list that can be added here (<see cref="EditModel.CanAdd"/>).</summary>
+    public IReadOnlyList<string> KindsToAdd =>
+        PageListBlock.Kinds.Where(kind => EditModel.CanAdd(kind, settings, listCatalog)).ToList();
 
     public IReadOnlyList<ListSummaryViewModel> ConfiguredLists { get; private set; } = [];
 

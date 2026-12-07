@@ -24,15 +24,15 @@ public class ListFormTests
         min_seeders = 0
         """;
 
-    private static HardcoverListForm Read(string toml) =>
-        HardcoverListForm.FromTable(ConfigLoader.TablesOf(toml, PageListBlock.HardcoverList).Single());
+    private static ListForm Read(string toml) =>
+        ListForm.FromTable(PageListBlock.HardcoverList, ConfigLoader.TablesOf(toml, PageListBlock.HardcoverList).Single());
 
     [Fact]
     public void FromTable_ReadsEverySpellingTheFileAccepts_AsTheFormOffersIt()
     {
         var form = Read(HandWritten);
 
-        Assert.Equal(("Lantern", HardcoverListForm.FromStatus, "read"), (form.Name, form.Source, form.Status));
+        Assert.Equal(("Lantern", ListForm.FromStatus, "read"), (form.Name, form.Source, form.Status));
         Assert.Equal("audio", form.PreferFormat);
         Assert.Equal(3, form.MaxActiveDownloads);
         var grab = Assert.Single(form.Grabs);
@@ -69,7 +69,7 @@ public class ListFormTests
     [Fact]
     public void ANewForm_IsAListOfWantToRead_WithOneFreeGrabBlock_AndNothingElse()
     {
-        var toml = TomlBlockWriter.Write(PageListBlock.HardcoverList, new HardcoverListForm { Name = "Lantern" }.ToTable());
+        var toml = TomlBlockWriter.Write(PageListBlock.HardcoverList, new ListForm { Name = "Lantern" }.ToTable());
 
         Assert.Equal("[[hardcover_list]]\nname = \"Lantern\"\nstatus = \"want_to_read\"\n\n[[hardcover_list.grab]]\ncost = \"free\"\n", toml);
     }

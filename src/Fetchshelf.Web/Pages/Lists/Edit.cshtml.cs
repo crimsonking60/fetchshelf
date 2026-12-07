@@ -7,11 +7,11 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace Fetchshelf.Web.Pages.Lists;
 
 /// <summary>
-/// The list editor: adds a Hardcover list on the Lists page, or changes one set there. The form is turned into the
+/// The list editor: adds a Hardcover list, a list file or the bookmarks list on the Lists page, or changes one set there. The form is turned into the
 /// list's block and checked with config.toml as the file's own lists are; a problem is shown beside the setting it is
 /// about when the message names one. Adding or removing a grab block posts the form back unsaved.
 /// </summary>
-public partial class EditModel(PageListStore store, FetchshelfSettings settings) : PageModel
+public partial class EditModel(PageListStore store, ListCatalog listCatalog, FetchshelfSettings settings) : PageModel
 {
     public const string AddGrab = "add-grab";
     public const string RemoveGrab = "remove-grab";
@@ -22,7 +22,7 @@ public partial class EditModel(PageListStore store, FetchshelfSettings settings)
     public string? Id { get; set; }
 
     [BindProperty]
-    public HardcoverListForm Form { get; set; } = new();
+    public ListForm Form { get; set; } = new();
 
     /// <summary>Why the list wasn't saved, when the message names no setting of the form.</summary>
     public string? Error { get; private set; }
@@ -30,7 +30,25 @@ public partial class EditModel(PageListStore store, FetchshelfSettings settings)
     /// <summary>Problems by the setting they are about: <c>client</c>, or <c>grab1.min_size</c> for the first grab block's.</summary>
     public Dictionary<string, string> FieldErrors { get; } = new(StringComparer.Ordinal);
 
-    public bool HardcoverConfigured => settings.Hardcover is not null;
+    /// <summary>The kind a new list is, from <c>?kind=</c>; a list being changed keeps its own.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Kind { get; set; }
+
+    /// <summary>
+    /// Whether a list of <paramref name="kind"/> can be added: a Hardcover list with the `[hardcover]` token, a list file
+    /// always, and the bookmarks list while there is none, in the file or on the page.
+    /// </summary>
+    public static bool CanAdd(string kind, FetchshelfSettings settings, ListCatalog catalog) => kind switch
+    {
+        PageListBlock.HardcoverList => settings.Hardcover is not null,
+        PageListBlock.FileList => true,
+        PageListBlock.BookmarksList => !catalog.Lists.Any(list => list.Entry is BookmarksListEntry)
+            && !catalog.Problems.Any(problem => problem.Kind == PageListBlock.BookmarksList),
+        _ => false,
+    };
+
+    /// <summary>The folder a list file's relative path is under: config.toml's.</summary>
+    public string ConfigFolder => System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(settings.Source?.Path ?? "config.toml")) ?? "";
 
     /// <summary>The `[[qbittorrent]]` names a list can send its downloads to.</summary>
     public IReadOnlyList<string> Clients => settings.QBittorrent.Select(client => client.Name).OfType<string>().ToList();
@@ -49,25 +67,36 @@ public partial class EditModel(PageListStore store, FetchshelfSettings settings)
     {
         if (Id is null)
         {
-            return HardcoverConfigured ? Page() : NotFound();
+            var kind = Kind ?? PageListBlock.HardcoverList;
+            if (!CanAdd(kind, settings, listCatalog))
+            {
+                return NotFound();
+            }
+
+            Form = new ListForm { Kind = kind };
+            return Page();
         }
 
         var page = await store.FindAsync(Id, cancellationToken);
-        if (page is not { Kind: PageListBlock.HardcoverList })
+        if (page is null)
         {
             return NotFound();
         }
 
-        Form = HardcoverListForm.FromTable(ConfigLoader.TablesOf(page.Toml, page.Kind).Single());
+        Form = ListForm.FromTable(page.Kind, ConfigLoader.TablesOf(page.Toml, page.Kind).Single());
         return Page();
     }
 
     public async Task<IActionResult> OnPostAsync(string? op, CancellationToken cancellationToken)
     {
-        if (Id is null ? !HardcoverConfigured : await store.FindAsync(Id, cancellationToken) is null)
+        // The kind is the list's own, or the one asked for, never what the form says.
+        var kind = Id is null ? Kind ?? PageListBlock.HardcoverList : (await store.FindAsync(Id, cancellationToken))?.Kind;
+        if (kind is null || (Id is null && !CanAdd(kind, settings, listCatalog)))
         {
             return NotFound();
         }
+
+        Form.Kind = kind;
 
         // Model binding fills only what was posted: a form posted without blocks has none.
         if (op?.StartsWith(RemoveGrab + ":", StringComparison.Ordinal) == true
@@ -89,7 +118,7 @@ public partial class EditModel(PageListStore store, FetchshelfSettings settings)
             return Page();
         }
 
-        var toml = TomlBlockWriter.Write(PageListBlock.HardcoverList, Form.ToTable());
+        var toml = TomlBlockWriter.Write(kind, Form.ToTable());
         var saved = Id is null ? await store.AddAsync(toml, cancellationToken) : await store.UpdateAsync(Id, toml, cancellationToken);
         if (!saved.Saved)
         {
@@ -133,7 +162,7 @@ public partial class EditModel(PageListStore store, FetchshelfSettings settings)
     ];
 
     private static readonly HashSet<string> KnownSettings = new(GrabSettings
-        .Concat(["name", "status", "list", "mode", "prefer_format", "category", "client", "save_path", "search_interval", "unsat_buffer",
+        .Concat(["name", "status", "list", "path", "shelf", "mode", "prefer_format", "category", "client", "save_path", "search_interval", "unsat_buffer",
             "wedge_buffer", "max_active_downloads", "dry_run", "grab"]), StringComparer.Ordinal);
 
     [GeneratedRegex(@"grab block (\d+)")]

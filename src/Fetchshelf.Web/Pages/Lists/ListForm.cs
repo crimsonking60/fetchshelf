@@ -1,15 +1,40 @@
 using System.Globalization;
 using Fetchshelf.Core.Metadata;
+using Fetchshelf.Data.Configuration;
 
 namespace Fetchshelf.Web.Pages.Lists;
 
 /// <summary>
-/// A <c>[[hardcover_list]]</c> as the list editor's form holds it, with its grab blocks. Turned into the block's table for
-/// <c>TomlBlockWriter</c> with <see cref="ToTable"/>, and read back from one with <see cref="FromTable"/>; what isn't set is
-/// left out, so the block reads as one written by hand would.
+/// A list block as the list editor's form holds it, with its grab blocks: a <c>[[hardcover_list]]</c>,
+/// <c>[[file_list]]</c> or <c>[[bookmarks_list]]</c> (<see cref="Kind"/>), each with its own source settings and the
+/// settings they share. Turned into the block's table for <c>TomlBlockWriter</c> with <see cref="ToTable"/>, and read back
+/// from one with <see cref="FromTable"/>; what isn't set is left out, so the block reads as one written by hand would.
 /// </summary>
-public sealed class HardcoverListForm
+public sealed class ListForm
 {
+    /// <summary>The block's section (<see cref="PageListBlock.Kinds"/>).</summary>
+    public string Kind { get; set; } = PageListBlock.HardcoverList;
+
+    public bool IsHardcover => Kind == PageListBlock.HardcoverList;
+
+    public bool IsFile => Kind == PageListBlock.FileList;
+
+    public bool IsBookmarks => Kind == PageListBlock.BookmarksList;
+
+    /// <summary>What the kind is called on the page: "Hardcover list", "list file" or "bookmarks list".</summary>
+    public static string KindLabel(string kind) => kind switch
+    {
+        PageListBlock.FileList => "List file",
+        PageListBlock.BookmarksList => "Bookmarks list",
+        _ => "Hardcover list",
+    };
+
+    /// <summary>A file list's file; a relative path is under config.toml's folder.</summary>
+    public string? Path { get; set; }
+
+    /// <summary>A file list's shelf, for a file with a shelf column.</summary>
+    public string? Shelf { get; set; }
+
     public const string FromStatus = "status";
     public const string FromList = "list";
 
@@ -62,7 +87,16 @@ public sealed class HardcoverListForm
         {
             ["name"] = Text(Name),
         };
-        if (Source == FromList)
+        if (IsFile)
+        {
+            table["path"] = Text(Path) ?? string.Empty;
+            table["shelf"] = Text(Shelf);
+        }
+        else if (IsBookmarks)
+        {
+            // A bookmark is a torrent: there is nothing to say where the books come from.
+        }
+        else if (Source == FromList)
         {
             table["list"] = Text(List) ?? string.Empty;
         }
@@ -72,7 +106,7 @@ public sealed class HardcoverListForm
         }
 
         table["mode"] = Mode == "follow" ? "follow" : null;
-        table["prefer_format"] = Text(PreferFormat);
+        table["prefer_format"] = IsBookmarks ? null : Text(PreferFormat);
         table["category"] = Text(Category);
         table["client"] = Text(Client);
         table["save_path"] = Text(SavePath);
@@ -85,8 +119,11 @@ public sealed class HardcoverListForm
         return table;
     }
 
-    public static HardcoverListForm FromTable(IReadOnlyDictionary<string, object?> table) => new()
+    public static ListForm FromTable(string kind, IReadOnlyDictionary<string, object?> table) => new()
     {
+        Kind = kind,
+        Path = table.GetValueOrDefault("path") as string,
+        Shelf = table.GetValueOrDefault("shelf") as string,
         Name = table.GetValueOrDefault("name") as string,
         Source = table.GetValueOrDefault("list") is string ? FromList : FromStatus,
         Status = table.GetValueOrDefault("status") as string ?? "want_to_read",
@@ -224,11 +261,11 @@ public sealed class GrabForm
                 _ => null,
             },
             ["flags"] = flags.Count == 0 ? null : flags,
-            ["min_size"] = HardcoverListForm.Text(MinSize),
-            ["max_size"] = HardcoverListForm.Text(MaxSize),
+            ["min_size"] = ListForm.Text(MinSize),
+            ["max_size"] = ListForm.Text(MaxSize),
             ["exclude_uploader"] = uploaders.Length == 0 ? null : uploaders.Select(name => (object?)name).ToList(),
-            ["uploaded_after"] = HardcoverListForm.Text(UploadedAfter),
-            ["uploaded_before"] = HardcoverListForm.Text(UploadedBefore),
+            ["uploaded_after"] = ListForm.Text(UploadedAfter),
+            ["uploaded_before"] = ListForm.Text(UploadedBefore),
             ["min_seeders"] = MinSeeders,
             ["max_seeders"] = MaxSeeders,
             ["min_leechers"] = MinLeechers,
@@ -266,13 +303,13 @@ public sealed class GrabForm
             ExcludeUploader = string.Join(", ", Strings(table.GetValueOrDefault("exclude_uploader"))),
             UploadedAfter = table.GetValueOrDefault("uploaded_after") as string,
             UploadedBefore = table.GetValueOrDefault("uploaded_before") as string,
-            MinSeeders = HardcoverListForm.Long(table.GetValueOrDefault("min_seeders")),
-            MaxSeeders = HardcoverListForm.Long(table.GetValueOrDefault("max_seeders")),
-            MinLeechers = HardcoverListForm.Long(table.GetValueOrDefault("min_leechers")),
-            MaxLeechers = HardcoverListForm.Long(table.GetValueOrDefault("max_leechers")),
-            MinSnatched = HardcoverListForm.Long(table.GetValueOrDefault("min_snatched")),
-            MaxSnatched = HardcoverListForm.Long(table.GetValueOrDefault("max_snatched")),
-            MaxAuthors = HardcoverListForm.Int(table.GetValueOrDefault("max_authors")),
+            MinSeeders = ListForm.Long(table.GetValueOrDefault("min_seeders")),
+            MaxSeeders = ListForm.Long(table.GetValueOrDefault("max_seeders")),
+            MinLeechers = ListForm.Long(table.GetValueOrDefault("min_leechers")),
+            MaxLeechers = ListForm.Long(table.GetValueOrDefault("max_leechers")),
+            MinSnatched = ListForm.Long(table.GetValueOrDefault("min_snatched")),
+            MaxSnatched = ListForm.Long(table.GetValueOrDefault("max_snatched")),
+            MaxAuthors = ListForm.Int(table.GetValueOrDefault("max_authors")),
         };
 
         var categories = table.GetValueOrDefault("categories") as IReadOnlyDictionary<string, object?>;

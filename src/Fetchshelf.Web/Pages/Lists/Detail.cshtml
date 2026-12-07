@@ -23,7 +23,7 @@
 }
 @if (Model.CopyWaiting)
 {
-    <p id="list-copy-waiting" class="muted">This list has a copy on the Lists page. Once its [[hardcover_list]] block is removed from config.toml and Fetchshelf restarted, it is run from there, with its books.</p>
+    <p id="list-copy-waiting" class="muted">This list has a copy on the Lists page. Once its [[@Model.BlockKind]] block is removed from config.toml and Fetchshelf restarted, it is run from there, with its books.</p>
 }
 @if (Model.Editable || Model.IsPageList || Model.CanCopy || Model.CopyWaiting)
 {
