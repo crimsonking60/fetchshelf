@@ -129,9 +129,12 @@ public sealed class PageListsTests : IDisposable
         await jobs.StopAsync(CancellationToken.None);
     }
 
-    private static async Task<FetchshelfWebAppFixture> AppWithPageListsAsync(params PageListEntity[] pageLists)
+    private static Task<FetchshelfWebAppFixture> AppWithPageListsAsync(params PageListEntity[] pageLists) =>
+        AppWithPageListsAsync(Config, pageLists);
+
+    private static async Task<FetchshelfWebAppFixture> AppWithPageListsAsync(string config, params PageListEntity[] pageLists)
     {
-        var fixture = new FetchshelfWebAppFixture(Config);
+        var fixture = new FetchshelfWebAppFixture(config);
         using (var scope = fixture.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
@@ -157,6 +160,23 @@ public sealed class PageListsTests : IDisposable
         Assert.Contains("Lantern", html);
         Assert.Contains("isn't run", html);
         Assert.Contains("Dusk", html);
+    }
+
+    [Fact]
+    public async Task Navigation_WithOnlyAListSetOnTheListsPage_HasTheListsEntry()
+    {
+        const string withoutLists = """
+            mam_id = ""
+            search_interval = 0
+
+            [hardcover]
+            token = "hc-token"
+            """;
+        using var withNone = await AppWithPageListsAsync(withoutLists);
+        using var withPageList = await AppWithPageListsAsync(withoutLists, Page(Block("Lantern")));
+
+        Assert.DoesNotContain("href=\"/Lists\"", await withNone.CreateClient().GetStringAsync("/Books"));
+        Assert.Contains("href=\"/Lists\"", await withPageList.CreateClient().GetStringAsync("/Books"));
     }
 
     [Fact]

@@ -31,7 +31,8 @@ public sealed record ErrorBadge(int FailingJobs, int NewErrors)
 /// memory, so the cost on every page is two counts.
 /// </summary>
 public sealed class MainNavViewComponent(
-    IJobRegistry jobRegistry, FetchshelfDbContext dbContext, TimeProvider timeProvider, FetchshelfSettings settings, LibraryCheckResults libraryCheck)
+    IJobRegistry jobRegistry, FetchshelfDbContext dbContext, TimeProvider timeProvider, FetchshelfSettings settings, LibraryCheckResults libraryCheck,
+    ListCatalog listCatalog)
     : ViewComponent
 {
     /// <summary>How long a new or updated error row keeps the Errors badge lit.</summary>
@@ -54,7 +55,8 @@ public sealed class MainNavViewComponent(
         var model = NavModel.Build(new NavInputs(
             HasAccount: settings.BackgroundJobsEnabled,
             FollowConfigured: settings.Follow is not null,
-            ListsConfigured: settings.HardcoverList.Count > 0 || settings.FileList.Count > 0 || settings.BookmarksList.Count > 0,
+            // With MAM set up, a list can be added on the Lists page even with none yet.
+            ListsConfigured: listCatalog.Lists.Count > 0 || listCatalog.Problems.Count > 0 || settings.BackgroundJobsEnabled,
             ErrorCount: errors.Total,
             ErrorDescription: errors.Description,
             FollowCount: followCount,
