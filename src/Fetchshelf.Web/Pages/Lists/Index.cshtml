@@ -7,14 +7,22 @@
 <h2>Lists</h2>
 @await Html.PartialAsync("_PageExplanation", "This page shows the Hardcover shelves and lists, the list files and the MAM bookmarks Fetchshelf follows. Open one to see what was found on MAM for each of its books.")
 
-@foreach (var (name, problem) in Model.NotRun)
+@if (Model.Message is { } message)
 {
-    <p class="notice error page-list-problem" role="alert">The list @name, set on this page, isn't run: @problem</p>
+    <p id="lists-message" class="notice" role="status">@message</p>
+}
+@foreach (var (id, name, problem) in Model.NotRun)
+{
+    <p class="notice error page-list-problem" role="alert">The list <a asp-page="/Lists/Detail" asp-route-id="@id">@name</a>, set on this page, isn't run: @problem</p>
+}
+@if (Model.CanAddHardcoverList)
+{
+    <p class="toolbar"><a id="add-hardcover-list" asp-page="/Lists/Edit">Add a Hardcover list</a></p>
 }
 
 @if (Model.ConfiguredLists.Count == 0)
 {
-    <p id="no-lists-message" class="empty">No [[hardcover_list]], [[file_list]] or [[bookmarks_list]] entries configured.</p>
+    <p id="no-lists-message" class="empty">No lists yet: add one here, or as a [[hardcover_list]], [[file_list]] or [[bookmarks_list]] block in config.toml.</p>
 }
 else
 {
@@ -25,7 +33,7 @@ else
             {
                 <tr>
                     <td><a asp-page="/Lists/Detail" asp-route-id="@list.Id">@list.Name</a></td>
-                    <td>@list.Source</td>
+                    <td>@list.Source@(list.FromPage ? ", set on this page" : "")</td>
                     <td class="list-mode">@(list.Followed ? "Followed" : "Auto")</td>
                     <td>@list.Books</td>
                     <td>@list.Missing</td>

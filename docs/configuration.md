@@ -689,6 +689,10 @@ them. Needs
 [`[hardcover]`](#hardcover). Each status or list can have only one `[[hardcover_list]]`: Fetchshelf keeps one
 list per status or Hardcover list, so two blocks reading the same one are refused at startup.
 
+A Hardcover list can also be set on the **Lists** page instead, with the same settings and without a restart; see
+[Hardcover lists set on the page](user-guide.md#hardcover-lists-set-on-the-page). Such a list is kept in the
+database, checked by the same rules as the blocks here, and needs a `name`.
+
 | Setting | Default | Description |
 |---|---|---|
 | `name` | unset | Shown in logs, on the Jobs page and on the **Lists** page. Unnamed entries are called `hardcover_list[0]`, `hardcover_list[1]`, ... on the Jobs page. The same rules as for an autograb's [`name`](#the-shared-torrent-filter) apply. Renaming the list keeps its job history and its queued selections, from the next start. |
