@@ -22,6 +22,7 @@ public static class WebServices
         services.AddScoped(sp => new Fetchshelf.Data.Catalog.ShelfStore(sp.GetRequiredService<Fetchshelf.Data.FetchshelfDbContext>(), sp.GetRequiredService<TimeProvider>(),
             settings.Library.Select(Fetchshelf.Data.Catalog.BookCatalogReader.NameOf).ToList(),
             sp.GetRequiredService<ListCatalog>().Lists.Select(list => list.ListId).ToList()));
+        services.AddScoped(sp => new Fetchshelf.Data.Catalog.ReadStatusStore(sp.GetRequiredService<Fetchshelf.Data.FetchshelfDbContext>(), sp.GetRequiredService<TimeProvider>()));
         // Covers read out of the books live next to the database, like the form keys, so they survive a new container.
         services.AddSingleton(sp => new OpdsCoverCache(
             Path.Combine(paths.DataFolder, "covers"), sp.GetRequiredService<ILogger<OpdsCoverCache>>()));

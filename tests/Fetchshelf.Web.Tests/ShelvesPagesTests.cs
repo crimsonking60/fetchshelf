@@ -291,6 +291,57 @@ public sealed partial class ShelvesPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadStatus_IsOffByDefault_WithNoBoxAndNoFilter()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config);
+        await SeedBookAsync(fixture, "justice", "Ancillary Justice", 1);
+        var client = fixture.CreateClient();
+
+        Assert.DoesNotContain("I have read this", await client.GetStringAsync("/books/justice?handler=Partial"));
+        Assert.DoesNotContain("name=\"Read\"", await client.GetStringAsync("/Books"));
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(client, "/books/justice", "Read", ("read", "true"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReadStatus_ABooksBoxMarksItRead_AndTheBooksPageFiltersByIt()
+    {
+        using var fixture = new FetchshelfWebAppFixture("read_status = true\n" + Config);
+        await SeedBookAsync(fixture, "justice", "Ancillary Justice", 2);
+        await SeedBookAsync(fixture, "sword", "Ancillary Sword", 1);
+        var client = fixture.CreateClient();
+
+        Assert.Matches("<input id=\"book-read-box\" type=\"checkbox\" name=\"read\" value=\"true\" onchange", await client.GetStringAsync("/books/justice?handler=Partial"));
+
+        var token = TokenPattern().Match(await client.GetStringAsync("/books/justice")).Groups[1].Value;
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/books/justice?handler=Read")
+        {
+            Content = new FormUrlEncodedContent([new("read", "true"), new("read", "false"), new("__RequestVerificationToken", token)]),
+        };
+        request.Headers.Add("HX-Request", "true");
+        var box = await (await client.SendAsync(request)).Content.ReadAsStringAsync();
+
+        Assert.StartsWith("<div id=\"book-read\">", box.TrimStart());
+        Assert.Contains("value=\"true\" checked=\"checked\"", box);
+        Assert.Contains("checked=\"checked\"", await client.GetStringAsync("/books/justice"));
+
+        var all = await client.GetStringAsync("/Books");
+        Assert.Contains("<option value=\"\">Read and unread</option>", all);
+        Assert.Contains("Ancillary Sword", all);
+        var read = await client.GetStringAsync("/Books?Read=read");
+        Assert.Contains("Ancillary Justice", read);
+        Assert.DoesNotContain("Ancillary Sword", read);
+        Assert.Contains("<option value=\"read\" selected=\"selected\">Read</option>", read);
+        var unread = await client.GetStringAsync("/Books?Read=unread");
+        Assert.Contains("Ancillary Sword", unread);
+        Assert.DoesNotContain("Ancillary Justice", unread);
+
+        // Unticked, the box sends only the hidden false.
+        var back = await PostAsync(client, "/books/justice", "Read", ("read", "false"));
+        Assert.Equal(HttpStatusCode.OK, back.StatusCode);
+        Assert.DoesNotContain("Ancillary Justice", await client.GetStringAsync("/Books?Read=read"));
+    }
+
+    [Fact]
     public async Task Opds_HasTheShelvesWithAnEbook_InTheirOrder()
     {
         using var fixture = new FetchshelfWebAppFixture(Config);

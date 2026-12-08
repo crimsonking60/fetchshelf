@@ -637,6 +637,19 @@ namespace Fetchshelf.Data.Migrations
                     b.ToTable("PageLists");
                 });
 
+            modelBuilder.Entity("Fetchshelf.Data.Entities.ReadBookEntity", b =>
+                {
+                    b.Property<string>("TorrentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ReadAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TorrentId");
+
+                    b.ToTable("ReadBooks");
+                });
+
             modelBuilder.Entity("Fetchshelf.Data.Entities.SelectedTorrentEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -1035,6 +1048,15 @@ namespace Fetchshelf.Data.Migrations
                     b.HasOne("Fetchshelf.Data.Entities.FollowEntity", null)
                         .WithMany()
                         .HasForeignKey("FollowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Fetchshelf.Data.Entities.ReadBookEntity", b =>
+                {
+                    b.HasOne("Fetchshelf.Data.Entities.TorrentEntity", null)
+                        .WithOne()
+                        .HasForeignKey("Fetchshelf.Data.Entities.ReadBookEntity", "TorrentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

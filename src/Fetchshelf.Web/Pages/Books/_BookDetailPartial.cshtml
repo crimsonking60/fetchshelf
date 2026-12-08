@@ -49,6 +49,10 @@
         }
         <p><span class="label">Library</span><span class="value">@Model.LibraryName</span></p>
         <p><span class="label">Added</span><span class="value"><local-time value="book.AddedAt" date /></span></p>
+        @if (Model.ReadStatusOn)
+        {
+            @await Html.PartialAsync("_BookRead", Model)
+        }
         @await Html.PartialAsync("_BookShelves", Model)
     </div>
 </div>

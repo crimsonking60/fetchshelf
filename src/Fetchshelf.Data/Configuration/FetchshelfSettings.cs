@@ -123,6 +123,9 @@ public sealed class FetchshelfSettings
     /// </summary>
     public bool Genres { get; set; }
 
+    /// <summary>`read_status`: a book's details can say it has been read, and the Books page filters by it. Off by default.</summary>
+    public bool ReadStatus { get; set; }
+
     /// <summary>`metrics`: serve Prometheus's `/metrics`.</summary>
     public bool Metrics { get; set; }
 

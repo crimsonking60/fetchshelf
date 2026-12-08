@@ -123,6 +123,14 @@ else if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves)
                     <option value="@value" selected="@(string.Equals(Model.MediaType, value, StringComparison.OrdinalIgnoreCase))">@label</option>
                 }
             </select>
+            @if (Model.ReadStatusOn)
+            {
+                <select name="Read" aria-label="Read or not" onchange="this.form.requestSubmit()">
+                    <option value="">Read and unread</option>
+                    <option value="@IndexModel.ReadOnly" selected="@(Model.Read == IndexModel.ReadOnly)">Read</option>
+                    <option value="@IndexModel.UnreadOnly" selected="@(Model.Read == IndexModel.UnreadOnly)">Unread</option>
+                </select>
+            }
             @if (Model.GenresOn)
             {
                 <select name="Genre" aria-label="Genre" onchange="this.form.requestSubmit()">

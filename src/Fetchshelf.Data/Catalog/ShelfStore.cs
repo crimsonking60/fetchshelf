@@ -111,7 +111,7 @@ public sealed class ShelfStore(
         var known = libraryNames?.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var items = (await dbContext.ShelfItems.AsNoTracking().ToListAsync(cancellationToken)).ToLookup(item => item.ShelfId);
-        var replacedBy = await ReplacementsAsync(items.SelectMany(group => group).Select(item => item.TorrentId).Distinct().ToList(), cancellationToken);
+        var replacedBy = await Replacements.ReadAsync(dbContext, items.SelectMany(group => group).Select(item => item.TorrentId).Distinct().ToList(), cancellationToken);
         return new ShelvesData(
             shelves.OrderBy(s => s.Position).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(s => ToData(s, items[s.Id].Select(i => new ShelfItem(i.TorrentId, i.AddedAt)).ToList()))
@@ -139,28 +139,6 @@ public sealed class ShelfStore(
         {
             return new ShelfData(shelf.Id, shelf.Name, shelf.Sort, shelf.Position, [], ShelfKind.Magic, RulesError: ex.Message, InAudiobookshelf: shelf.InAudiobookshelf);
         }
-    }
-
-    /// <summary>The replacement chains from these records, as far as <see cref="ShelfResolver.MaxReplacements"/> steps.</summary>
-    private async Task<Dictionary<string, string>> ReplacementsAsync(List<string> ids, CancellationToken cancellationToken)
-    {
-        var replacedBy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var toRead = ids;
-        for (var step = 0; step < ShelfResolver.MaxReplacements && toRead.Count > 0; step++)
-        {
-            var next = await dbContext.Torrents.AsNoTracking()
-                .Where(t => toRead.Contains(t.Id) && t.ReplacedWithTorrentId != null)
-                .Select(t => new { t.Id, t.ReplacedWithTorrentId })
-                .ToListAsync(cancellationToken);
-            foreach (var torrent in next)
-            {
-                replacedBy[torrent.Id] = torrent.ReplacedWithTorrentId!;
-            }
-
-            toRead = next.Select(t => t.ReplacedWithTorrentId!).Where(id => !replacedBy.ContainsKey(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        }
-
-        return replacedBy;
     }
 
     /// <summary>Makes a shelf, last in the order. Throws <see cref="ShelfNameException"/> for an empty, too long or taken name.</summary>

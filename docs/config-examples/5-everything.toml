@@ -56,6 +56,7 @@ description = "lookup" # the looked-up description in metadata files, Audiobooks
                        # when none was found; "mam", the default, always MAM's
 metrics = false       # serve Prometheus metrics at /metrics
 genres = true         # MAM's genres and fiction/nonfiction: libraries by genre, and genre filters on the pages; default false
+read_status = true    # "I have read this" on a book's details, and a Read filter on the Books page; default false
 
 database_wal = true # SQLite write-ahead log, for a responsive UI during long jobs. Default false;
                     # only turn it on if the database is on a local disk, not a network share (NFS/SMB)

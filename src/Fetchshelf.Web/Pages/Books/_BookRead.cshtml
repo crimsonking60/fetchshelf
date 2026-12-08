@@ -1,0 +1,16 @@
+@model Fetchshelf.Web.Pages.Books.DetailModel
+@* Whether the book has been read: ticking or unticking saves at once, in place (htmx); without scripts, the button saves. *@
+@{
+    var action = Url.Page("/Books/Detail", "Read", new { id = Model.Book!.Id });
+}
+<div id="book-read">
+    <p><span class="label">Read</span><span class="value">
+        <form method="post" action="@action" hx-post="@action" hx-target="#book-read" hx-swap="outerHTML" class="book-read-form">
+            @Html.AntiForgeryToken()
+            @* An unticked box sends nothing, so the hidden false after it stands then. *@
+            <label><input id="book-read-box" type="checkbox" name="read" value="true" checked="@Model.IsRead" onchange="this.form.requestSubmit()" /> I have read this</label>
+            <input type="hidden" name="read" value="false" />
+            <noscript><button type="submit">Save</button></noscript>
+        </form>
+    </span></p>
+</div>
