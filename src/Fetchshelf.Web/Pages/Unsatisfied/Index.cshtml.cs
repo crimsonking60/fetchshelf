@@ -103,5 +103,6 @@ public class IndexModel(
     {
         row.Satisfied == 0 ? null : $"{row.Satisfied} satisfied",
         row.PastThePeriod == 0 ? null : $"{row.PastThePeriod} past the period",
+        row.Unexplained == 0 ? null : $"{row.Unexplained} that qBittorrent's numbers don't explain, past the period by now at the latest",
     }.OfType<string>());
 }

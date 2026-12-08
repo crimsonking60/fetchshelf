@@ -1814,7 +1814,8 @@ Where it shows:
   torrents in qBittorrent with MAM as their tracker as qBittorrent's numbers say they are satisfied, or past their
   period, up to and including the first hour the count is at 0. MAM updates its count some time after a torrent is
   satisfied, and counts torrents qBittorrent doesn't have, so the count may not get to 0: the table then stops at its
-  last change (four weeks ahead at the most).
+  last change (four weeks ahead at the most), and ends with a row at 0 when the period of everything MAM counted has
+  ended (when MAM was read, plus the period), as none can be left by then.
 
   A torrent seeding now is taken to keep seeding until it is satisfied; one not seeding stays unsatisfied until its
   period ends. A count lower than the row before is highlighted, and pointing at it says how many were satisfied, or

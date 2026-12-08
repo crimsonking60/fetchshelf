@@ -8,10 +8,14 @@ public sealed record SeedingSnapshot(SeedingState State, TimeSpan Seeded, DateTi
 /// <param name="Unsatisfied">Torrents that look unsatisfied at <paramref name="At"/>.</param>
 /// <param name="Satisfied">Torrents satisfied since the row before.</param>
 /// <param name="PastThePeriod">Torrents whose period ended since the row before without enough seeding.</param>
-public sealed record BurndownRow(DateTimeOffset At, int Unsatisfied, int Satisfied, int PastThePeriod)
+/// <param name="Unexplained">
+/// Torrents MAM counts that qBittorrent's numbers don't explain, out of the count by this row at the latest, as their
+/// period has ended (the last row of <see cref="UnsatisfiedBurndown.ProjectFromReported"/>).
+/// </param>
+public sealed record BurndownRow(DateTimeOffset At, int Unsatisfied, int Satisfied, int PastThePeriod, int Unexplained = 0)
 {
     /// <summary>Fewer torrents look unsatisfied than in the row before.</summary>
-    public bool Fewer => Satisfied + PastThePeriod > 0;
+    public bool Fewer => Satisfied + PastThePeriod + Unexplained > 0;
 }
 
 /// <summary>
@@ -72,6 +76,8 @@ public static class UnsatisfiedBurndown
     /// (<paramref name="reportedAt"/>, to the minute, with <paramref name="reported"/> itself), then one each hour after,
     /// up to and including the first at 0. A count that doesn't get to 0 (MAM counts torrents qBittorrent doesn't have)
     /// stops at its last change, after which it stays as it is, and at <see cref="LongestProjection"/> at the latest.
+    /// It then ends with a row at 0 when the period of everything MAM counted has ended: MAM read plus the period, or an
+    /// hour after the row before when that is later.
     /// </summary>
     /// <param name="torrents">Every MAM torrent in qBittorrent, satisfied ones included.</param>
     public static IReadOnlyList<BurndownRow> ProjectFromReported(
@@ -87,7 +93,15 @@ public static class UnsatisfiedBurndown
         var firstAtZero = rows.FindIndex(row => row.Unsatisfied == 0);
         var lastChange = rows.FindLastIndex(row => row.Fewer);
         var last = firstAtZero >= 0 ? firstAtZero : capped ? rows.Count - 1 : Math.Max(lastChange, 0);
-        return rows.Take(last + 1).ToList();
+        rows = rows.Take(last + 1).ToList();
+        if (rows[^1] is { Unsatisfied: > 0 } rest)
+        {
+            // Whatever MAM counted when it was read was snatched before then, so its period ends by this row.
+            var at = start + requirement.Period;
+            rows.Add(new BurndownRow(at > rest.At ? at : rest.At.AddHours(1), 0, 0, 0, rest.Unsatisfied));
+        }
+
+        return rows;
     }
 
     /// <param name="count">The row's count, from how many of <paramref name="ends"/> still look unsatisfied then.</param>

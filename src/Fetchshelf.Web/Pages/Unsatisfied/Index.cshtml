@@ -7,7 +7,7 @@
 }
 
 <h2>Unsatisfied burndown</h2>
-@await Html.PartialAsync("_PageExplanation", "How many torrents MAM will count as unsatisfied, hour by hour until none are. It starts from MAM's own count as last read, and takes off each torrent qBittorrent's numbers say is satisfied since, or past its seeding period. A torrent seeding now is taken to keep seeding until it is satisfied; one not seeding stays unsatisfied until its period ends, when MAM likely counts it as a hit-and-run. MAM updates its count some time after a torrent is satisfied, and counts torrents qBittorrent doesn't have, so the projection may not reach 0 when it should; it then stops where it no longer changes. A highlighted count is lower than the row before; pointing at it says why. It is an estimate; MAM's own count is what matters.")
+@await Html.PartialAsync("_PageExplanation", "How many torrents MAM will count as unsatisfied, hour by hour until none are. It starts from MAM's own count as last read, and takes off each torrent qBittorrent's numbers say is satisfied since, or past its seeding period. A torrent seeding now is taken to keep seeding until it is satisfied; one not seeding stays unsatisfied until its period ends, when MAM likely counts it as a hit-and-run. MAM updates its count some time after a torrent is satisfied, and counts torrents qBittorrent doesn't have, so the projection may not reach 0 when it should; it then stops where it no longer changes, and a last row at 0 shows when the period of everything MAM counted has ended, by which time none are left at the latest. A highlighted count is lower than the row before; pointing at it says why. It is an estimate; MAM's own count is what matters.")
 
 @await Html.PartialAsync("_SeedingEstimate", Model.Estimate)
 

@@ -148,8 +148,20 @@ public sealed class UnsatisfiedBurndownTests
         // MAM counts 10, of which qBittorrent has one, seeding with 3 hours to go.
         var rows = UnsatisfiedBurndown.ProjectFromReported(10, Now, [Torrent(SeedingState.SeedingUnsatisfied, 69)], Requirement);
 
-        Assert.Equal([10, 10, 10, 9], rows.Select(row => row.Unsatisfied));
-        Assert.True(rows[^1].Fewer);
+        Assert.Equal([10, 10, 10, 9, 0], rows.Select(row => row.Unsatisfied));
+        Assert.True(rows[^2].Fewer);
+    }
+
+    [Fact]
+    public void ProjectFromReported_ACountThatDoesntGetToZero_EndsAtZeroWhenThePeriodSinceMamWasReadEnds()
+    {
+        var readAt = Now.AddMinutes(-45).AddSeconds(20);
+        var rows = UnsatisfiedBurndown.ProjectFromReported(10, readAt, [Torrent(SeedingState.SeedingUnsatisfied, 69)], Requirement);
+
+        var last = rows[^1];
+        Assert.Equal(UnsatisfiedBurndown.ToTheMinute(readAt) + Requirement.Period, last.At);
+        Assert.Equal((0, 0, 0, 9), (last.Unsatisfied, last.Satisfied, last.PastThePeriod, last.Unexplained));
+        Assert.True(last.Fewer);
     }
 
     [Fact]
@@ -159,8 +171,9 @@ public sealed class UnsatisfiedBurndownTests
         var rows = UnsatisfiedBurndown.ProjectFromReported(
             5, Now, [Torrent(SeedingState.NotSeedingUnsatisfied, 1, daysAgo: 1)], new SeedingRequirement(72, 30));
 
-        Assert.Equal(Now.Add(UnsatisfiedBurndown.LongestProjection), rows[^1].At);
-        Assert.All(rows, row => Assert.Equal(5, row.Unsatisfied));
+        Assert.Equal(Now.Add(UnsatisfiedBurndown.LongestProjection), rows[^2].At);
+        Assert.All(rows.SkipLast(1), row => Assert.Equal(5, row.Unsatisfied));
+        Assert.Equal((Now.Add(Requirement.Period), 0), (rows[^1].At, rows[^1].Unsatisfied));
     }
 
     [Fact]

@@ -123,7 +123,7 @@ public sealed class SeedingPagesTests
     }
 
     [Fact]
-    public async Task BurndownPage_ProjectsMamsCount_HourByHourFromItsRead_UntilItNoLongerChanges()
+    public async Task BurndownPage_ProjectsMamsCount_HourByHourFromItsRead_UntilItNoLongerChanges_ThenAtZero()
     {
         var added = DateTimeOffset.UtcNow.AddDays(-5).ToUnixTimeSeconds();
         List<QBittorrentTorrent> inClient =
@@ -168,13 +168,16 @@ public sealed class SeedingPagesTests
         // From MAM's own count when it was read; 12 of its 14 are torrents qBittorrent doesn't have, so it never gets to 0.
         Assert.Equal("14", rows[0].Groups[4].Value);
         var fewer = rows.Where(row => row.Groups[1].Success).ToList();
-        Assert.Equal(2, fewer.Count);
+        Assert.Equal(3, fewer.Count);
         // The seeding torrent is satisfied in about 10 hours; the stopped one leaves the count when its period ends,
-        // and the table stops there, as nothing changes after it.
+        // and the table stops there, as nothing changes after it, but for a last row at 0.
         Assert.Equal(("1 satisfied", "13"), (fewer[0].Groups[3].Value, fewer[0].Groups[4].Value));
         Assert.InRange(rows.IndexOf(fewer[0]), 10, 11);
         Assert.Equal(("1 past the period", "12"), (fewer[1].Groups[3].Value, fewer[1].Groups[4].Value));
-        Assert.Same(fewer[1], rows[^1]);
+        Assert.Same(fewer[1], rows[^2]);
+        Assert.Equal(("12 that qBittorrent&#x27;s numbers don&#x27;t explain, past the period by now at the latest", "0"),
+            (fewer[2].Groups[3].Value, fewer[2].Groups[4].Value));
+        Assert.Same(fewer[2], rows[^1]);
         Assert.Contains("Unsats burndown</a>", await client.GetStringAsync("/Statistics"));
     }
 
