@@ -68,6 +68,7 @@ setup. If you use one, please report how it went, good or bad (see
   format and leaving copies of different lengths.
 - Lists set on the Lists page (Hardcover lists, list files and the bookmarks list): adding, changing and removing
   one, and copying one from config.toml.
+- The size of a list's torrent found on MAM, on the list's page.
 - The Queue page's numbers above the table, and its media type and size columns.
 - Renaming a list in config.toml: its job history and queued selections move to the new name, and a renamed
   `[[file_list]]` keeps its books.

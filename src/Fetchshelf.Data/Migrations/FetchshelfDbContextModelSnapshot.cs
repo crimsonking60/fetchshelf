@@ -487,6 +487,9 @@ namespace Fetchshelf.Data.Migrations
                     b.Property<long?>("AudioMamId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long?>("AudioSizeBytes")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("AudioStatus")
                         .HasColumnType("TEXT");
 
@@ -511,6 +514,9 @@ namespace Fetchshelf.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<long?>("EbookMamId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("EbookSizeBytes")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("EbookStatus")

@@ -1483,7 +1483,8 @@ cost = "ratio"
 ```
 
 The list is read and searched as before, but nothing is selected: each match is listed on the list's page as
-*Found on MAM*, with **Download**, **Wedge download** and **Dismiss**. **Download** asks MAM for the torrent again, so
+*Found on MAM* with the torrent's size (*Found on MAM, 1.2 GiB*), to help choose between **Download** and **Wedge
+download**, and with **Dismiss**. **Download** asks MAM for the torrent again, so
 the cost is today's, and selects it as the list would, with its category and buffers; **Dismiss** puts the format
 aside for good, and **Undo dismiss** brings it back. The `grab` blocks still decide which torrents count as the
 book: a match no block's `cost` accepts is still *On MAM, but it costs more than the list's grab blocks allow*, and
