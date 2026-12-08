@@ -3214,6 +3214,12 @@ The job's *last result* on the **Jobs** page, and the log, say why:
 - *Hardcover's rate limit is used up*: Hardcover allows a limited number of requests a day. Run the list
   less often with `search_interval`.
 
+- *Hardcover answered 503 Service Unavailable*, *Connection refused (api.hardcover.app:443)* or *Resource temporarily
+  unavailable (api.hardcover.app:443)*: Hardcover, or the way to it, was down for a moment. Each request is tried
+  twice more, 5 and 20 seconds later, before the run fails; the next run tries again. *Resource temporarily
+  unavailable* means the name `api.hardcover.app` couldn't be looked up: when it also shows for other sites (MAM,
+  Open Library) in the log, the DNS server the machine or container uses is the one to look at.
+
 When Hardcover can't be reached, the run fails before it asks MAM anything, so the other jobs carry on as
 usual.
 

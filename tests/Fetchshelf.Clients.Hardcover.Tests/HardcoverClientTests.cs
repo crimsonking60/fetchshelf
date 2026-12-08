@@ -270,15 +270,125 @@ public sealed class HardcoverClientTests
         Assert.Contains("field 'book_series' not found", ex.Message);
     }
 
+    private const string MeJson = """{ "data": { "me": [ { "id": 1, "username": "reader" } ] } }""";
+
     [Fact]
-    public async Task ServerError_IsReportedWithItsStatus()
+    public async Task ServerError_ThatLasts_IsReportedWithItsStatus_AfterTwoMoreTries()
     {
-        var client = CreateClient(_ => Json("""{ "error": "Service temporarily unavailable" }""", HttpStatusCode.ServiceUnavailable));
+        var delays = new List<TimeSpan>();
+        var calls = 0;
+        var client = CreateClient(_ =>
+        {
+            calls++;
+            return Json("""{ "error": "Service temporarily unavailable" }""", HttpStatusCode.ServiceUnavailable);
+        }, delays: delays);
 
         var ex = await Assert.ThrowsAsync<HardcoverException>(() => client.GetMeAsync());
 
         Assert.Contains("503", ex.Message);
         Assert.Contains("Service temporarily unavailable", ex.Message);
+        Assert.Equal(3, calls);
+        Assert.Equal(HardcoverClient.TransientRetryDelays, delays);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    public async Task ServerError_ThatPasses_IsAskedAgain(HttpStatusCode status)
+    {
+        var delays = new List<TimeSpan>();
+        var calls = 0;
+        var client = CreateClient(_ => calls++ == 0 ? Json("{}", status) : Json(MeJson), delays: delays);
+
+        var me = await client.GetMeAsync();
+
+        Assert.Equal(1, me.Id);
+        Assert.Equal([HardcoverClient.TransientRetryDelays[0]], delays);
+    }
+
+    [Fact]
+    public async Task OtherServerErrors_AreNotAskedAgain()
+    {
+        var calls = 0;
+        var client = CreateClient(_ =>
+        {
+            calls++;
+            return Json("{}", HttpStatusCode.InternalServerError);
+        });
+
+        await Assert.ThrowsAsync<HardcoverException>(() => client.GetMeAsync());
+
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task NoConnection_ThatPasses_IsAskedAgain()
+    {
+        var delays = new List<TimeSpan>();
+        var calls = 0;
+        var client = CreateClient(_ => ++calls switch
+        {
+            1 => throw new HttpRequestException("Resource temporarily unavailable (hardcover.test:443)"),
+            2 => throw new HttpRequestException("Connection refused (hardcover.test:443)"),
+            _ => Json(MeJson),
+        }, delays: delays);
+
+        var me = await client.GetMeAsync();
+
+        Assert.Equal(1, me.Id);
+        Assert.Equal(HardcoverClient.TransientRetryDelays, delays);
+    }
+
+    [Fact]
+    public async Task NoConnection_ThatLasts_FailsAfterThreeTries()
+    {
+        var calls = 0;
+        var client = CreateClient(_ =>
+        {
+            calls++;
+            throw new HttpRequestException("Connection refused (hardcover.test:443)");
+        });
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetMeAsync());
+
+        Assert.Contains("Connection refused", ex.Message);
+        Assert.Equal(3, calls);
+    }
+
+    [Fact]
+    public async Task Cancelled_IsNotAskedAgain()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var calls = 0;
+        var client = CreateClient(_ =>
+        {
+            calls++;
+            cancellation.Cancel();
+            throw new TaskCanceledException();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetMeAsync(cancellation.Token));
+
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task RateLimited_ThenAServerError_StillHasItsTwoRetries()
+    {
+        var delays = new List<TimeSpan>();
+        var calls = 0;
+        var client = CreateClient(_ => ++calls switch
+        {
+            1 => Json("{}", HttpStatusCode.TooManyRequests),
+            2 or 3 => Json("{}", HttpStatusCode.ServiceUnavailable),
+            _ => Json(MeJson),
+        }, delays: delays);
+
+        var me = await client.GetMeAsync();
+
+        Assert.Equal(1, me.Id);
+        Assert.Equal([TimeSpan.FromSeconds(60), .. HardcoverClient.TransientRetryDelays], delays);
     }
 
     [Fact]
