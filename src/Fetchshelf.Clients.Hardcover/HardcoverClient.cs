@@ -18,6 +18,12 @@ public sealed class HardcoverClient
     /// <summary>The longest <c>Retry-After</c> worth waiting for before giving up on a rate-limited request.</summary>
     private static readonly TimeSpan MaxRetryAfter = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// The waits before asking again after a failure that tends to pass: no connection (a name that didn't resolve, a
+    /// refused or dropped connection, no answer in time) or a 502, 503 or 504. Two more tries, then the error stands.
+    /// </summary>
+    public static readonly IReadOnlyList<TimeSpan> TransientRetryDelays = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(20)];
+
     private const string EditionIdentifiers = "isbn_10 isbn_13 asin";
 
     // The editions read for their ISBNs and ASINs are the 20 most read ones: that keeps a page of 100 books at 2,000
@@ -455,28 +461,61 @@ public sealed class HardcoverClient
     private static string? StringOrNull(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    /// <summary>Runs one query and returns its <c>data</c>, after waiting once for a rate limit to pass.</summary>
+    /// <summary>
+    /// Runs one query and returns its <c>data</c>, after waiting once for a rate limit to pass, and up to twice for a
+    /// failure that tends to pass (<see cref="TransientRetryDelays"/>).
+    /// </summary>
     private async Task<JsonElement> QueryAsync(string query, object variables, CancellationToken cancellationToken)
     {
-        for (var attempt = 1; ; attempt++)
+        var rateLimitWaited = false;
+        for (var retries = 0; ; retries++)
         {
-            using var response = await _httpClient.PostAsJsonAsync(_options.Endpoint, new { query, variables }, cancellationToken);
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
-
-            if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt == 1)
+            var canRetry = retries < TransientRetryDelays.Count;
+            HttpResponseMessage response;
+            try
             {
-                var wait = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(60);
-                if (wait <= MaxRetryAfter)
-                {
-                    await _delay(wait, cancellationToken);
-                    continue;
-                }
+                response = await _httpClient.PostAsJsonAsync(_options.Endpoint, new { query, variables }, cancellationToken);
+            }
+            catch (Exception ex) when (canRetry && IsConnectionFailure(ex, cancellationToken))
+            {
+                await _delay(TransientRetryDelays[retries], cancellationToken);
+                continue;
             }
 
-            ThrowForStatus(response, body);
-            return ReadData(body);
+            using (response)
+            {
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+                if (response.StatusCode == HttpStatusCode.TooManyRequests && !rateLimitWaited)
+                {
+                    var wait = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(60);
+                    if (wait <= MaxRetryAfter)
+                    {
+                        rateLimitWaited = true;
+                        retries--; // a rate limit isn't a failure: it doesn't use up a retry
+                        await _delay(wait, cancellationToken);
+                        continue;
+                    }
+                }
+
+                if (canRetry && response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout)
+                {
+                    await _delay(TransientRetryDelays[retries], cancellationToken);
+                    continue;
+                }
+
+                ThrowForStatus(response, body);
+                return ReadData(body);
+            }
         }
     }
+
+    /// <summary>
+    /// Whether the request got no answer: a network failure, or the client's timeout (a cancellation that wasn't asked
+    /// for).
+    /// </summary>
+    private static bool IsConnectionFailure(Exception ex, CancellationToken cancellationToken) =>
+        ex is HttpRequestException { StatusCode: null } || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested);
 
     private static void ThrowForStatus(HttpResponseMessage response, string body)
     {
