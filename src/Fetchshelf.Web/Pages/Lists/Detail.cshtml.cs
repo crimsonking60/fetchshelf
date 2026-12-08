@@ -468,8 +468,8 @@ public class DetailModel(
             BookUrl = entity.BookUrl,
             MamSearchUrl = $"/?Q={Uri.EscapeDataString(ListMamQueryBuilder.Build(entity.BookTitle, authors))}",
             TorrentDetailsUrl = isBookmark ? $"/search/{Uri.EscapeDataString(entity.ExternalId)}" : null,
-            Audio = entity.AllowAudio ? Side(entity, FilterMainType.Audio, entity.AudioStatus, entity.AudioMamId, torrentIds, BookLink(FilterMainType.Audio)) : null,
-            Ebook = entity.AllowEbook ? Side(entity, FilterMainType.Ebook, entity.EbookStatus, entity.EbookMamId, torrentIds, BookLink(FilterMainType.Ebook)) : null,
+            Audio = entity.AllowAudio ? Side(entity, FilterMainType.Audio, entity.AudioStatus, entity.AudioMamId, entity.AudioSizeBytes, torrentIds, BookLink(FilterMainType.Audio)) : null,
+            Ebook = entity.AllowEbook ? Side(entity, FilterMainType.Ebook, entity.EbookStatus, entity.EbookMamId, entity.EbookSizeBytes, torrentIds, BookLink(FilterMainType.Ebook)) : null,
             MarkedDone = entity.MarkedDoneAt is not null,
             Removed = entity.RemovedAt is not null,
             CanSearchAgain = !isBookmark && entity.LastSearchedAt is not null && entity.RemovedAt is null
@@ -481,14 +481,19 @@ public class DetailModel(
         };
     }
 
+    /// <summary>", 1.2 GiB" after a torrent's status, or nothing when its size isn't known.</summary>
+    private static string Size(long? sizeBytes) =>
+        sizeBytes is { } bytes ? ", " + Fetchshelf.Core.AutoDownloader.DownloadBudget.FormatBytes(bytes) : string.Empty;
+
     /// <param name="entity">The book.</param>
     /// <param name="side">The format.</param>
     /// <param name="status">The format's status.</param>
     /// <param name="mamId">The torrent last seen for the format.</param>
+    /// <param name="sizeBytes">That torrent's size, when known: shown with a torrent to download, to choose between Download and Wedge download.</param>
     /// <param name="torrentIds">Recorded torrents' ids by MAM id.</param>
     /// <param name="bookLink">The book's page on the Books page, when the format is in the library; else its torrent's page is linked.</param>
     private static ListItemSideViewModel Side(
-        ListItemEntity entity, FilterMainType side, string? status, long? mamId, Dictionary<long, string> torrentIds, string? bookLink)
+        ListItemEntity entity, FilterMainType side, string? status, long? mamId, long? sizeBytes, Dictionary<long, string> torrentIds, string? bookLink)
     {
         var format = side == FilterMainType.Audio ? "audiobook" : "ebook";
         var torrentLink = bookLink
@@ -508,9 +513,9 @@ public class DetailModel(
         };
         return status switch
         {
-            ListItemSideStatus.Found => actions with { Text = "Found on MAM" },
-            ListItemSideStatus.Dismissed => actions with { Text = "Dismissed" },
-            ListItemSideStatus.Wanted => actions with { Text = "On MAM, but it costs more than the list's grab blocks allow" },
+            ListItemSideStatus.Found => actions with { Text = "Found on MAM" + Size(sizeBytes) },
+            ListItemSideStatus.Dismissed => actions with { Text = "Dismissed" + Size(sizeBytes) },
+            ListItemSideStatus.Wanted => actions with { Text = "On MAM, but it costs more than the list's grab blocks allow" + Size(sizeBytes) },
             null => new("Not searched for yet", null),
             ListItemSideStatus.Existing => new("In the library", torrentLink),
             ListItemSideStatus.Selected => torrentLink is null ? new("Selected for download", "/Queue") : new("In the library", torrentLink),

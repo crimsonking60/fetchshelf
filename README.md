@@ -68,6 +68,7 @@ setup. If you use one, please report how it went, good or bad (see
   format and leaving copies of different lengths.
 - Lists set on the Lists page (Hardcover lists, list files and the bookmarks list): adding, changing and removing
   one, and copying one from config.toml.
+- The size of a list's torrent found on MAM, on the list's page.
 - Renaming a list in config.toml: its job history and queued selections move to the new name, and a renamed
   `[[file_list]]` keeps its books.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
