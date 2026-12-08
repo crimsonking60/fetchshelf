@@ -1,11 +1,58 @@
 @page
 @model Fetchshelf.Web.Pages.Queue.IndexModel
+@using Fetchshelf.Core.AutoDownloader
 @{
     ViewData["Title"] = "Queue";
 }
 
 <h2>Queue</h2>
 @await Html.PartialAsync("_PageExplanation", "This page is the download queue: torrents Fetchshelf has picked and is about to send to qBittorrent, or has sent and is still downloading. A torrent leaves the queue once it has finished; the Torrents page follows it from there. Adjust a selection's cost, category or tags before it starts and press Update on its row, or tick one or more selections and use Remove selected if you no longer want them.")
+
+@if (Model.Account is { } account)
+{
+    @await Html.PartialAsync("/Pages/Account/_AccountStripPartial.cshtml", account)
+}
+
+@if (Model.Summary is { } summary)
+{
+    @* The queue at a glance, from what is stored: nothing is asked of MAM or qBittorrent. *@
+    <section id="queue-summary" class="queue-summary" aria-label="The queue in numbers">
+        <div class="queue-figures">
+            <div class="queue-figure" id="queue-all"><span class="queue-figure-value">@summary.All.Count</span> <span class="queue-figure-label">@(summary.All.Count == 1 ? "torrent" : "torrents"), @summary.All.Size</span></div>
+            <div class="queue-figure" id="queue-waiting"><span class="queue-figure-value">@summary.Waiting.Count</span> <span class="queue-figure-label">waiting, @summary.Waiting.Size</span></div>
+            <div class="queue-figure" id="queue-started"><span class="queue-figure-value">@summary.Started.Count</span> <span class="queue-figure-label">downloading, @summary.Started.Size</span></div>
+        </div>
+        <p class="sub" id="queue-waiting-note">
+            @if (summary.OldestWaiting is { } oldest)
+            {
+                <text>The oldest waiting was picked <local-time value="oldest" />; the Download job starts them oldest first.</text>
+            }
+            else
+            {
+                <text>Nothing is waiting: every torrent in the queue has gone to qBittorrent.</text>
+            }
+            @if (Model.Account is { Snapshot: not null, DerivedError: null } forecast && summary.Waiting.Count > 0)
+            {
+                <span id="queue-forecast">With the account as MAM last gave it, the Download job could start @forecast.Startable of the @forecast.Queued waiting.</span>
+            }
+        </p>
+        <div class="stat-grid">
+            @foreach (var (title, id, groups) in new[] { ("By cost", "queue-by-cost", summary.ByCost), ("By media type", "queue-by-media-type", summary.ByMediaType), ("Picked by", "queue-by-source", summary.BySource) })
+            {
+                var max = groups.Max(g => g.SizeBytes);
+                <table id="@id" class="stat-table">
+                    <thead><tr><th>@title</th><th class="num">Torrents</th><th class="num">Size</th><th class="bar-cell"></th></tr></thead>
+                    <tbody>
+                        @foreach (var group in groups)
+                        {
+                            <tr><td>@group.Label</td><td class="num">@group.Count</td><td class="num">@group.Size</td><td class="bar-cell"><span class="stat-bar" style="width: @Fetchshelf.Web.Pages.Statistics.IndexModel.BarWidth(group.SizeBytes, max)"></span></td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </section>
+}
 
 @if (Model.Selections.Count == 0)
 {
@@ -29,6 +76,8 @@ else
                 <tr>
                     <th class="col-fit phone-title"><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('.selection-select').forEach(c => c.checked = this.checked)" /></th>
                     <th class="phone-title" sort-by="Title" sort-state="Model.SortState" sort-page="/Queue/Index" sort-route="@(new Dictionary<string, string>())">Title</th>
+                    <th class="col-fit" sort-by="MediaType" sort-state="Model.SortState" sort-page="/Queue/Index" sort-route="@(new Dictionary<string, string>())">Media type</th>
+                    <th class="col-fit" sort-by="Size" sort-first-descending="true" sort-state="Model.SortState" sort-page="/Queue/Index" sort-route="@(new Dictionary<string, string>())">Size</th>
                     <th class="col-fit" sort-by="Cost" sort-state="Model.SortState" sort-page="/Queue/Index" sort-route="@(new Dictionary<string, string>())">Cost</th>
                     <th>Category</th>
                     <th>Tags</th>
@@ -47,6 +96,8 @@ else
                             @* Who selected it and when, under the title: three columns of plain text were most of the table's width. *@
                             <div class="sub unclamped">@selection.GrabberName · created <local-time value="selection.CreatedAt" />@if (selection.StartedAt is { } startedAt) { <text> · started <local-time value="startedAt" /></text> }</div>
                         </td>
+                        <td class="nowrap selection-media-type">@selection.MediaTypeLabel</td>
+                        <td class="nowrap selection-size">@(selection.SizeBytes > 0 ? DownloadBudget.FormatBytes(selection.SizeBytes) : "")</td>
                         @if (selection.StartedAt is null)
                         {
                             <td class="col-fit">
