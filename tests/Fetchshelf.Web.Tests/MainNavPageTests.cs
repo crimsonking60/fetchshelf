@@ -83,7 +83,7 @@ public class MainNavPageTests
 
         var nav = Nav(await fixture.CreateClient().GetStringAsync("/Books"));
 
-        Assert.Equal(["Books", "Series", "Following", "Library check"], Links(Sub(nav)!));
+        Assert.Equal(["Books", "Following", "Series", "Library check"], Links(Sub(nav)!));
     }
 
     [Theory]

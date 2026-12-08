@@ -29,7 +29,7 @@ public class NavModelTests
     {
         var model = NavModel.Build(Inputs(account: true, follow: true, lists: true, findings: 4, seeding: true));
 
-        Assert.Equal(["Books", "Series", "Following", "Lists", "Library check"], Labels(Section(model, "Library").Entries));
+        Assert.Equal(["Books", "Following", "Series", "Lists", "Library check"], Labels(Section(model, "Library").Entries));
         Assert.Equal(["Account", "Events", "Statistics", "Unsats burndown", "MAM API stats"], Labels(Section(model, "Insight").Entries));
     }
 
