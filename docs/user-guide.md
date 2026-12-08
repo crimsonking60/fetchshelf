@@ -2336,7 +2336,7 @@ There is no login. See [Security and privacy](#security-and-privacy).
 The top bar holds four sections, and at the right the theme menu. A section opens its first page, and its pages are
 listed on a second bar under the top bar while one of them is open. The home page is **Books**:
 
-- **Library:** **Books**, **Series**, **Following** and **Lists** when they apply, and **Library check**.
+- **Library:** **Books**, **Following** when it applies, **Series**, **Lists** when it applies, and **Library check**.
 - **Search MAM:** the search page, with no second bar.
 - **Manage:** **Torrents**, **Queue**, **Jobs**, **Errors**, **Duplicates** and **Config**.
 - **Insight:** **Account** when `mam_id` is set, **Events**, **Statistics**, **Unsats burndown** with a `[seeding]`
