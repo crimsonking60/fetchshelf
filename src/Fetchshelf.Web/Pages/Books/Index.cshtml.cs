@@ -14,7 +14,8 @@ namespace Fetchshelf.Web.Pages.Books;
 /// best. Shows every book, or lists authors, narrators, series or lists that lead to theirs; books are sorted, narrowed by media
 /// type, main category and genre, and filtered by title or author while typing.
 /// </summary>
-public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore, ListCatalog listCatalog) : PageModel
+public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore, ReadStatusStore readStatusStore, ListCatalog listCatalog)
+    : PageModel
 {
     public const string ViewShelves = "shelves";
 
@@ -139,6 +140,16 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
 
     /// <summary>Whether `genres = true`, which shows the Genre and Main category filters.</summary>
     public bool GenresOn => settings.Genres;
+
+    public const string ReadOnly = "read";
+    public const string UnreadOnly = "unread";
+
+    /// <summary>The Read filter, with `read_status`: <see cref="ReadOnly"/>, <see cref="UnreadOnly"/>, or empty for both.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Read { get; set; }
+
+    /// <summary>Whether `read_status` is on, which offers the Read filter.</summary>
+    public bool ReadStatusOn => settings.ReadStatus;
 
     /// <summary>The Genre filter's choices: the genres among the library's books, by MAM's names, and No genre.</summary>
     public IReadOnlyList<(string Value, string Label)> GenreOptions { get; private set; } = [];
@@ -341,6 +352,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             [nameof(MediaType)] = ShowsBooks ? MediaType ?? string.Empty : string.Empty,
             [nameof(Genre)] = ShowsBooks && GenresOn ? Genre ?? string.Empty : string.Empty,
             [nameof(Fiction)] = ShowsBooks && GenresOn ? Fiction ?? string.Empty : string.Empty,
+            [nameof(Read)] = ShowsBooks && ReadStatusOn ? Read ?? string.Empty : string.Empty,
             [nameof(Singles)] = View == ViewSeries ? Singles ?? string.Empty : string.Empty,
             [nameof(PageSize)] = PageSize.ToString(CultureInfo.InvariantCulture),
         }
@@ -581,6 +593,9 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         bool MediaTypeMatches(CatalogBook book) => chosen is null || book.MediaType == chosen;
         bool FictionMatches(CatalogBook book) => !GenresOn || GenreFilters.Matches(book.GenreCategories, book.FictionCategory, null, Fiction);
         bool GenreMatches(CatalogBook book) => !GenresOn || GenreFilters.Matches(book.GenreCategories, book.FictionCategory, Genre, null);
+        var read = ReadStatusOn && Read is ReadOnly or UnreadOnly ? await readStatusStore.ReadAsync(cancellationToken) : null;
+        bool ReadMatches(CatalogBook book) => read is null || read.Contains(book.Id) == (Read == ReadOnly);
+        books = books.Where(ReadMatches).ToList();
         MediaTypeOptions = books.Where(book => FictionMatches(book) && GenreMatches(book)).Select(book => book.MediaType)
             .Concat(chosen is { } inUse ? [inUse] : [])
             .Distinct().Order()

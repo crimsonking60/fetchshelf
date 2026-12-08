@@ -70,6 +70,7 @@ setup. If you use one, please report how it went, good or bad (see
   one, and copying one from config.toml.
 - The size of a list's torrent found on MAM, on the list's page.
 - The Queue page's numbers above the table, and its media type and size columns.
+- `read_status`: **I have read this** on a book's details, and the Books page's Read filter.
 - Renaming a list in config.toml: its job history and queued selections move to the new name, and a renamed
   `[[file_list]]` keeps its books.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been

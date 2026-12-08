@@ -875,8 +875,10 @@ Below them, where books are shown, a line of choices that apply as soon as one i
 - **Media type**, by MAM's names: Audiobook, Ebook, Comic Book / Graphic Novel, Manga, Periodical Ebook and so on. A
   book is of its torrent's media type, so an audiobook with a companion PDF is an audiobook.
 - **Genre**, with `genres = true`: only the books of one of MAM's genres, or of none.
+- **Read or not**, with [`read_status = true`](#marking-books-as-read): only the books marked as read, or only the
+  others.
 
-Each of the last three offers only what the books shown have, given the other choices and the filter box below, so no choice
+**Main category**, **Media type** and **Genre** each offer only what the books shown have, given the other choices and the filter box below, so no choice
 finds nothing; the one in use stays offered.
 
 The box below filters as soon as typing pauses. Where books are shown it keeps those with every word typed in their
@@ -894,6 +896,7 @@ Each book:
 - **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf**
   when Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and
   **Details**, its page under **Torrents**.
+- **I have read this**, in a book's details with [`read_status = true`](#marking-books-as-read), marks it as read.
 
 **Downloads.** A book's files, audiobooks included, can be downloaded from it. Like the page, the downloads ask for
 the pages' password when [`password_hash`](configuration.md#logging-in-to-the-web-pages) is set, and for nothing
@@ -998,6 +1001,21 @@ one library's books, so a shelf with books in two Audiobookshelf libraries is a 
   shelf is deleted too, as Audiobookshelf keeps no empty collection, and is made again when the shelf has books there.
 - The Audiobookshelf API key's user needs permission to update and delete in Audiobookshelf.
 - The job's result counts the collections made, updated and deleted; one that fails is named in the log.
+
+### Marking books as read
+
+With `read_status = true` in `config.toml` (off by default), a book's details, its dialog on the **Books** page or its
+own page, have a **Read** row with **I have read this**. Ticking or unticking it saves at once. The **Books** page then
+has a **Read or not** choice, to show only the books read, or only those not read.
+
+- Each book on the **Books** page is one format of one copy, so an audiobook and an ebook of the same title are marked
+  each on its own.
+- A book marked as read that a [better copy replaces](#better-formats-replace-worse-ones) stays read as the new copy;
+  unticking the new copy unmarks both.
+- A book's read mark goes when its record is removed (**Remove record**), and isn't sent anywhere: not to
+  Audiobookshelf, Hardcover or the OPDS catalog.
+- Turning `read_status` off hides the box and the choice; the marks stay in the database for when it is turned on
+  again.
 
 ### First published years
 

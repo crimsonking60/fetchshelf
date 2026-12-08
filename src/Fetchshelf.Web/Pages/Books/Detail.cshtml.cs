@@ -10,7 +10,8 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace Fetchshelf.Web.Pages.Books;
 
 /// <summary>One book of the Books page: its own page, and the body of the dialog the Books page opens.</summary>
-public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore, AudioQualityReader audioQualityReader)
+public class DetailModel(
+    BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore, ReadStatusStore readStatusStore, AudioQualityReader audioQualityReader)
     : PageModel
 {
     /// <summary>Every shelf, and whether the book is on it, for its Shelves row.</summary>
@@ -20,6 +21,12 @@ public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings setti
     public string? ShelfError { get; private set; }
 
     public CatalogBook? Book { get; private set; }
+
+    /// <summary>Whether `read_status` is on, which shows the <b>I have read this</b> box.</summary>
+    public bool ReadStatusOn => settings.ReadStatus;
+
+    /// <summary>Whether the book is marked as read.</summary>
+    public bool IsRead { get; private set; }
 
     /// <summary>The book's library, as the page names it.</summary>
     public string? LibraryName { get; private set; }
@@ -96,6 +103,22 @@ public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings setti
         return Request.Headers.ContainsKey("HX-Request") ? Partial("_BookShelves", this) : RedirectToPage(new { id });
     }
 
+    /// <summary>
+    /// The <b>I have read this</b> box: marks the book as read, or not. Answers htmx with the box, saved; else comes back to
+    /// the book's page.
+    /// </summary>
+    public async Task<IActionResult> OnPostReadAsync(string id, bool read, CancellationToken cancellationToken)
+    {
+        if (!settings.ReadStatus || !await LoadAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        await readStatusStore.SetAsync(Book!.Id, read, cancellationToken);
+        IsRead = read;
+        return Request.Headers.ContainsKey("HX-Request") ? Partial("_BookRead", this) : RedirectToPage(new { id });
+    }
+
     private async Task LoadShelvesAsync(CancellationToken cancellationToken)
     {
         var data = await shelfStore.ReadAsync(cancellationToken);
@@ -117,6 +140,7 @@ public class DetailModel(BookCatalogCache catalogCache, FetchshelfSettings setti
             ? $"{absUrl.TrimEnd('/')}/audiobookshelf/item/{book.AbsId}"
             : null;
         await LoadShelvesAsync(cancellationToken);
+        IsRead = settings.ReadStatus && await readStatusStore.IsReadAsync(book.Id, cancellationToken);
         return true;
     }
 

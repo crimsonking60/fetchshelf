@@ -71,3 +71,14 @@ public sealed class ShelfAbsCollectionEntity
 
     public required string CollectionId { get; set; }
 }
+
+/// <summary>
+/// A book marked as read on its details (with `read_status = true`): one format of one copy, by its record, as a shelf
+/// item is. A copy that replaced it counts as read too. Deleted with the record.
+/// </summary>
+public sealed class ReadBookEntity
+{
+    public required string TorrentId { get; set; }
+
+    public required DateTimeOffset ReadAt { get; set; }
+}
