@@ -226,6 +226,20 @@ public partial class AccountPageTests
     }
 
     [Fact]
+    public async Task QueuePage_WithAnAccountRead_ShowsTheStrip_AndHowManyWaitingTheDownloadJobCouldStart()
+    {
+        using var fixture = Fixture(MamAccountFixture.Json);
+        var client = await StartAndReadAccountAsync(fixture);
+        await AddSelectionAsync(fixture, mamId: 1, cost: "Ratio", sizeBytes: 1024, started: false);
+
+        var html = await client.GetStringAsync("/Queue");
+
+        Assert.Contains("id=\"account-strip\"", html);
+        Assert.Contains("Wedges 37", html);
+        Assert.Contains("<span id=\"queue-forecast\">With the account as MAM last gave it, the Download job could start 1 of the 1 waiting.</span>", html);
+    }
+
+    [Fact]
     public async Task AccountAndJobsPages_SelectionInFlightThatCantBeRead_StillShowAndSayWhy()
     {
         using var fixture = Fixture(MamAccountFixture.Json);

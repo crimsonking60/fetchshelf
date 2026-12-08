@@ -9,7 +9,8 @@ public partial class QueuePageTests
 {
     private static async Task<SelectedTorrentEntity> SeedSelectedAsync(
         FetchshelfWebAppFixture fixture, string title = "The Way of Kings", long mamId = 1, DateTimeOffset? startedAt = null,
-        string? clientName = null, string? savePath = null, DateTimeOffset? createdAt = null)
+        string? clientName = null, string? savePath = null, DateTimeOffset? createdAt = null, string cost = "Ratio",
+        Fetchshelf.Core.Metadata.MediaType mediaType = Fetchshelf.Core.Metadata.MediaType.Audiobook, long sizeBytes = 0)
     {
         using var scope = fixture.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
@@ -17,9 +18,10 @@ public partial class QueuePageTests
         {
             MamId = mamId,
             DownloadLink = $"dl{mamId}",
-            CostDecision = "Ratio",
+            CostDecision = cost,
             Category = "audiobooks",
-            MetadataJson = Fetchshelf.Core.Organizer.TorrentMetadataSerializer.Serialize(OrganizerTestSupport.BuildMetadata(title)),
+            MetadataJson = Fetchshelf.Core.Organizer.TorrentMetadataSerializer.Serialize(
+                OrganizerTestSupport.BuildMetadata(title) with { MediaType = mediaType, TotalSizeBytes = sizeBytes }),
             NormalizedTitleKey = Fetchshelf.Core.Metadata.TitleNormalizer.Normalize(title),
             CreatedAt = createdAt ?? DateTimeOffset.UtcNow,
             StartedAt = startedAt,
@@ -42,6 +44,54 @@ public partial class QueuePageTests
 
         Assert.Contains("The Way of Kings", html);
         Assert.Contains("<h2>Queue</h2>", html);
+    }
+
+    [Fact]
+    public async Task Get_EachRow_HasItsMediaTypeAndSize_AndTheQueueIsSummedUpAboveTheTable()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, sizeBytes: 3L * 1024 * 1024 * 1024, cost: "TryWedge");
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 2, mediaType: Fetchshelf.Core.Metadata.MediaType.Ebook, sizeBytes: 2 * 1024 * 1024,
+            startedAt: DateTimeOffset.UtcNow, cost: "GlobalFreeleech");
+
+        var html = System.Net.WebUtility.HtmlDecode(await (await fixture.CreateClient().GetAsync("/queue")).Content.ReadAsStringAsync());
+
+        Assert.Contains("<td class=\"nowrap selection-media-type\">Audiobook</td>", html);
+        Assert.Contains("<td class=\"nowrap selection-size\">3.0 GiB</td>", html);
+        Assert.Contains("<td class=\"nowrap selection-media-type\">Ebook</td>", html);
+        Assert.Contains("<td class=\"nowrap selection-size\">2.0 MiB</td>", html);
+        Assert.Matches(@"id=""queue-all""><span class=""queue-figure-value"">2</span> <span class=""queue-figure-label"">torrents, 3.0 GiB</span>", html);
+        Assert.Matches(@"id=""queue-waiting""><span class=""queue-figure-value"">1</span> <span class=""queue-figure-label"">waiting, 3.0 GiB</span>", html);
+        Assert.Matches(@"id=""queue-started""><span class=""queue-figure-value"">1</span> <span class=""queue-figure-label"">downloading, 2.0 MiB</span>", html);
+        var byCost = html[html.IndexOf("id=\"queue-by-cost\"", StringComparison.Ordinal)..];
+        Assert.Matches(@"<td>Free</td><td class=""num"">1</td>", byCost);
+        Assert.Matches(@"<td>Wedge if one is left</td><td class=""num"">1</td>", byCost);
+        // Without MAM there is no account to forecast from.
+        Assert.DoesNotContain("id=\"queue-forecast\"", html);
+        Assert.DoesNotContain("id=\"account-strip\"", html);
+    }
+
+    [Fact]
+    public async Task Get_AnEmptyQueue_HasNoSummary()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+
+        var html = await (await fixture.CreateClient().GetAsync("/queue")).Content.ReadAsStringAsync();
+
+        Assert.DoesNotContain("id=\"queue-summary\"", html);
+        Assert.Contains("id=\"no-selections-message\"", html);
+    }
+
+    [Fact]
+    public async Task Get_SortedBySize_PutsTheLargestFirst()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Small Lantern", mamId: 1, sizeBytes: 1024);
+        await SeedSelectedAsync(fixture, "Large Saga", mamId: 2, sizeBytes: 1024 * 1024);
+
+        var html = await (await fixture.CreateClient().GetAsync("/queue?Sort=Size&Dir=desc")).Content.ReadAsStringAsync();
+
+        Assert.True(html.IndexOf("Large Saga", StringComparison.Ordinal) < html.IndexOf("Small Lantern", StringComparison.Ordinal));
     }
 
     [Theory]

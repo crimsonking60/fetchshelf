@@ -2,7 +2,10 @@ using System.Text.Json;
 using Fetchshelf.Clients.Mam;
 using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Data;
+using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
+using Fetchshelf.Web.Pages.Account;
+using Fetchshelf.Web.Pages.Statistics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -10,9 +13,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Fetchshelf.Web.Pages.Queue;
 
 /// <summary>The Queue page: the download queue.</summary>
-public class IndexModel(FetchshelfDbContext dbContext, MamClientOptions mamOptions, FetchshelfSettings settings) : PageModel
+public class IndexModel(
+    FetchshelfDbContext dbContext, MamClientOptions mamOptions, FetchshelfSettings settings, ListCatalog listCatalog,
+    AccountSummaryBuilder accountSummaryBuilder) : PageModel
 {
-    /// <summary>"CreatedAt" (the default, oldest first: the order the Download job starts them in), "Title" or "Cost".</summary>
+    /// <summary>
+    /// "CreatedAt" (the default, oldest first: the order the Download job starts them in), "Title", "MediaType", "Size" or
+    /// "Cost".
+    /// </summary>
     [BindProperty(SupportsGet = true)]
     public string Sort { get; set; } = "CreatedAt";
 
@@ -23,20 +31,35 @@ public class IndexModel(FetchshelfDbContext dbContext, MamClientOptions mamOptio
 
     public IReadOnlyList<SelectedTorrentViewModel> Selections { get; private set; } = [];
 
+    /// <summary>The numbers above the table.</summary>
+    public QueueSummary? Summary { get; private set; }
+
+    /// <summary>The account as MAM last gave it, with what the Download job could start; null without MAM.</summary>
+    public AccountSummary? Account { get; private set; }
+
     /// <summary>MAM's address, for the link each title carries to its torrent there.</summary>
     public string MamBaseUrl => mamOptions.BaseUrl;
 
-    public async Task OnGetAsync()
+    public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        var entities = await dbContext.SelectedTorrents.Where(s => s.RemovedAt == null).ToListAsync();
+        var entities = await dbContext.SelectedTorrents.Where(s => s.RemovedAt == null).ToListAsync(cancellationToken);
         var rows = entities.Select(SelectedTorrentViewModel.From).ToList();
         var oldestFirst = rows.OrderBy(r => r.CreatedAt);
         Selections = (Sort switch
         {
             "Title" => SortState.Apply(oldestFirst, r => r.Title),
+            "MediaType" => SortState.Apply(oldestFirst, r => r.MediaTypeLabel),
+            "Size" => SortState.Apply(oldestFirst, r => r.SizeBytes),
             "Cost" => SortState.Apply(oldestFirst, r => r.CostDecision),
             _ => SortState.Apply(rows, r => r.CreatedAt),
         }).ToList();
+        if (rows.Count > 0)
+        {
+            Summary = QueueSummary.Of(rows, StatisticsView.GrabberKinds(listCatalog.Settings));
+        }
+
+        // Read from what MAM last said, never asking it again.
+        Account = settings.BackgroundJobsEnabled ? await accountSummaryBuilder.BuildAsync(cancellationToken) : null;
     }
 
     /// <summary>
