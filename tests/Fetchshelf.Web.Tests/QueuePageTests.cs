@@ -390,6 +390,71 @@ public partial class QueuePageTests
         Assert.Equal("audiobooks", saved.Category);
     }
 
+    [Fact]
+    public async Task Get_EachWaitingRow_IsUpdatedInPlace_ByHtmx()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        var entity = await SeedSelectedAsync(fixture);
+        var client = fixture.CreateClient();
+
+        var html = await client.GetStringAsync("/queue?Sort=Size&Dir=desc");
+
+        Assert.Contains($"<tr id=\"selection-{entity.Id}\">", html);
+        Assert.Matches(
+            $"<form id=\"update-{entity.Id}\" method=\"post\" action=\"/Queue\\?Sort=Size&amp;Dir=desc&amp;handler=Update\" " +
+            $"hx-post=\"/Queue\\?Sort=Size&amp;Dir=desc&amp;handler=Update\"\\s+hx-target=\"#selection-{entity.Id}\" " +
+            $"hx-select=\"#selection-{entity.Id}\" hx-swap=\"outerHTML\"\\s+hx-select-oob=\"#queue-summary\"",
+            html);
+    }
+
+    [Fact]
+    public async Task Post_Update_FromHtmx_ReturnsThePage_WithTheRowSavedAndTheSummary()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        var entity = await SeedSelectedAsync(fixture);
+        var client = fixture.CreateClient();
+        var token = ExtractAntiforgeryToken(await client.GetStringAsync("/queue"));
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["id"] = entity.Id.ToString(),
+            ["category"] = "ebooks",
+            ["cost"] = "UseWedge",
+            ["__RequestVerificationToken"] = token,
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/queue?handler=Update") { Content = form };
+        request.Headers.Add("HX-Request", "true");
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains($"<tr id=\"selection-{entity.Id}\">", html);
+        Assert.Contains("name=\"category\" value=\"ebooks\"", html);
+        Assert.Contains("<option value=\"UseWedge\" selected=\"selected\">", html);
+        Assert.Contains("class=\"sub selection-saved\" role=\"status\">Saved</span>", html);
+        Assert.Contains("id=\"queue-summary\"", html);
+    }
+
+    [Fact]
+    public async Task Post_Update_WithoutHtmx_GoesBackSortedAsItWas_AtTheRow()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        var entity = await SeedSelectedAsync(fixture);
+        var client = fixture.CreateNoRedirectClient();
+        var token = ExtractAntiforgeryToken(await client.GetStringAsync("/queue"));
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["id"] = entity.Id.ToString(),
+            ["category"] = "ebooks",
+            ["__RequestVerificationToken"] = token,
+        });
+        var response = await client.PostAsync("/queue?Sort=Size&Dir=desc&handler=Update", form);
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal($"/Queue?Sort=Size&Dir=desc#selection-{entity.Id}", response.Headers.Location!.OriginalString);
+    }
+
     [GeneratedRegex(@"<input[^>]*name=""__RequestVerificationToken""[^>]*>")]
     private static partial Regex AntiforgeryInputPattern();
 
