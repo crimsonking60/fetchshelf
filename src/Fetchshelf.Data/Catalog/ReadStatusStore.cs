@@ -32,22 +32,36 @@ public sealed class ReadStatusStore(FetchshelfDbContext dbContext, TimeProvider?
     /// Marks the book as read, or not: unmarking also unmarks the copies it replaced, as they would make it read again. An
     /// id that is no record is left alone.
     /// </summary>
-    public async Task SetAsync(string bookId, bool read, CancellationToken cancellationToken = default)
+    public Task SetAsync(string bookId, bool read, CancellationToken cancellationToken = default) =>
+        SetAsync([bookId], read, cancellationToken);
+
+    /// <summary>Marks these books as read, or not, as <see cref="SetAsync(string, bool, CancellationToken)"/> does one.</summary>
+    public async Task SetAsync(IReadOnlyCollection<string> bookIds, bool read, CancellationToken cancellationToken = default)
     {
+        if (bookIds.Count == 0)
+        {
+            return;
+        }
+
         if (read)
         {
-            if (!await IsReadAsync(bookId, cancellationToken) && await dbContext.Torrents.AnyAsync(t => t.Id == bookId, cancellationToken))
+            var already = await ReadAsync(cancellationToken);
+            var candidates = bookIds.Where(id => !already.Contains(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var known = await dbContext.Torrents.AsNoTracking().Where(t => candidates.Contains(t.Id)).Select(t => t.Id).ToListAsync(cancellationToken);
+            if (known.Count > 0)
             {
-                dbContext.ReadBooks.Add(new ReadBookEntity { TorrentId = bookId, ReadAt = _time.GetUtcNow() });
+                var now = _time.GetUtcNow();
+                dbContext.ReadBooks.AddRange(known.Select(id => new ReadBookEntity { TorrentId = id, ReadAt = now }));
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
 
             return;
         }
 
+        var ids = bookIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var marked = await dbContext.ReadBooks.AsNoTracking().Select(r => r.TorrentId).ToListAsync(cancellationToken);
         var replacedBy = await Replacements.ReadAsync(dbContext, marked, cancellationToken);
-        var toUnmark = marked.Where(id => string.Equals(Replacements.Latest(id, replacedBy), bookId, StringComparison.OrdinalIgnoreCase)).ToList();
+        var toUnmark = marked.Where(id => ids.Contains(Replacements.Latest(id, replacedBy))).ToList();
         if (toUnmark.Count > 0)
         {
             await dbContext.ReadBooks.Where(r => toUnmark.Contains(r.TorrentId)).ExecuteDeleteAsync(cancellationToken);

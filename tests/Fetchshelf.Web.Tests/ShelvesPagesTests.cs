@@ -342,6 +342,44 @@ public sealed partial class ShelvesPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadStatus_MarkTheseAsRead_MarksEveryBookShown_ThenOffersUnread()
+    {
+        using var fixture = new FetchshelfWebAppFixture("read_status = true\n" + Config);
+        await SeedBookAsync(fixture, "justice", "Ancillary Justice", 3);
+        await SeedBookAsync(fixture, "sword", "Ancillary Sword", 2);
+        await SeedBookAsync(fixture, "mercy", "Ancillary Mercy", 1, MediaType.Audiobook);
+        var client = fixture.CreateClient();
+
+        Assert.DoesNotContain("id=\"mark-read\"", await client.GetStringAsync("/Books?View=authors"));
+        var ebooks = await client.GetStringAsync("/Books?MediaType=Ebook");
+        Assert.Contains(">Mark these 2 books as read</button>", ebooks);
+        Assert.Contains("data-confirm=\"Mark these 2 books as read?\"", ebooks);
+
+        await PostAsync(client, "/Books?MediaType=Ebook", "MarkRead", ("read", "true"), ("returnUrl", "/Books?MediaType=Ebook"));
+        var unread = await client.GetStringAsync("/Books?Read=unread");
+        Assert.Contains("Ancillary Mercy", unread);
+        Assert.DoesNotContain("Ancillary Sword", unread);
+        Assert.Contains(">Mark this book as read</button>", unread);
+        Assert.DoesNotContain("data-confirm=\"Mark this", unread);
+        Assert.Contains(">Mark these 2 books as unread</button>", await client.GetStringAsync("/Books?MediaType=Ebook"));
+        Assert.Contains(">Mark these 3 books as read</button>", await client.GetStringAsync("/Books"));
+
+        await PostAsync(client, "/Books?Read=read", "MarkRead", ("read", "false"));
+        Assert.Contains(">Mark these 3 books as read</button>", await client.GetStringAsync("/Books?Read=unread"));
+    }
+
+    [Fact]
+    public async Task ReadStatus_Off_HasNoMarkTheseAsRead()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config);
+        await SeedBookAsync(fixture, "justice", "Ancillary Justice", 1);
+        var client = fixture.CreateClient();
+
+        Assert.DoesNotContain("id=\"mark-read\"", await client.GetStringAsync("/Books"));
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(client, "/Books", "MarkRead", ("read", "true"))).StatusCode);
+    }
+
+    [Fact]
     public async Task Opds_HasTheShelvesWithAnEbook_InTheirOrder()
     {
         using var fixture = new FetchshelfWebAppFixture(Config);

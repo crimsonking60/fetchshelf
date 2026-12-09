@@ -404,6 +404,19 @@ else if (Model.Books is { } books)
             <button type="submit">@(Model.TotalCount == 1 ? "Put it on the shelf" : "Put them on the shelf")</button>
         </form>
     </details>
+    @if (Model.ReadStatusOn)
+    {
+        @* As read, or as unread once every book shown is read; the same books as above. *@
+        var markAs = Model.AllShownRead ? "unread" : "read";
+        var markText = Model.TotalCount == 1 ? $"Mark this book as {markAs}" : $"Mark these {Model.TotalCount} books as {markAs}";
+        <form id="mark-read" method="post" asp-page-handler="MarkRead" asp-all-route-data="Model.RouteValues" class="mark-read-form"
+              data-confirm="@(Model.TotalCount == 1 ? null : markText + "?")" data-confirm-label="@(Model.TotalCount == 1 ? null : $"Mark as {markAs}")">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <input type="hidden" name="read" value="@(Model.AllShownRead ? "false" : "true")" />
+            <button type="submit" class="link-button">@markText</button>
+        </form>
+    }
 }
 </div>
 

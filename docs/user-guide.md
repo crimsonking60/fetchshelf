@@ -1008,6 +1008,10 @@ With `read_status = true` in `config.toml` (off by default), a book's details, i
 own page, have a **Read** row with **I have read this**. Ticking or unticking it saves at once. The **Books** page then
 has a **Read or not** choice, to show only the books read, or only those not read.
 
+Below the books, under **Put these on a shelf**, **Mark these books as read** marks every book the view shows, all pages,
+with its filters (**Mark this book as read** for one). Once all of them are read it is **Mark these books as unread**
+instead. With more than one book it asks before it does.
+
 - Each book on the **Books** page is one format of one copy, so an audiobook and an ebook of the same title are marked
   each on its own.
 - A book marked as read that a [better copy replaces](#better-formats-replace-worse-ones) stays read as the new copy;
