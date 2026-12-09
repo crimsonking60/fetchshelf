@@ -572,7 +572,7 @@ public class DetailModel(
                 : entity.SeriesNumber is { } number ? $"{entity.SeriesName} #{number.ToString(CultureInfo.InvariantCulture)}" : entity.SeriesName,
             CoverUrl = entity.CoverUrl,
             BookUrl = entity.BookUrl,
-            MamSearchUrl = $"/?Q={Uri.EscapeDataString(ListMamQueryBuilder.Build(entity.BookTitle, authors))}",
+            MamSearchUrl = MamSearchUrl(entity, authors),
             TorrentDetailsUrl = isBookmark ? $"/search/{Uri.EscapeDataString(entity.ExternalId)}" : null,
             Audio = entity.AllowAudio ? Side(entity, FilterMainType.Audio, entity.AudioStatus, entity.AudioMamId, entity.AudioSizeBytes, entity.AudioMatchedByHandAt, torrentIds, BookLink(FilterMainType.Audio)) : null,
             Ebook = entity.AllowEbook ? Side(entity, FilterMainType.Ebook, entity.EbookStatus, entity.EbookMamId, entity.EbookSizeBytes, entity.EbookMatchedByHandAt, torrentIds, BookLink(FilterMainType.Ebook)) : null,
@@ -585,6 +585,21 @@ public class DetailModel(
                 : null,
             MissingSince = entity.MissingSince,
         };
+    }
+
+    /// <summary>
+    /// The Search page with the query a run would use; while a format can still be matched by hand, with the book along,
+    /// so that a result can be matched to it (<see cref="ListMatchTarget"/>).
+    /// </summary>
+    private static string MamSearchUrl(ListItemEntity entity, List<string> authors)
+    {
+        var url = $"/search?Q={Uri.EscapeDataString(ListMamQueryBuilder.Build(entity.BookTitle, authors))}";
+        var matchable = entity.RemovedAt is null
+            && ((entity.AllowAudio && ListItemSideStatus.CanMatchByHand(entity.AudioStatus))
+                || (entity.AllowEbook && ListItemSideStatus.CanMatchByHand(entity.EbookStatus)));
+        return matchable
+            ? $"{url}&ForList={Uri.EscapeDataString(entity.ListId)}&ForBook={Uri.EscapeDataString(entity.ExternalId)}"
+            : url;
     }
 
     /// <summary>Whether the list's runs still search MAM for a format of the book: one missing, and not matched by hand.</summary>

@@ -26,6 +26,19 @@ public class DetailModel(
     [BindProperty(SupportsGet = true)]
     public string? Lang { get; set; }
 
+    /// <summary>With <see cref="ForBook"/>, the list whose book the search was for (<see cref="IndexModel.ForList"/>).</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? ForList { get; set; }
+
+    [BindProperty(SupportsGet = true)]
+    public string? ForBook { get; set; }
+
+    /// <summary>The list's book the search was for; with the torrent of a format it still misses, <b>This is the one</b> is offered.</summary>
+    public Lists.ListMatchTarget? MatchTarget { get; private set; }
+
+    /// <summary>Whether <b>This is the one</b> is offered: a list's book along, still missing the torrent's format.</summary>
+    public bool CanMatch => MatchTarget is not null && Record is { } record && MatchTarget.Takes(MamTorrentMapper.EffectiveMediaTypeId(record));
+
     public long MamId { get; private set; }
 
     public MamTorrentRecord? Record { get; private set; }
@@ -98,6 +111,7 @@ public class DetailModel(
     {
         MamId = mamId;
         qbittorrentPresence.Warm();
+        MatchTarget = await Lists.ListMatchTarget.LoadAsync(dbContext, ForList, ForBook, HttpContext.RequestAborted);
         try
         {
             using var gate = await pageGate.TryEnterAsync("Search page", HttpContext.RequestAborted);

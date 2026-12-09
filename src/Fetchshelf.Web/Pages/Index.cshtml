@@ -15,8 +15,23 @@
     }
 </div>
 
+@if (Model.MatchTarget is { } target)
+{
+    @* A search from a list's book: a result of a format the book still misses can be matched to it by hand. *@
+    <p id="match-banner" class="notice" role="status">
+        Searching for <strong>@target.BookTitle</strong> on the list <a asp-page="/Lists/Detail" asp-route-id="@target.ListId">@target.ListName</a>:
+        <b>This is the one</b> on a result matches it by hand as @target.OpenFormats.
+        <a asp-page="/Index" asp-route-Q="@Model.Q">Search without the book</a>
+    </p>
+}
+
 @* A changed choice searches again from the first page: the page number is not part of this form. *@
 <form method="get" class="toolbar-stack" id="search-form">
+    @if (Model.MatchTarget is { } formTarget)
+    {
+        <input type="hidden" name="ForList" value="@formTarget.ListId" />
+        <input type="hidden" name="ForBook" value="@formTarget.ExternalId" />
+    }
     <div class="toolbar">
         <input type="text" name="Q" value="@Model.Q" placeholder="Search MAM" />
         <select name="Lang" id="search-language" aria-label="Language" onchange="this.form.requestSubmit()">

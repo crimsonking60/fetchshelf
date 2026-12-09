@@ -193,6 +193,11 @@ else
                                     <input type="text" name="mam" required placeholder="MAM id or torrent link" aria-label="MAM id or torrent link for the @label.ToLowerInvariant() of @item.Title" />
                                     <button type="submit">Look up</button>
                                 </form>
+                                @if (item.TorrentDetailsUrl is null)
+                                {
+                                    @* The search carries the book along: a result is matched with This is the one. *@
+                                    <text> or </text><a href="@item.MamSearchUrl">search MAM</a>
+                                }
                             </details>
                         }
                     </div>

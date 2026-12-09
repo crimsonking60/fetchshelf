@@ -2,12 +2,14 @@
 @{
     var result = Model.Result;
     var language = Context.Request.Query["Lang"].ToString();
+    var matchTarget = ViewData["MatchTarget"] as Fetchshelf.Web.Pages.Lists.ListMatchTarget;
 }
 @* SwapOob is set when htmx returns this row after a download, to replace the row already on the page (see _DownloadFeedbackPartial). *@
 <tr id="result-@result.MamId" hx-swap-oob="@(Model.SwapOob ? "true" : null)" data-media-type="@result.MediaTypeSlug" data-status="@result.Status.ToString().ToLowerInvariant()" data-in-qbittorrent="@(result.InQBittorrent == true ? "true" : null)" data-genres="@result.GenreIds" data-fiction="@result.Fiction">
     @* A click opens the details in a dialog over the results, which stay as they are; the link itself is the full page, for a new tab. *@
     <td class="result-title"><a asp-page="/Search/Detail" asp-route-mamId="@result.MamId" asp-route-Q="@Context.Request.Query["Q"]" asp-route-Lang="@(language.Length > 0 ? language : null)"
-           hx-get="@Url.Page("/Search/Detail", "Partial", new { mamId = result.MamId, Lang = language.Length > 0 ? language : null })" hx-target="#hit-dialog-body" hx-swap="innerHTML">@result.Title</a>
+           asp-route-ForList="@matchTarget?.ListId" asp-route-ForBook="@matchTarget?.ExternalId"
+           hx-get="@Url.Page("/Search/Detail", "Partial", new { mamId = result.MamId, Lang = language.Length > 0 ? language : null, ForList = matchTarget?.ListId, ForBook = matchTarget?.ExternalId })" hx-target="#hit-dialog-body" hx-swap="innerHTML">@result.Title</a>
         <div class="sub unclamped">
         @if (result.AuthorsShortened)
         {
@@ -67,6 +69,15 @@
     </td>
     @* Its buttons stay on one line, as its heading's column does. *@
     <td class="col-fit result-actions">
+        @if (matchTarget is not null && matchTarget.Takes(result.MamMediaTypeId))
+        {
+            @* A plain post: the list's page saves the match and is shown with what happened. *@
+            <form method="post" asp-page="/Lists/Detail" asp-page-handler="Match" asp-route-id="@matchTarget.ListId" class="inline match-this">
+                <input type="hidden" name="externalId" value="@matchTarget.ExternalId" />
+                <input type="hidden" name="mamId" value="@result.MamId" />
+                <button type="submit" class="primary" title="Match @matchTarget.BookTitle on the list to this torrent by hand">This is the one</button>
+            </form>
+        }
         @if (result.InQBittorrent == true && result.Status is MamResultStatus.None or MamResultStatus.Selected)
         {
             @* qBittorrent has it already: downloading again makes no sense, recording it does. *@

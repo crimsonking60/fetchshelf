@@ -765,8 +765,8 @@ What each run does:
 - The **Lists** page shows every book and what was found for each format, and lets you mark a book done so
   it is no longer searched for.
 - A book MAM has but runs never match, such as one whose title is written very differently, can be **matched by
-  hand** on the **Lists** page from a MAM id or torrent link. That format is then not searched for, and its torrent is
-  neither replaced nor selected by a run, `mode = "auto"` included: it waits for **Download** on the list's page,
+  hand** on the **Lists** page from a MAM id or torrent link, or with **This is the one** on a search of MAM from the
+  book. That format is then not searched for, and its torrent is neither replaced nor selected by a run, `mode = "auto"` included: it waits for **Download** on the list's page,
   which goes through the usual selection rules. See
   [Matching a book by hand](user-guide.md#matching-a-book-by-hand).
 - Selected torrents go to the **Queue** page and are downloaded by the Download job, as autograbs' are.
