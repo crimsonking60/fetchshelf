@@ -17,6 +17,15 @@ public sealed record ListItemSideViewModel(string Text, string? Link)
 
     public bool CanUndoDismiss { get; init; }
 
+    /// <summary>Whether <b>Match by hand</b> is offered: not looked for yet, not found, found, too dear or dismissed.</summary>
+    public bool CanMatchByHand { get; init; }
+
+    /// <summary>Whether the format's torrent was matched by hand, shown beside it.</summary>
+    public bool MatchedByHand { get; init; }
+
+    /// <summary>Whether <b>Clear match</b> is offered: matched by hand, and not yet selected.</summary>
+    public bool CanClearMatch { get; init; }
+
     /// <summary>The found torrent's details on the Search page.</summary>
     public string? DetailsLink { get; init; }
 }

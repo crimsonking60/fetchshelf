@@ -196,6 +196,99 @@ public class DetailModel(
         return Back(id);
     }
 
+    /// <summary>
+    /// The torrent a match by hand would set, for the dialog to confirm: <paramref name="mam"/> is a MAM id or a MAM torrent
+    /// link. MAM is asked for it by id; nothing is saved.
+    /// </summary>
+    public async Task<IActionResult> OnGetMatchPreviewAsync(string id, string externalId, string? mam)
+    {
+        if (ListService is not { } listService)
+        {
+            return NotFound();
+        }
+
+        id = ListIdOf(id);
+        var item = await dbContext.ListItems.AsNoTracking().FirstOrDefaultAsync(i => i.ListId == id && i.ExternalId == externalId);
+        if (item is null)
+        {
+            return NotFound();
+        }
+
+        var preview = new MatchPreviewViewModel { ListId = id, ExternalId = externalId, BookTitle = item.BookTitle, Entered = mam ?? string.Empty };
+        if (ListService.ParseMamId(mam) is not { } mamId)
+        {
+            return Partial("_MatchPreviewPartial", preview with { Problem = "Enter a MAM torrent id, such as 123456, or a link to the torrent on MAM." });
+        }
+
+        try
+        {
+            var result = await listService.PreviewMatchAsync(id, externalId, mamId, HttpContext.RequestAborted);
+            return Partial("_MatchPreviewPartial", preview with
+            {
+                MamId = mamId,
+                MamLink = Duplicates.DuplicateViewModel.MamTorrentLink(mamOptions.BaseUrl, mamId),
+                Result = result,
+                Problem = result.Problem,
+            });
+        }
+        catch (Exception ex) when (!(ex is OperationCanceledException && HttpContext.RequestAborted.IsCancellationRequested))
+        {
+            logger.LogWarning(ex, "Looking up MAM torrent {MamId} for list {ListId} book {ExternalId} failed", mamId, id, externalId);
+            return Partial("_MatchPreviewPartial", preview with { MamId = mamId, Problem = $"Looking it up failed: {MamErrorDescriber.Describe(ex, mamOptions.Timeout)}" });
+        }
+    }
+
+    /// <summary><b>This is the one</b>: matches the book to the MAM torrent by hand, for the torrent's format.</summary>
+    public async Task<IActionResult> OnPostMatchAsync(string id, string externalId, long mamId)
+    {
+        if (ListService is not { } listService)
+        {
+            return NotFound();
+        }
+
+        id = ListIdOf(id);
+        try
+        {
+            var result = await listService.MatchByHandAsync(id, externalId, mamId, HttpContext.RequestAborted);
+            (Message, MessageIsError) = result.Problem is { } problem
+                ? (problem, true)
+                : ($"The {(result.Side == FilterMainType.Audio ? "audiobook" : "ebook")} of {result.Metadata?.Title ?? "the book"} is matched by hand to MAM torrent {mamId}"
+                    + result.Status switch
+                    {
+                        ListItemSideStatus.Existing => ", which is in the library.",
+                        ListItemSideStatus.Selected => ", which is already selected for download.",
+                        _ => ". Download it here when ready.",
+                    }, false);
+        }
+        catch (Exception ex) when (!(ex is OperationCanceledException && HttpContext.RequestAborted.IsCancellationRequested))
+        {
+            logger.LogWarning(ex, "Matching list {ListId} book {ExternalId} to MAM torrent {MamId} failed", id, externalId, mamId);
+            (Message, MessageIsError) = ($"Matching failed: {MamErrorDescriber.Describe(ex, mamOptions.Timeout)}", true);
+        }
+
+        return Back(id);
+    }
+
+    /// <summary><b>Clear match</b>: undoes a match by hand, and the list's next run searches for the format again.</summary>
+    public async Task<IActionResult> OnPostClearMatchAsync(string id, string externalId, string side)
+    {
+        if (ListService is not { } listService || SideOf(side) is not { } format)
+        {
+            return NotFound();
+        }
+
+        id = ListIdOf(id);
+        if (await listService.ClearMatchAsync(id, externalId, format))
+        {
+            Message = $"The match by hand is cleared; the list's next run searches MAM for the {(format == FilterMainType.Audio ? "audiobook" : "ebook")} again.";
+        }
+
+        return Back(id);
+    }
+
+    /// <summary>Whether a book can be matched by hand here: MAM is set up.</summary>
+    public bool CanMatch => ListService is not null;
+
     /// <summary>Puts a found format aside: the list's runs no longer search for it.</summary>
     public async Task<IActionResult> OnPostDismissAsync(string id, string externalId, string side)
     {
@@ -481,18 +574,23 @@ public class DetailModel(
             BookUrl = entity.BookUrl,
             MamSearchUrl = $"/?Q={Uri.EscapeDataString(ListMamQueryBuilder.Build(entity.BookTitle, authors))}",
             TorrentDetailsUrl = isBookmark ? $"/search/{Uri.EscapeDataString(entity.ExternalId)}" : null,
-            Audio = entity.AllowAudio ? Side(entity, FilterMainType.Audio, entity.AudioStatus, entity.AudioMamId, entity.AudioSizeBytes, torrentIds, BookLink(FilterMainType.Audio)) : null,
-            Ebook = entity.AllowEbook ? Side(entity, FilterMainType.Ebook, entity.EbookStatus, entity.EbookMamId, entity.EbookSizeBytes, torrentIds, BookLink(FilterMainType.Ebook)) : null,
+            Audio = entity.AllowAudio ? Side(entity, FilterMainType.Audio, entity.AudioStatus, entity.AudioMamId, entity.AudioSizeBytes, entity.AudioMatchedByHandAt, torrentIds, BookLink(FilterMainType.Audio)) : null,
+            Ebook = entity.AllowEbook ? Side(entity, FilterMainType.Ebook, entity.EbookStatus, entity.EbookMamId, entity.EbookSizeBytes, entity.EbookMatchedByHandAt, torrentIds, BookLink(FilterMainType.Ebook)) : null,
             MarkedDone = entity.MarkedDoneAt is not null,
             Removed = entity.RemovedAt is not null,
-            CanSearchAgain = !isBookmark && entity.LastSearchedAt is not null && entity.RemovedAt is null
-                && (Missing(entity.AllowAudio, entity.AudioStatus, entity) || Missing(entity.AllowEbook, entity.EbookStatus, entity)),
-            NextSearch = !isBookmark && entity.RemovedAt is null && entity.MarkedDoneAt is null
+            // A format matched by hand isn't searched for, so it alone gives the book no search to schedule.
+            CanSearchAgain = !isBookmark && entity.LastSearchedAt is not null && entity.RemovedAt is null && SearchedFor(entity),
+            NextSearch = !isBookmark && entity.RemovedAt is null && entity.MarkedDoneAt is null && SearchedFor(entity)
                 ? ListSearchSchedule.NextSearch(entity.LastSearchedAt, entity.MissingSince, DateTimeOffset.UtcNow)
                 : null,
             MissingSince = entity.MissingSince,
         };
     }
+
+    /// <summary>Whether the list's runs still search MAM for a format of the book: one missing, and not matched by hand.</summary>
+    private static bool SearchedFor(ListItemEntity entity) =>
+        (entity.AudioMatchedByHandAt is null && Missing(entity.AllowAudio, entity.AudioStatus, entity))
+        || (entity.EbookMatchedByHandAt is null && Missing(entity.AllowEbook, entity.EbookStatus, entity));
 
     /// <summary>", 1.2 GiB" after a torrent's status, or nothing when its size isn't known.</summary>
     private static string Size(long? sizeBytes) =>
@@ -503,9 +601,25 @@ public class DetailModel(
     /// <param name="status">The format's status.</param>
     /// <param name="mamId">The torrent last seen for the format.</param>
     /// <param name="sizeBytes">That torrent's size, when known: shown with a torrent to download, to choose between Download and Wedge download.</param>
+    /// <param name="matchedByHandAt">When the format was matched by hand, if it was.</param>
     /// <param name="torrentIds">Recorded torrents' ids by MAM id.</param>
     /// <param name="bookLink">The book's page on the Books page, when the format is in the library; else its torrent's page is linked.</param>
     private static ListItemSideViewModel Side(
+        ListItemEntity entity, FilterMainType side, string? status, long? mamId, long? sizeBytes, DateTimeOffset? matchedByHandAt,
+        Dictionary<long, string> torrentIds, string? bookLink)
+    {
+        var view = SideStatus(entity, side, status, mamId, sizeBytes, torrentIds, bookLink);
+        var open = entity.RemovedAt is null;
+        return view with
+        {
+            Side = side == FilterMainType.Audio ? "audio" : "ebook",
+            CanMatchByHand = open && ListItemSideStatus.CanMatchByHand(status),
+            MatchedByHand = matchedByHandAt is not null,
+            CanClearMatch = open && matchedByHandAt is not null && status != ListItemSideStatus.Selected,
+        };
+    }
+
+    private static ListItemSideViewModel SideStatus(
         ListItemEntity entity, FilterMainType side, string? status, long? mamId, long? sizeBytes, Dictionary<long, string> torrentIds, string? bookLink)
     {
         var format = side == FilterMainType.Audio ? "audiobook" : "ebook";

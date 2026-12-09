@@ -1,0 +1,50 @@
+@model Fetchshelf.Web.Pages.Lists.MatchPreviewViewModel
+@using Fetchshelf.Core.Metadata
+@using Fetchshelf.Data.Entities
+@using Fetchshelf.Web.Pages.Lists
+@* The dialog that confirms a match by hand: the torrent as MAM gives it, for the book on the list. Only This is the one
+   saves the match. *@
+<h2>Match @Model.BookTitle by hand</h2>
+@if (Model.Result is { Record: { } record, Metadata: { } metadata })
+{
+    var format = Model.Result.Side == FilterMainType.Audio ? "audiobook" : "ebook";
+    <div class="meta-block" id="match-preview">
+        <p><span class="label">Title</span><span class="value">@record.Title</span></p>
+        <p><span class="label">Authors</span><span class="value">@(metadata.Authors.Count == 0 ? "-" : string.Join(", ", metadata.Authors))</span></p>
+        <p><span class="label">Narrators</span><span class="value">@(metadata.Narrators.Count == 0 ? "-" : string.Join(", ", metadata.Narrators))</span></p>
+        <p><span class="label">Series</span><span class="value">@(metadata.Series.Count == 0 ? "-" : string.Join(", ", metadata.Series.Select(s => Fetchshelf.Core.Organizer.LibraryMetadataJsonBuilder.FormatSequence(s) is { } number ? $"{s.Name} #{number}" : s.Name)))</span></p>
+        <p><span class="label">Format</span><span class="value">@metadata.MediaType, for the book's @format</span></p>
+        <p><span class="label">Files</span><span class="value">@record.FileCount: @record.FileTypesRaw, @record.SizeRaw</span></p>
+        <p><span class="label">Cost</span><span class="value">@(record.IsVip ? "VIP" : record.IsPersonalFreeleech ? "Personal freeleech" : record.IsFree ? "Freeleech" : "Not free")</span></p>
+        <p><span class="label">On MAM</span><span class="value"><a href="@Model.MamLink" target="_blank" rel="noreferrer">Torrent @Model.MamId</a></span></p>
+    </div>
+}
+@if (Model.Problem is { } problem)
+{
+    <p id="match-problem" class="notice error" role="alert">@problem</p>
+}
+else if (Model.Result is { } result)
+{
+    @if (result.Note is { } note)
+    {
+        <p id="match-note" class="notice" role="status">@note</p>
+    }
+    @if (result.Status == ListItemSideStatus.Existing)
+    {
+        <p class="muted">It is in the library already: the format is marked as in the library.</p>
+    }
+    else if (result.Status == ListItemSideStatus.Selected)
+    {
+        <p class="muted">It is already selected for download: the format is marked as selected.</p>
+    }
+    else
+    {
+        <p class="muted">The format is then found, to download on the list's page; the list's runs no longer search for it.</p>
+    }
+    <form method="post" asp-page="/Lists/Detail" asp-page-handler="Match" asp-route-id="@Model.ListId" class="toolbar">
+        <input type="hidden" name="externalId" value="@Model.ExternalId" />
+        <input type="hidden" name="mamId" value="@Model.MamId" />
+        <button type="submit" class="primary" id="match-confirm">This is the one</button>
+        <button type="button" onclick="document.getElementById('hit-dialog').close()">Cancel</button>
+    </form>
+}

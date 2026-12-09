@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Fetchshelf.Clients.Mam;
 using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Metadata;
@@ -7,12 +9,28 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fetchshelf.Data.AutoDownloader;
 
+/// <summary>A MAM torrent to match a list's book to by hand, or why it can't be.</summary>
+/// <param name="Record">The torrent as MAM gave it; null when it couldn't be looked up.</param>
+/// <param name="Metadata">The torrent's details, mapped.</param>
+/// <param name="Side">The book's format the torrent is for: its own format.</param>
+/// <param name="Status">What the format becomes: found, or already selected or in the library.</param>
+/// <param name="Problem">Why the torrent can't be the book's match; null when it can.</param>
+/// <param name="Note">
+/// A warning that doesn't stop the match: the torrent's title or authors are far from the book's, as a run would have
+/// turned it down.
+/// </param>
+public sealed record HandMatchResult(
+    MamTorrentRecord? Record, TorrentMetadata? Metadata, FilterMainType? Side, string? Status, string? Problem, string? Note = null)
+{
+    internal static HandMatchResult Refused(string problem) => new(null, null, null, null, problem);
+}
+
 /// <summary>
 /// A list's books as its page changes them, one format at a time: a found (or too dear) torrent downloaded by hand, a
-/// found one dismissed, or a dismissed one put back. Mostly for followed lists (`mode = "follow"`), whose runs find but
+/// found one dismissed, a dismissed one put back, or a format matched to a MAM torrent by hand. Mostly for followed lists (`mode = "follow"`), whose runs find but
 /// don't select; a wanted torrent of any list can be downloaded the same way, a wedge spent on it by hand.
 /// </summary>
-public sealed class ListService(
+public sealed partial class ListService(
     FetchshelfDbContext dbContext, MamClient mamClient, MamAccessGate accessGate, SelectionRunner selectionRunner, ListCatalog listCatalog,
     TimeProvider? timeProvider = null)
 {
@@ -138,6 +156,188 @@ public sealed class ListService(
         await dbContext.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    /// <summary>
+    /// The torrent a match by hand would set, for the page to show before anything is saved: MAM is asked for it by id
+    /// (a search, as the search result page does), and nothing is written.
+    /// </summary>
+    public async Task<HandMatchResult> PreviewMatchAsync(string listId, string externalId, long mamId, CancellationToken cancellationToken = default) =>
+        (await LookUpMatchAsync(listId, externalId, mamId, cancellationToken)).Result;
+
+    /// <summary>
+    /// Matches the book to a MAM torrent by hand, for the torrent's own format: that format becomes *found* with the
+    /// torrent (or *selected* or *in the library* when it already is), and is marked as matched by hand, so the list's
+    /// runs neither search for it nor replace or select it. The title and author check a run makes is skipped; the
+    /// download, by hand, goes through the usual selection rules.
+    /// </summary>
+    public async Task<HandMatchResult> MatchByHandAsync(string listId, string externalId, long mamId, CancellationToken cancellationToken = default)
+    {
+        var (item, list, result) = await LookUpMatchAsync(listId, externalId, mamId, cancellationToken);
+        if (result.Problem is not null || item is null || list is null || result is not { Side: { } side, Status: { } status, Record: { } record })
+        {
+            return result;
+        }
+
+        var now = _time.GetUtcNow();
+        var size = MamSizeParser.ParseOrNull(record.SizeRaw);
+        if (side == FilterMainType.Audio)
+        {
+            (item.AudioStatus, item.AudioMamId, item.AudioSizeBytes, item.AudioAt, item.AudioMatchedByHandAt) = (status, mamId, size, now, now);
+        }
+        else
+        {
+            (item.EbookStatus, item.EbookMamId, item.EbookSizeBytes, item.EbookAt, item.EbookMatchedByHandAt) = (status, mamId, size, now, now);
+        }
+
+        item.MissingSince = null;
+        if (ListItemSideStatus.IsHadInPreferredFormat(item.PreferFormat, side.ToString(), status))
+        {
+            item.MarkedDoneAt ??= now;
+        }
+
+        // With the preferred format had, the other one is never wanted, as a run decides it; a find of it is left to look at.
+        var other = side == FilterMainType.Audio ? FilterMainType.Ebook : FilterMainType.Audio;
+        var otherStatus = SideOf(item, other).Status;
+        if (list.PreferFormat == side && IsAllowed(item, other) && !ListItemSideStatus.IsResolved(otherStatus)
+            && otherStatus != ListItemSideStatus.Found && MatchedByHand(item, other) is null)
+        {
+            SetSide(item, other, ListItemSideStatus.NotWanted);
+        }
+
+        await dbContext.SaveChangesAsync(CancellationToken.None);
+        return result;
+    }
+
+    /// <summary>
+    /// Undoes a match by hand: the format is not looked for yet again, without its torrent, and the list's next run
+    /// searches for it. Under `prefer_format`, a book done for the preferred format matched by hand is no longer done, and
+    /// the other format is wanted again. False when the format wasn't matched by hand, or is already selected.
+    /// </summary>
+    public async Task<bool> ClearMatchAsync(string listId, string externalId, FilterMainType side, CancellationToken cancellationToken = default)
+    {
+        var item = await dbContext.ListItems.FirstOrDefaultAsync(i => i.ListId == listId && i.ExternalId == externalId, cancellationToken);
+        if (item is null || MatchedByHand(item, side) is null || SideOf(item, side).Status == ListItemSideStatus.Selected)
+        {
+            return false;
+        }
+
+        var now = _time.GetUtcNow();
+        if (side == FilterMainType.Audio)
+        {
+            (item.AudioStatus, item.AudioMamId, item.AudioSizeBytes, item.AudioAt, item.AudioMatchedByHandAt) = (null, null, null, now, null);
+        }
+        else
+        {
+            (item.EbookStatus, item.EbookMamId, item.EbookSizeBytes, item.EbookAt, item.EbookMatchedByHandAt) = (null, null, null, now, null);
+        }
+
+        (item.LastSearchedAt, item.MissingSince) = (null, null);
+        if (item.PreferFormat == side.ToString())
+        {
+            item.MarkedDoneAt = null;
+            var other = side == FilterMainType.Audio ? FilterMainType.Ebook : FilterMainType.Audio;
+            if (SideOf(item, other).Status == ListItemSideStatus.NotWanted)
+            {
+                SetSide(item, other, null);
+            }
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// The MAM id in what was entered: the id itself, or a MAM torrent link (<c>…/t/123456</c>), with or without the
+    /// rest of the address; null when there is none.
+    /// </summary>
+    public static long? ParseMamId(string? text)
+    {
+        var trimmed = text?.Trim() ?? string.Empty;
+        if (long.TryParse(trimmed, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) && id > 0)
+        {
+            return id;
+        }
+
+        return TorrentLinkPattern().Match(trimmed) is { Success: true } match
+            && long.TryParse(match.Groups[1].Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var linked) && linked > 0
+            ? linked
+            : null;
+    }
+
+    [GeneratedRegex(@"/t/(\d+)(?:[/?#]|$)")]
+    private static partial Regex TorrentLinkPattern();
+
+    /// <summary>
+    /// The book, its list and the torrent, checked for a match by hand: the book is still listed, the list configured, the
+    /// torrent on MAM, of a format the list takes for the book, and that format open to a match.
+    /// </summary>
+    private async Task<(ListItemEntity? Item, ListDefinition? List, HandMatchResult Result)> LookUpMatchAsync(
+        string listId, string externalId, long mamId, CancellationToken cancellationToken)
+    {
+        var item = await dbContext.ListItems.FirstOrDefaultAsync(i => i.ListId == listId && i.ExternalId == externalId, cancellationToken);
+        if (item is null || item.RemovedAt is not null)
+        {
+            return (null, null, HandMatchResult.Refused("That book is no longer listed."));
+        }
+
+        if (listCatalog.Lists.FirstOrDefault(l => l.ListId == listId) is not { } list)
+        {
+            return (null, null, HandMatchResult.Refused("The list is no longer configured."));
+        }
+
+        MamTorrentRecord? record;
+        using (var gate = await accessGate.TryAcquireAsync("Lists page", MamAccessGate.PageWait, cancellationToken))
+        {
+            if (gate is null)
+            {
+                return (null, null, HandMatchResult.Refused($"MAM is busy with {accessGate.Owner ?? "another job"}; try again in a moment."));
+            }
+
+            record = (await mamClient.SearchAsync(new MamSearchQuery { Id = mamId }, cancellationToken)).Data.FirstOrDefault();
+        }
+
+        if (record is null)
+        {
+            return (null, null, HandMatchResult.Refused($"MAM returned no torrent with id {mamId}."));
+        }
+
+        var metadata = MamTorrentMapper.Map(record);
+        var side = FilterMainTypeMapper.FromMediaType(metadata.MediaType);
+        var format = Format(side);
+        if (!IsAllowed(item, side))
+        {
+            return (null, null, new HandMatchResult(record, metadata, side, null, $"It is an {format}, which the list doesn't take for this book: none of its grab blocks looks for {format}s."));
+        }
+
+        var current = SideOf(item, side).Status;
+        if (!ListItemSideStatus.CanMatchByHand(current))
+        {
+            var why = current switch
+            {
+                ListItemSideStatus.Selected => "already selected for download",
+                ListItemSideStatus.Existing => "already in the library",
+                ListItemSideStatus.NotWanted => "not wanted, as the list prefers the other format",
+                _ => "not open to a match",
+            };
+            return (null, null, new HandMatchResult(record, metadata, side, null, $"It is an {format}, and the book's {format} is {why}."));
+        }
+
+        var authors = JsonSerializer.Deserialize<List<string>>(item.AuthorsJson) ?? [];
+        var note = ListLibraryMatcher.FindMatch(item.BookTitle, authors, side, [new ListCandidate<MamTorrentRecord> { Metadata = metadata, Payload = record }]) is null
+            ? "Its title or authors are far from the book's, so a run wouldn't take it: check that it is the same book."
+            : null;
+        var status = await dbContext.Torrents.AnyAsync(t => t.MamId == mamId, cancellationToken)
+            ? ListItemSideStatus.Existing
+            : await dbContext.SelectedTorrents.AnyAsync(t => t.MamId == mamId && t.RemovedAt == null, cancellationToken)
+            ? ListItemSideStatus.Selected
+            : await ListLibraryLookup.FindAsync(dbContext, item, authors, side, cancellationToken) is not null
+            ? ListItemSideStatus.Existing
+            : ListItemSideStatus.Found;
+        return (item, list, new HandMatchResult(record, metadata, side, status, null, note));
+    }
+
+    private static DateTimeOffset? MatchedByHand(ListItemEntity item, FilterMainType side) =>
+        side == FilterMainType.Audio ? item.AudioMatchedByHandAt : item.EbookMatchedByHandAt;
 
     private static (string? Status, long? MamId) SideOf(ListItemEntity item, FilterMainType side) =>
         side == FilterMainType.Audio ? (item.AudioStatus, item.AudioMamId) : (item.EbookStatus, item.EbookMamId);

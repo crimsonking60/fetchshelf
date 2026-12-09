@@ -130,6 +130,9 @@ else
                         <span>@label: @if (side.Link is not null) { <a href="@side.Link">@side.Text</a> } else { @side.Text }@if (side.DetailsLink is not null)
                         {
                             <text> (</text><a href="@side.DetailsLink">details</a><text>)</text>
+                        }@if (side.MatchedByHand)
+                        {
+                            <text> </text><span class="muted matched-by-hand">· matched by hand</span>
                         }</span>
                         @if (side.CanDownload)
                         {
@@ -168,6 +171,29 @@ else
                                 <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
                                 <button type="submit">Undo dismiss</button>
                             </form>
+                        }
+                        @if (side.CanClearMatch)
+                        {
+                            <form method="post" asp-page-handler="ClearMatch" asp-all-route-data="Model.RouteValues()" class="inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="externalId" value="@item.ExternalId" />
+                                <input type="hidden" name="side" value="@side.Side" />
+                                <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
+                                <button type="submit" title="The list's next run searches MAM for it again">Clear match</button>
+                            </form>
+                        }
+                        @if (Model.CanMatch && side.CanMatchByHand)
+                        {
+                            @* The torrent is looked up and shown in the dialog to confirm; nothing is saved until This is the one. *@
+                            var previewUrl = Url.Page("/Lists/Detail", "MatchPreview", new { id = Model.ListId });
+                            <details class="match-by-hand">
+                                <summary>Match by hand</summary>
+                                <form method="get" action="@previewUrl" hx-get="@previewUrl" hx-target="#hit-dialog-body" hx-swap="innerHTML" class="inline">
+                                    <input type="hidden" name="externalId" value="@item.ExternalId" />
+                                    <input type="text" name="mam" required placeholder="MAM id or torrent link" aria-label="MAM id or torrent link for the @label.ToLowerInvariant() of @item.Title" />
+                                    <button type="submit">Look up</button>
+                                </form>
+                            </details>
                         }
                     </div>
                 }
@@ -255,3 +281,5 @@ else
 
     @await Html.PartialAsync("_Pager", Model.Pager)
 }
+
+<partial name="_HitDialog" />

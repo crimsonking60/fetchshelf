@@ -761,6 +761,78 @@ public sealed class ListImporterTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_AFormatMatchedByHand_IsNeitherSearchedReplacedNorSelected_TheOtherFormatIs()
+    {
+        var onMam = false;
+        var harness = CreateHarness(_ => onMam
+            ? Results(Record(11, "Dune", "Frank Herbert"), Record(12, "Dune", "Frank Herbert", ebook: true))
+            : EmptyResultJson);
+        harness.Books.Books = [Book(1, "Dune")];
+        await harness.RunAsync(Entry());
+        var stored = harness.Context.ListItems.Single();
+        (stored.AudioStatus, stored.AudioMamId, stored.AudioMatchedByHandAt) = (ListItemSideStatus.Found, 99, harness.Clock.Now);
+        await harness.Context.SaveChangesAsync();
+
+        onMam = true;
+        harness.Clock.Now += TimeSpan.FromDays(1);
+        var summary = await harness.RunAsync(Entry());
+
+        var item = Item(harness, 1);
+        Assert.Equal(1, summary.Selected);
+        Assert.Equal((ListItemSideStatus.Found, 99L), (item.AudioStatus, item.AudioMamId));
+        Assert.NotNull(item.AudioMatchedByHandAt);
+        Assert.Equal((ListItemSideStatus.Selected, 12L), (item.EbookStatus, item.EbookMamId));
+        Assert.Equal(12, Assert.Single(harness.Context.SelectedTorrents.AsNoTracking()).MamId);
+    }
+
+    [Fact]
+    public async Task RunAsync_OnlyFormatMatchedByHand_IsNotSearchedAtAll()
+    {
+        var harness = CreateHarness(_ => EmptyResultJson);
+        harness.Books.Books = [Book(1, "Dune")];
+        await harness.RunAsync(Entry(grab: AudioOnly()));
+        var stored = harness.Context.ListItems.Single();
+        (stored.AudioStatus, stored.AudioMamId, stored.AudioMatchedByHandAt) = (ListItemSideStatus.Found, 99, harness.Clock.Now);
+        await harness.Context.SaveChangesAsync();
+
+        harness.Clock.Now += TimeSpan.FromDays(8);
+        await harness.RunAsync(Entry(grab: AudioOnly()));
+
+        Assert.Single(harness.Searches);
+        Assert.Equal(ListItemSideStatus.Found, Item(harness, 1).AudioStatus);
+        Assert.Empty(harness.Context.SelectedTorrents.AsNoTracking());
+    }
+
+    [Fact]
+    public async Task RunAsync_SelectionOfAMatchByHandRemovedFromTheQueue_IsFoundAgain_NotSearched()
+    {
+        var harness = CreateHarness(_ => EmptyResultJson);
+        harness.Books.Books = [Book(1, "Dune")];
+        await harness.RunAsync(Entry(grab: AudioOnly()));
+        var stored = harness.Context.ListItems.Single();
+        (stored.AudioStatus, stored.AudioMamId, stored.AudioMatchedByHandAt) = (ListItemSideStatus.Selected, 99, harness.Clock.Now);
+        harness.Context.SelectedTorrents.Add(new SelectedTorrentEntity
+        {
+            MamId = 99,
+            DownloadLink = "dl99",
+            CostDecision = "Ratio",
+            MetadataJson = TorrentMetadataSerializer.Serialize(MamTorrentMapper.Map(SelectionTestSupport.BuildRecord(mamId: 99, title: "Dune", authorName: "Frank Herbert"))),
+            NormalizedTitleKey = TitleNormalizer.Normalize("Dune"),
+            CreatedAt = harness.Clock.Now,
+            RemovedAt = harness.Clock.Now,
+        });
+        await harness.Context.SaveChangesAsync();
+
+        harness.Clock.Now += TimeSpan.FromDays(1);
+        await harness.RunAsync(Entry(grab: AudioOnly()));
+
+        var item = Item(harness, 1);
+        Assert.Equal((ListItemSideStatus.Found, 99L), (item.AudioStatus, item.AudioMamId));
+        Assert.NotNull(item.AudioMatchedByHandAt);
+        Assert.Single(harness.Searches);
+    }
+
+    [Fact]
     public async Task RunAsync_BothFormatsFound_TakesOnlyThePreferredOne()
     {
         var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert"), Record(12, "Dune", "Frank Herbert", ebook: true)));

@@ -334,17 +334,22 @@ public sealed class ListImporter(
                     continue;
                 }
 
+                // A match by hand is kept: its torrent is found again, to be downloaded by hand once more. Anything else is
+                // searched for again.
+                var byHand = (side == FilterMainType.Audio ? item.AudioMatchedByHandAt : item.EbookMatchedByHandAt) is not null;
+                var reopened = byHand ? ListItemSideStatus.Found : null;
                 if (side == FilterMainType.Audio)
                 {
-                    item.AudioStatus = null;
+                    item.AudioStatus = reopened;
                 }
                 else
                 {
-                    item.EbookStatus = null;
+                    item.EbookStatus = reopened;
                 }
 
-                // The other format was left out for this one; with this one gone, the book is wanted in either again.
-                if (list.PreferFormat == side)
+                // The other format was left out for this one; with this one gone, the book is wanted in either again. A
+                // match by hand, found again, still counts as the preferred format.
+                if (list.PreferFormat == side && !byHand)
                 {
                     if (side == FilterMainType.Audio && item.EbookStatus == ListItemSideStatus.NotWanted)
                     {
@@ -357,15 +362,16 @@ public sealed class ListImporter(
                 }
 
                 (item.LastSearchedAt, item.MissingSince) = (null, null);
-                if (list.PreferFormat == side)
+                if (list.PreferFormat == side && !byHand)
                 {
                     item.MarkedDoneAt = null;
                 }
 
                 _logger.LogInformation(
-                    "\"{Title}\": the {Format} {What} MAM torrent {MamId} is gone; searching for it again",
+                    "\"{Title}\": the {Format} {What} MAM torrent {MamId} is gone; {Next}",
                     item.BookTitle, side == FilterMainType.Audio ? "audiobook" : "ebook",
-                    status == ListItemSideStatus.Selected ? "selection of" : "copy from", id);
+                    status == ListItemSideStatus.Selected ? "selection of" : "copy from", id,
+                    byHand ? "it was matched by hand, so it is listed to download again" : "searching for it again");
             }
         }
 
@@ -383,8 +389,10 @@ public sealed class ListImporter(
         ListDefinition list, string name, string grabberName, IReadOnlyList<TorrentFilter> grabFilters, ListItemEntity item,
         IReadOnlyList<long> ignoreTorrents, int budgetLeft, CancellationToken cancellationToken)
     {
-        var needAudio = item.AllowAudio && !ListItemSideStatus.IsResolved(item.AudioStatus);
-        var needEbook = item.AllowEbook && !ListItemSideStatus.IsResolved(item.EbookStatus);
+        // A format matched by hand on the list's page waits for a download by hand: it isn't searched for, and its torrent
+        // is neither replaced nor selected.
+        var needAudio = item.AllowAudio && !ListItemSideStatus.IsResolved(item.AudioStatus) && item.AudioMatchedByHandAt is null;
+        var needEbook = item.AllowEbook && !ListItemSideStatus.IsResolved(item.EbookStatus) && item.EbookMatchedByHandAt is null;
         if (!needAudio && !needEbook)
         {
             return (0, false);
@@ -567,8 +575,10 @@ public sealed class ListImporter(
         }
 
         var side = FilterMainTypeMapper.FromMediaType(metadata.MediaType);
-        var (allowed, status) = side == FilterMainType.Audio ? (item.AllowAudio, item.AudioStatus) : (item.AllowEbook, item.EbookStatus);
-        if (!allowed || ListItemSideStatus.IsResolved(status))
+        var (allowed, status, byHand) = side == FilterMainType.Audio
+            ? (item.AllowAudio, item.AudioStatus, item.AudioMatchedByHandAt)
+            : (item.AllowEbook, item.EbookStatus, item.EbookMatchedByHandAt);
+        if (!allowed || ListItemSideStatus.IsResolved(status) || byHand is not null)
         {
             return (0, false);
         }
@@ -751,54 +761,8 @@ public sealed class ListImporter(
         return true;
     }
 
-    /// <summary>
-    /// The MAM id of a recorded torrent that is the book in this format: by an ISBN of the book's that a lookup found for
-    /// it (<see cref="LookedUpIsbn"/>, or the edition of MAM's own ISBN), else by its title; null when there is none.
-    /// </summary>
-    private async Task<long?> FindLibraryMatchAsync(ListItemEntity item, IReadOnlyList<string> authors, FilterMainType side, CancellationToken cancellationToken)
-    {
-        if (await FindLibraryMatchByIsbnAsync(item, side, cancellationToken) is { } byIsbn)
-        {
-            return byIsbn;
-        }
-
-        var normalizedTitle = TitleNormalizer.Normalize(item.BookTitle);
-        var candidates = await dbContext.Torrents.AsNoTracking()
-            .Where(t => t.NormalizedTitleKey == normalizedTitle)
-            .Select(t => new { t.MamId, t.MetadataJson })
-            .ToListAsync(cancellationToken);
-
-        return ListLibraryMatcher.FindMatch(
-            item.BookTitle, authors, side,
-            candidates.Select(c => new ListCandidate<long> { Metadata = TorrentMetadataSerializer.Deserialize(c.MetadataJson), Payload = c.MamId }))?.Payload;
-    }
-
-    private async Task<long?> FindLibraryMatchByIsbnAsync(ListItemEntity item, FilterMainType side, CancellationToken cancellationToken)
-    {
-        var identifiers = item.IdentifiersJson is { } json ? JsonSerializer.Deserialize<List<string>>(json) ?? [] : [];
-        if (identifiers.Count == 0)
-        {
-            return null;
-        }
-
-        var found = await (
-                from lookup in dbContext.BookLookups.AsNoTracking()
-                where lookup.Source != null && lookup.Isbn != null && identifiers.Contains(lookup.Isbn)
-                join torrent in dbContext.Torrents.AsNoTracking() on lookup.TorrentId equals torrent.Id
-                select new { torrent.MamId, torrent.MetadataJson, lookup.MatchedBy, lookup.Isbn })
-            .ToListAsync(cancellationToken);
-        foreach (var candidate in found)
-        {
-            var metadata = TorrentMetadataSerializer.Deserialize(candidate.MetadataJson);
-            var isBook = candidate.MatchedBy == "isbn" || LookedUpIsbn.Fill(metadata.MediaType, metadata.Isbn, candidate.MatchedBy, candidate.Isbn) is not null;
-            if (isBook && FilterMainTypeMapper.FromMediaType(metadata.MediaType) == side)
-            {
-                return candidate.MamId;
-            }
-        }
-
-        return null;
-    }
+    private Task<long?> FindLibraryMatchAsync(ListItemEntity item, IReadOnlyList<string> authors, FilterMainType side, CancellationToken cancellationToken) =>
+        ListLibraryLookup.FindAsync(dbContext, item, authors, side, cancellationToken);
 
     /// <param name="item">The book.</param>
     /// <param name="side">The format.</param>
