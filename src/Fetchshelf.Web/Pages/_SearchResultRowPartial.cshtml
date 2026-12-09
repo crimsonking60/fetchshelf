@@ -71,12 +71,7 @@
     <td class="col-fit result-actions">
         @if (matchTarget is not null && matchTarget.Takes(result.MamMediaTypeId))
         {
-            @* A plain post: the list's page saves the match and is shown with what happened. *@
-            <form method="post" asp-page="/Lists/Detail" asp-page-handler="Match" asp-route-id="@matchTarget.ListId" class="inline match-this">
-                <input type="hidden" name="externalId" value="@matchTarget.ExternalId" />
-                <input type="hidden" name="mamId" value="@result.MamId" />
-                <button type="submit" class="primary" title="Match @matchTarget.BookTitle on the list to this torrent by hand">This is the one</button>
-            </form>
+            <partial name="/Pages/Lists/_MatchThisPartial.cshtml" model="(matchTarget, result.MamId, (string?)null)" />
         }
         @if (result.InQBittorrent == true && result.Status is MamResultStatus.None or MamResultStatus.Selected)
         {

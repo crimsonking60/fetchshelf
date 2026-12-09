@@ -127,8 +127,10 @@ public class ListMatchFromSearchPageTests
 
         var audio = Row(html, 4242);
         Assert.Contains(">This is the one</button>", audio);
-        Assert.Contains("handler=Match", audio);
-        Assert.Contains("name=\"mamId\" value=\"4242\"", audio);
+        // It opens the dialog that confirms the match, as Match by hand does.
+        Assert.Contains("handler=MatchPreview", audio);
+        Assert.Contains("hx-target=\"#hit-dialog-body\"", audio);
+        Assert.Contains("name=\"mam\" value=\"4242\"", audio);
         Assert.Contains("name=\"externalId\" value=\"1\"", audio);
         Assert.DoesNotContain("This is the one", Row(html, 4343));
     }
@@ -167,24 +169,33 @@ public class ListMatchFromSearchPageTests
         var withoutBook = WebUtility.HtmlDecode(await client.GetStringAsync("/search/4343?handler=Partial"));
 
         Assert.Contains("id=\"match-this\"", ebook);
-        Assert.Contains("name=\"mamId\" value=\"4343\"", ebook);
+        Assert.Contains("handler=MatchPreview", ebook);
+        Assert.Contains("name=\"mam\" value=\"4343\"", ebook);
         Assert.Contains(">Wishlist</a>", ebook);
         Assert.DoesNotContain("match-this", audio);
         Assert.DoesNotContain("match-this", withoutBook);
     }
 
     [Fact]
-    public async Task ThisIsTheOne_FromTheSearch_MatchesTheBook_AndShowsTheList()
+    public async Task ThisIsTheOne_FromTheSearch_AsksToConfirm_ThenMatchesTheBook_AndShowsTheList()
     {
         using var fixture = Fixture();
         await SeedAsync(fixture, ListItemSideStatus.NotFound, ListItemSideStatus.Selected);
         var client = fixture.CreateClient();
         var results = WebUtility.HtmlDecode(await client.GetStringAsync($"/search?handler=Results&Q=tide&{Along}"));
-        var row = Row(results, 4242);
-        var token = System.Text.RegularExpressions.Regex.Match(row, @"name=""__RequestVerificationToken"" type=""hidden"" value=""([^""]+)""").Groups[1].Value;
-        var action = System.Text.RegularExpressions.Regex.Match(row, @"class=""inline match-this"" action=""([^""]+)""").Groups[1].Value;
+        var preview = System.Text.RegularExpressions.Regex.Match(Row(results, 4242), @"action=""([^""]+handler=MatchPreview)""").Groups[1].Value;
 
-        var response = await client.PostAsync(action, new FormUrlEncodedContent(new Dictionary<string, string>
+        var dialog = WebUtility.HtmlDecode(await client.GetStringAsync($"{preview}&externalId=1&mam=4242"));
+
+        Assert.Contains("id=\"match-confirm\"", dialog);
+        using (var scope = fixture.CreateScope())
+        {
+            Assert.Null(scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().ListItems.Single().AudioMatchedByHandAt);
+        }
+
+        var token = System.Text.RegularExpressions.Regex.Match(results, @"name=""__RequestVerificationToken"" type=""hidden"" value=""([^""]+)""").Groups[1].Value;
+        var confirm = System.Text.RegularExpressions.Regex.Match(dialog, @"action=""([^""]+handler=Match)""").Groups[1].Value;
+        var response = await client.PostAsync(confirm, new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["externalId"] = "1",
             ["mamId"] = "4242",
@@ -194,8 +205,8 @@ public class ListMatchFromSearchPageTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("is matched by hand to MAM torrent 4242", html);
-        using var scope = fixture.CreateScope();
-        var item = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().ListItems.Single();
+        using var after = fixture.CreateScope();
+        var item = after.ServiceProvider.GetRequiredService<FetchshelfDbContext>().ListItems.Single();
         Assert.Equal((ListItemSideStatus.Found, 4242L), (item.AudioStatus, item.AudioMamId!.Value));
         Assert.NotNull(item.AudioMatchedByHandAt);
     }

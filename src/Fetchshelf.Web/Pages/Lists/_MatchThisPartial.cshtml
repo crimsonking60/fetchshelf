@@ -1,0 +1,11 @@
+@model (Fetchshelf.Web.Pages.Lists.ListMatchTarget Target, long MamId, string? Id)
+@* This is the one on a search from a list's book: it opens the dialog that confirms the match (the list page's
+   MatchPreview), as Match by hand does; only the dialog's This is the one saves it. *@
+@{
+    var previewUrl = Url.Page("/Lists/Detail", "MatchPreview", new { id = Model.Target.ListId });
+}
+<form method="get" action="@previewUrl" hx-get="@previewUrl" hx-target="#hit-dialog-body" hx-swap="innerHTML" class="inline match-this" id="@Model.Id">
+    <input type="hidden" name="externalId" value="@Model.Target.ExternalId" />
+    <input type="hidden" name="mam" value="@Model.MamId" />
+    <button type="submit" class="primary" title="Match @Model.Target.BookTitle on the list @Model.Target.ListName to this torrent by hand">This is the one</button>
+</form>

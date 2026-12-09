@@ -1544,8 +1544,9 @@ A book can also be matched from a search: **Search MAM** on the book (or **searc
 Search page with the search a run would make, and with the book along. A banner above the results names the book and
 its list, with a link back to the list. The search can be changed as any other; the book stays along until
 **Search without the book**. Each result of a format the book still misses, in the table and on the result's own page
-or dialog, has **This is the one**, which matches the book to it as above, without the dialog to confirm, and goes back
-to the list's page saying what was matched.
+or dialog, has **This is the one**. It opens the same dialog as **Look up**, with its note when the title or authors
+are far from the book's; its **This is the one** saves the match and goes back to the list's page, saying what was
+matched.
 
 ## Books you want, from a file
 

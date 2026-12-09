@@ -8,3 +8,9 @@
 @await Html.PartialAsync("_PageExplanation", "This page shows everything MAM returns for this torrent, as a search sees it, and whether Fetchshelf and qBittorrent have it.")
 
 @await Html.PartialAsync("_HitDetailsPartial", Model)
+
+@if (Model.MatchTarget is not null)
+{
+    @* For This is the one, which confirms the match in a dialog. *@
+    <partial name="_HitDialog" />
+}
