@@ -14,6 +14,7 @@ public partial class ListEditorTests
 {
     private const string Config = """
         mam_id = ""
+        lists_in_ui = true
         languages = ["English"]
 
         [hardcover]
@@ -78,7 +79,7 @@ public partial class ListEditorTests
     [Fact]
     public async Task Editor_WithoutAHardcoverToken_IsntThere()
     {
-        using var fixture = new FetchshelfWebAppFixture("mam_id = \"\"\n");
+        using var fixture = new FetchshelfWebAppFixture("mam_id = \"\"\nlists_in_ui = true\n");
 
         var response = await fixture.CreateClient().GetAsync("/Lists/Edit");
 

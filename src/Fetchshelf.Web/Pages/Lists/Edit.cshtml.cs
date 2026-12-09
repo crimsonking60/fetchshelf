@@ -36,9 +36,9 @@ public partial class EditModel(PageListStore store, ListCatalog listCatalog, Fet
 
     /// <summary>
     /// Whether a list of <paramref name="kind"/> can be added: a Hardcover list with the `[hardcover]` token, a list file
-    /// always, and the bookmarks list while there is none, in the file or on the page.
+    /// always, and the bookmarks list while there is none, in the file or on the page. None without `lists_in_ui`.
     /// </summary>
-    public static bool CanAdd(string kind, FetchshelfSettings settings, ListCatalog catalog) => kind switch
+    public static bool CanAdd(string kind, FetchshelfSettings settings, ListCatalog catalog) => settings.ListsInUi && kind switch
     {
         PageListBlock.HardcoverList => settings.Hardcover is not null,
         PageListBlock.FileList => true,
@@ -65,6 +65,11 @@ public partial class EditModel(PageListStore store, ListCatalog listCatalog, Fet
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
+        if (!settings.ListsInUi)
+        {
+            return NotFound();
+        }
+
         if (Id is null)
         {
             var kind = Kind ?? PageListBlock.HardcoverList;
@@ -89,6 +94,11 @@ public partial class EditModel(PageListStore store, ListCatalog listCatalog, Fet
 
     public async Task<IActionResult> OnPostAsync(string? op, CancellationToken cancellationToken)
     {
+        if (!settings.ListsInUi)
+        {
+            return NotFound();
+        }
+
         // The kind is the list's own, or the one asked for, never what the form says.
         var kind = Id is null ? Kind ?? PageListBlock.HardcoverList : (await store.FindAsync(Id, cancellationToken))?.Kind;
         if (kind is null || (Id is null && !CanAdd(kind, settings, listCatalog)))
