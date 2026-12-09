@@ -40,6 +40,9 @@ public class IndexModel(
     /// <summary>MAM's address, for the link each title carries to its torrent there.</summary>
     public string MamBaseUrl => mamOptions.BaseUrl;
 
+    /// <summary>The selection an Update just saved, marked as saved on its row.</summary>
+    public int? UpdatedId { get; private set; }
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         var entities = await dbContext.SelectedTorrents.Where(s => s.RemovedAt == null).ToListAsync(cancellationToken);
@@ -124,6 +127,15 @@ public class IndexModel(
             await dbContext.SaveChangesAsync();
         }
 
-        return RedirectToPage();
+        // From htmx, the page as it now is, of which the row and the numbers above are swapped in; otherwise back to the
+        // page, sorted as it was, at the row.
+        if (Request.Headers.ContainsKey("HX-Request"))
+        {
+            UpdatedId = id;
+            await OnGetAsync(HttpContext.RequestAborted);
+            return Page();
+        }
+
+        return RedirectToPage(null, null, new { Sort, Dir }, $"selection-{id}");
     }
 }

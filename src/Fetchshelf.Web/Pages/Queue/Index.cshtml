@@ -63,10 +63,15 @@ else
     @* Each row's Update has its own form (referenced by the inputs' and button's form attribute) so one row can be saved
        on its own; they sit outside the bulk-remove form below because forms cannot nest. Only rows still waiting to
        download get one: cost, category and tags are used when the torrent is added to qBittorrent, so once a row has
-       started, editing them would change nothing. *@
+       started, editing them would change nothing. htmx swaps in just that row and the numbers above, so the page keeps
+       its place and the other rows keep what was typed in them; without it the page comes back sorted as it was, at
+       the row. *@
     @foreach (var selection in Model.Selections.Where(s => s.StartedAt is null))
     {
-        <form id="update-@selection.Id" method="post" asp-page-handler="Update">@Html.AntiForgeryToken()</form>
+        var updateUrl = Url.Page("/Queue/Index", "Update", new { Model.Sort, Model.Dir });
+        <form id="update-@selection.Id" method="post" action="@updateUrl" hx-post="@updateUrl"
+              hx-target="#selection-@selection.Id" hx-select="#selection-@selection.Id" hx-swap="outerHTML"
+              hx-select-oob="#queue-summary" hx-disabled-elt="#selection-@selection.Id button">@Html.AntiForgeryToken()</form>
     }
 
     <form method="post" asp-page-handler="RemoveSelected">
@@ -87,7 +92,7 @@ else
             <tbody>
                 @foreach (var selection in Model.Selections)
                 {
-                    <tr>
+                    <tr id="selection-@selection.Id">
                         <td class="col-fit"><input class="selection-select" type="checkbox" name="selectedIds" value="@selection.Id" aria-label="Select @selection.Title" /></td>
                         <td>
                             @* Opens the selection's details in a dialog; the link itself goes to the torrent on MAM, for a new tab. *@
@@ -128,6 +133,10 @@ else
                             @if (selection.StartedAt is null)
                             {
                                 <button form="update-@selection.Id" type="submit">Update</button>
+                                @if (Model.UpdatedId == selection.Id)
+                                {
+                                    <span class="sub selection-saved" role="status">Saved</span>
+                                }
                             }
                         </td>
                     </tr>
