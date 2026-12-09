@@ -1,3 +1,4 @@
+using Fetchshelf.Data.Configuration;
 using Fetchshelf.Web.Navigation;
 
 namespace Fetchshelf.Web.Tests;
@@ -74,4 +75,89 @@ public class NavModelTests
     [InlineData("/Series/Index", "/Torrents/Index", false)]
     public void IsCurrent_AnEntryOwnsItsFolder_AndSearchOnlyItself(string current, string entry, bool expected) =>
         Assert.Equal(expected, NavModel.IsCurrent(current, entry));
+
+    private static readonly NavInputs Everything = Inputs(account: true, follow: true, lists: true, seeding: true);
+
+    private static string[] SectionLabels(NavModel model) => model.Sections.Select(s => s.Label).ToArray();
+
+    [Fact]
+    public void ShownPages_WithEverythingConfigured_AreEveryMenuKey_InOrder() =>
+        Assert.Equal(MenuPageKeys.All, NavModel.ShownPages(Everything).Select(e => e.Key).ToArray());
+
+    [Fact]
+    public void Build_TheDefaultMenuWrittenOut_IsTheDefault()
+    {
+        var written = NavModel.Build(Everything, NavModel.DefaultMenu);
+        var unset = NavModel.Build(Everything);
+
+        Assert.Equal(SectionLabels(unset), SectionLabels(written));
+        Assert.Equal(unset.Sections.SelectMany(s => Labels(s.Entries)), written.Sections.SelectMany(s => Labels(s.Entries)));
+        Assert.DoesNotContain("Others", SectionLabels(unset));
+    }
+
+    [Fact]
+    public void Build_ACustomMenu_HasItsOrderAndLabels_AndOthersGetsWhatItLeftOut_InTheTablesOrder()
+    {
+        MenuItem[] menu =
+        [
+            new MenuPage(MenuPageKeys.Search, "Search"),
+            new MenuPage(MenuPageKeys.Torrents),
+            new MenuSection("Shelf", [new MenuPage(MenuPageKeys.Series), new MenuPage(MenuPageKeys.Books, "My books")]),
+        ];
+
+        var model = NavModel.Build(Everything, menu);
+
+        Assert.Equal(["Search", "Torrents", "Shelf", "Others"], SectionLabels(model));
+        Assert.Equal(["Series", "My books"], Labels(Section(model, "Shelf").Entries));
+        Assert.Equal(
+            ["Following", "Lists", "Library check", "Queue", "Jobs", "Errors", "Duplicates", "Config", "Account", "Events", "Statistics", "Unsats burndown", "MAM API stats"],
+            Labels(Section(model, "Others").Entries));
+    }
+
+    [Fact]
+    public void Build_PagesNotConfigured_AreLeftOut_AndASectionWithNoneShownWithThem()
+    {
+        MenuItem[] menu =
+        [
+            new MenuSection("Watch", [new MenuPage(MenuPageKeys.Following), new MenuPage(MenuPageKeys.Unsatisfied)]),
+            new MenuPage(MenuPageKeys.Account),
+            new MenuSection("Library", [new MenuPage(MenuPageKeys.Books)]),
+        ];
+
+        var model = NavModel.Build(Inputs(), menu);
+
+        Assert.Equal(["Library", "Others"], SectionLabels(model));
+        Assert.False(Section(model, "Library").HasSubmenu);
+        Assert.DoesNotContain("Following", Labels(Section(model, "Others").Entries));
+    }
+
+    [Theory]
+    [InlineData("/Shelves/Edit", "Mine")]
+    [InlineData("/Search/Detail", "Mine")]
+    [InlineData("/Books/Detail", "Mine")]
+    public void Build_AMovedPage_TakesTheFoldersItAlsoOwnsAlong(string page, string expected)
+    {
+        MenuItem[] menu = [new MenuSection("Mine", [new MenuPage(MenuPageKeys.Search), new MenuPage(MenuPageKeys.Books)])];
+
+        var model = NavModel.Build(Inputs(), menu);
+
+        Assert.Equal(expected, model.CurrentSection(page)?.Label);
+        Assert.Contains(model.CurrentSection(page)!.Entries, e => e.Owns(page));
+    }
+
+    [Fact]
+    public void HomeUrl_ByDefault_IsBooks() => Assert.Equal("/books", NavModel.Build(Inputs()).HomeUrl);
+
+    [Theory]
+    [InlineData(null, "/search")]
+    [InlineData(MenuPageKeys.LibraryCheck, "/librarycheck")]
+    [InlineData(MenuPageKeys.Duplicates, "/duplicates")]
+    [InlineData(MenuPageKeys.Following, "/search")]
+    public void HomeUrl_IsHomePage_WhenShown_ElseTheMenusFirstShownPage(string? homePage, string expected)
+    {
+        // Account isn't shown without a MAM account, so the first page is Search, in a section's first place.
+        MenuItem[] menu = [new MenuPage(MenuPageKeys.Account), new MenuSection("Find", [new MenuPage(MenuPageKeys.Search), new MenuPage(MenuPageKeys.Books)])];
+
+        Assert.Equal(expected, NavModel.Build(Inputs(), menu, homePage).HomeUrl);
+    }
 }

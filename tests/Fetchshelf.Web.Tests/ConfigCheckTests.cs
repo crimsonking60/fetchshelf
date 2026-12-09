@@ -248,4 +248,30 @@ public sealed class ConfigCheckTests : IDisposable
         Assert.Equal(0, exitCode);
         Assert.Contains("Goodreads: lists/export.csv: 1 book (CSV); lines not read: 4 (it has no title)", output);
     }
+
+    [Fact]
+    public void Check_WithoutMenu_PrintsTheDefaultMenuAndBooksAsTheHomePage()
+    {
+        var (exitCode, output) = Check("mam_id = \"\"\n");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Menu (the default):\n  Library: Books, Series, Library check\n  Search MAM\n  Manage: Torrents, Queue, Jobs, Errors, Duplicates, Config\n  Insight: Events, Statistics\n", output.ReplaceLineEndings("\n"));
+        Assert.Contains("Home page: Books (/books)", output);
+    }
+
+    [Fact]
+    public void Check_ACustomMenu_PrintsItWithOthers_AndWarnsOfAHomePageNotShown()
+    {
+        var (exitCode, output) = Check("""
+            mam_id = ""
+            home_page = "following"
+            menu = [{ page = "search", label = "Search" }, { section = "Mine", pages = ["books", "following"] }]
+            """);
+
+        var text = output.ReplaceLineEndings("\n");
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Warning: home_page: the page \"following\" needs a [follow] section", text);
+        Assert.Contains("Menu:\n  Search\n  Mine: Books\n  Others: Series, Library check, Torrents,", text);
+        Assert.Contains("Home page: Search (/search)", text);
+    }
 }

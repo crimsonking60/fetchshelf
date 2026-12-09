@@ -44,7 +44,7 @@
         <div class="nav-sub" role="group" aria-label="@current.Label">
             @foreach (var entry in current.Entries)
             {
-                <a asp-page="@entry.Page" aria-current="@(NavModel.IsCurrent(currentPage, entry.Page) ? "page" : null)">@entry.Label@if (entry.Badge is { } badge)
+                <a asp-page="@entry.Page" aria-current="@(entry.Owns(currentPage) ? "page" : null)">@entry.Label@if (entry.Badge is { } badge)
                     {
                         <span id="@badge.Id" class="nav-badge" title="@badge.Title">@badge.Count</span>
                     }</a>

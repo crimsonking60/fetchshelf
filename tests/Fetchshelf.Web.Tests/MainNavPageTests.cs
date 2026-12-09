@@ -109,4 +109,54 @@ public class MainNavPageTests
         Assert.Contains("<h1 class=\"brand\">\n            <a href=\"/\">", html.Replace("\r\n", "\n"));
         Assert.Contains("href=\"/search\" class=\"nav-section\">Search MAM", html);
     }
+
+    private const string CustomMenu = """
+        mam_id = ""
+        menu = [
+          { page = "search", label = "Search" },
+          { section = "Shelf", pages = ["books", { page = "series", label = "All series" }] },
+          "jobs",
+        ]
+        """;
+
+    [Fact]
+    public async Task ACustomMenu_IsShownInItsOrder_WithOthersLast()
+    {
+        using var fixture = new FetchshelfWebAppFixture(configToml: CustomMenu);
+
+        var nav = Nav(await fixture.CreateClient().GetStringAsync("/Series"));
+
+        Assert.Equal(["Search", "Shelf", "Jobs", "Others"], Links(Top(nav)).Where(l => l.Length > 0).ToArray());
+        Assert.Equal(["Books", "All series"], Links(Sub(nav)!));
+        Assert.Matches("<a [^>]*aria-current=\"page\"[^>]*>All series</a>", Sub(nav)!);
+        Assert.Contains("href=\"/LibraryCheck\" class=\"nav-section\">Others", nav);
+    }
+
+    [Fact]
+    public async Task APageInOthers_ShowsOthersSecondBar()
+    {
+        using var fixture = new FetchshelfWebAppFixture(configToml: CustomMenu);
+
+        var nav = Nav(await fixture.CreateClient().GetStringAsync("/Config"));
+
+        Assert.Contains("aria-label=\"Others\"", Sub(nav)!);
+        Assert.Equal(["Library check", "Torrents", "Queue", "Errors", "Duplicates", "Config", "Events", "Statistics"], Links(Sub(nav)!));
+    }
+
+    [Theory]
+    [InlineData("mam_id = \"\"\n", "/", "/books")]
+    [InlineData(CustomMenu, "/", "/search")]
+    [InlineData(CustomMenu + "\nhome_page = \"jobs\"\n", "/", "/jobs")]
+    [InlineData("mam_id = \"\"\nhome_page = \"duplicates\"\n", "/", "/duplicates")]
+    [InlineData("mam_id = \"\"\nhome_page = \"following\"\n", "/", "/books")]
+    [InlineData("mam_id = \"\"\nhome_page = \"jobs\"\n", "/?Q=tide", "/search?Q=tide")]
+    public async Task TheHomePage_IsHomePage_ElseTheMenusFirstPage_AndAnOldSearchLinkStillSearches(string toml, string path, string expected)
+    {
+        using var fixture = new FetchshelfWebAppFixture(configToml: toml);
+
+        var response = await fixture.CreateNoRedirectClient().GetAsync(path);
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(expected, response.Headers.Location!.OriginalString);
+    }
 }

@@ -231,6 +231,8 @@ These go at the top of the file, before any section.
 | `genres` | `false` | Use MAM's genres and its fiction/nonfiction: libraries can take books by genre ([`allow_genres`, `deny_genres`, `fiction`](#libraries-by-genre)), the Torrents, Books and Search pages filter by them, a torrent's **Edit** page sets them, and `metadata.json`, `metadata.opf`, Audiobookshelf and OPDS get MAM's genre names with *Fiction* or *Nonfiction*. Off, Fetchshelf behaves as it did without them, and those library settings stop startup. |
 | `read_status` | `false` | A book's details on the **Books** page have **I have read this**, and the page filters by it. The marks are kept in the database. See [Marking books as read](user-guide.md#marking-books-as-read). |
 | `lists_in_ui` | `false` | **Experimental.** Lists ([`[[hardcover_list]]`](#hardcover_list), [`[[file_list]]`](#file_list), [`[[bookmarks_list]]`](#bookmarks_list)) can be added, changed, copied from this file and removed on the **Lists** page, as well as set here. Off, lists already set on the page keep running, but can't be changed or removed there. See [Lists set on the page](user-guide.md#lists-set-on-the-page). |
+| `menu` | the default menu | The top bar's sections and pages, in order, with pages left out of it in a last section, **Others**. See [The menu](#the-menu). |
+| `home_page` | the menu's first page | The page `/` and the Fetchshelf name at the top left lead to, by its key, such as `"search"`. See [The home page](#the-home-page). |
 | `covers` | `0` | Write a cover into every linked book's folder that has no image, from the book's own files (each Link run spends at most about 20 seconds reading them) or, at most this many per run, fetched: from Hardcover (with the `[hardcover]` token) by ISBN, ASIN, or title and author, then from Open Library by ISBN, then, for audiobooks, from Audnexus by ASIN; `0` to `100`. Only those details are sent. `0` writes none. Series libraries are left out. Never from MAM, whose image server refuses Fetchshelf. Its old name, `covers_from_mam`, still works, with a warning to rename it; both set is an error. See [Covers](user-guide.md#covers). |
 | `metadata_lookups` | `0` | How many linked books each Link run looks up, newest first, at Hardcover (with the `[hardcover]` token) by ISBN or ASIN, else by title and author, then at Open Library, for the year each was first published (shown on the Books page and sorted by), its series, pages, genres and ISBN; `0` to `100`. Only the ISBN, ASIN, title and first author are sent; a comic book is looked up by its ISBN only, as the sources list collected volumes, not single issues. `0` looks up none, so nothing is sent anywhere. A book not found is looked up again after 90 days, one found after a year, and one refreshed from MAM on its next run. What is found is kept apart from MAM's metadata. The year goes into `metadata.json` (`publishedYear`), `metadata.opf` (`dc:date`), Audiobookshelf and OPDS (`dc:issued`), and with `genres = true` the genres follow MAM's there; when a lookup changes these, the book's metadata files are written again and its Audiobookshelf item updated. An ebook found by title, or an audiobook found by ASIN, without an ISBN on MAM gets the ISBN found, for covers and list matching. See [First published years](user-guide.md#first-published-years). |
 | `description` | `"mam"` | Whose description a book gets in `metadata.json`, `metadata.opf`, Audiobookshelf, OPDS and the Books page: `"mam"`, MAM's (the uploader's); `"lookup"`, the one `metadata_lookups` found at Hardcover, else MAM's. A torrent's page shows both. A change reaches the metadata files at a book's next relink or lookup. |
@@ -356,6 +358,91 @@ scrape_configs:
     static_configs:
       - targets: ["fetchshelf:3157"]
 ```
+
+### The menu
+
+`menu` sets what the top bar holds and in what order: sections, each with its pages on a second bar under the top bar
+while one of them is open, and pages on the top bar by themselves. Left out, the menu is the default below.
+
+```toml
+menu = [
+  { section = "Library", pages = ["books", "following", "series", "lists", "library_check"] },
+  "search",
+  { section = "Manage", pages = ["torrents", "queue", "jobs", "errors", "duplicates", "config"] },
+  { section = "Insight", pages = ["account", "events", "statistics", "unsatisfied", "mam_api"] },
+]
+```
+
+Each item of `menu` is one of:
+
+- **a page's key**, such as `"search"`: the page on the top bar by itself, under its label;
+- **`{ page = "...", label = "..." }`**: the same, under another label;
+- **`{ section = "...", pages = [...] }`**: a section, under its name. Each of its `pages` is a key or
+  `{ page, label }`. A section can't hold another one.
+
+Like every top-level setting, `menu` goes above the first `[section]` of the file. An inline table (`{ ... }`) must be
+written on one line; the list around it may take several, as above.
+
+Pages are named by keys that stay the same when a label changes:
+
+| Key | Page | Label |
+|---|---|---|
+| `books` | Books, and the shelves' pages | Books |
+| `following` | Following; only with [`[follow]`](#follow) | Following |
+| `series` | Series | Series |
+| `lists` | Lists; only with a list, or with `mam_id` set, so one can be added | Lists |
+| `library_check` | Library check | Library check |
+| `search` | Search, and a search result's page | Search MAM |
+| `torrents` | Torrents | Torrents |
+| `queue` | Queue | Queue |
+| `jobs` | Jobs | Jobs |
+| `errors` | Errors | Errors |
+| `duplicates` | Duplicates | Duplicates |
+| `config` | Config | Config |
+| `account` | Account; only with `mam_id` set | Account |
+| `events` | Events | Events |
+| `statistics` | Statistics | Statistics |
+| `unsatisfied` | Unsats burndown; only with [`[seeding]`](#seeding) | Unsats burndown |
+| `mam_api` | MAM API stats; only with `mam_id` set | MAM API stats |
+
+- **Every page stays reachable.** Pages that `menu` leaves out go to a last section, **Others**, in the order of the
+  table above. When `menu` names every page, there is no Others.
+- **Pages only shown with some settings** are left out when those settings aren't there, and so is a section with none of
+  its pages left; naming them is no mistake, so one `menu` serves files with and without `[follow]` or `[seeding]`.
+- **A section with one page shown** has no second bar, as Search MAM has by default.
+- **Counts** on a page, such as the errors on Errors, are shown on its section's link too, wherever the page is.
+- **Mistakes stop Fetchshelf starting**, and `--check-config` reports them: a key it doesn't know (the message lists
+  those it does), a page named twice, a section without a name or without pages, two sections of the same name, a
+  section called *Others*, a section inside a section, and a table with keys other than these.
+
+`--check-config` prints the menu it will use, a line per section, with Others.
+
+The menu before the two-level bar of 2026-12, with its labels of then, is written as below. Its pages and sections
+are on the same two-level bar as today's; the old bar's dropdowns are not brought back. As its first page is Search,
+that is the home page too, as it was then.
+
+```toml
+menu = [
+  { page = "search", label = "Search" },
+  "torrents", "queue", "jobs", "errors",
+  { section = "Library", pages = ["books", "series", "following", "lists", "duplicates", "library_check"] },
+  { section = "Insight", pages = ["events", "statistics", { page = "unsatisfied", label = "Unsatisfied burndown" }, { page = "mam_api", label = "MAM API" }] },
+  "account",
+  "config",
+]
+```
+
+### The home page
+
+`home_page` names the page that `/` leads to, and with it the Fetchshelf name at the top left and the page after
+logging in, by a key from [the menu's table](#the-menu), such as `home_page = "search"`.
+
+- Left out, it is the first page of the menu as shown, left to right: Books with the default menu.
+- It can be any page, including one in Others.
+- A key Fetchshelf doesn't know stops it starting. A page these settings don't show, such as `following` without
+  `[follow]`, is a warning at start-up and in `--check-config`; `/` then leads to the menu's first page.
+- `/` with a search in it (`/?Q=...`), an old link to a search from when the Search page was the home page, still
+  leads to the Search page.
 
 ## `[search]`
 

@@ -58,6 +58,15 @@ metrics = false       # serve Prometheus metrics at /metrics
 genres = true         # MAM's genres and fiction/nonfiction: libraries by genre, and genre filters on the pages; default false
 lists_in_ui = true    # experimental: add, change and remove lists on the Lists page as well; default false
 read_status = true    # "I have read this" on a book's details, and a Read filter on the Books page; default false
+# The top bar's sections and pages, by fixed keys; pages left out go to a last section, Others. Left out, the
+# menu is the default, which this one is with Search under a shorter label. See "The menu" in docs/configuration.md.
+menu = [
+  { section = "Library", pages = ["books", "following", "series", "lists", "library_check"] },
+  { page = "search", label = "Search" },
+  { section = "Manage", pages = ["torrents", "queue", "jobs", "errors", "duplicates", "config"] },
+  { section = "Insight", pages = ["account", "events", "statistics", "unsatisfied", "mam_api"] },
+]
+home_page = "books"   # the page / leads to, by its key; default the menu's first page
 
 database_wal = true # SQLite write-ahead log, for a responsive UI during long jobs. Default false;
                     # only turn it on if the database is on a local disk, not a network share (NFS/SMB)
