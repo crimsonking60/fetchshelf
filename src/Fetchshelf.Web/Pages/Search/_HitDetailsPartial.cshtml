@@ -9,11 +9,11 @@
         @busy
         @if (Model.InDialog)
         {
-            <button type="button" hx-get="@Url.Page("/Search/Detail", "Partial", new { mamId = Model.MamId })" hx-target="#hit-dialog-body" hx-swap="innerHTML">Try again</button>
+            <button type="button" hx-get="@Url.Page("/Search/Detail", "Partial", new { mamId = Model.MamId, Model.ForList, Model.ForBook })" hx-target="#hit-dialog-body" hx-swap="innerHTML">Try again</button>
         }
         else
         {
-            <a href="@Url.Page("/Search/Detail", new { mamId = Model.MamId, Q = Model.Q })">Try again</a>
+            <a href="@Url.Page("/Search/Detail", new { mamId = Model.MamId, Q = Model.Q, Model.ForList, Model.ForBook })">Try again</a>
         }
     </p>
 }
@@ -27,6 +27,15 @@ else if (Model.Record is { } record)
 {
     <h2>@record.Title</h2>
     <p><a id="open-on-mam" href="@Model.MamLink" target="_blank" rel="noreferrer">Open on MAM</a></p>
+    @if (Model.CanMatch && Model.MatchTarget is { } target)
+    {
+        @* The search was from a list's book still missing this torrent's format. *@
+        @* A div, not a p: a browser ends a p where a form starts. *@
+        <div id="match-for" class="toolbar">
+            @await Html.PartialAsync("/Pages/Lists/_MatchThisPartial.cshtml", (target, Model.MamId, (string?)"match-this"))
+            <span class="muted">for @target.BookTitle on the list <a asp-page="/Lists/Detail" asp-route-id="@target.ListId">@target.ListName</a></span>
+        </div>
+    }
 
     <div class="hit-summary">
         @* The cover is looked up only when the browser asks for it; with none found, the handler answers 404, and the

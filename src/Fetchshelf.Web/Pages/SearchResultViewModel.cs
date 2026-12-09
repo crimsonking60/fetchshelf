@@ -10,6 +10,9 @@ public sealed record SearchResultViewModel(
     long MamId, string Title, string AuthorsDisplay, long SizeBytes, string SizeDisplay, bool IsFree, bool IsPersonalFreeleech, bool IsVip,
     bool WedgePreHighlighted, MamResultStatus Status, string MediaTypeSlug, string MediaTypeLabel)
 {
+    /// <summary>MAM's media type id, the old main category's when MAM gives none; a list's book is matched by it.</summary>
+    public int MamMediaTypeId { get; init; }
+
     /// <summary>The genres by MAM's ids, space-separated, for the page's Genre filter; empty without any.</summary>
     public string GenreIds { get; init; } = string.Empty;
 
@@ -80,6 +83,7 @@ public sealed record SearchResultViewModel(
         MediaTypeSlug: MediaTypeSlugOf(record),
         MediaTypeLabel: MediaTypeLabelOf(record))
         {
+            MamMediaTypeId = MamTorrentMapper.EffectiveMediaTypeId(record),
             Authors = record.Authors.OrderBy(kv => kv.Key).Select(kv => kv.Value).ToList(),
             MetadataQuality = RateMetadata(record),
             FormatQuality = preferenceLists is null ? null : RateFormats(record, preferenceLists),

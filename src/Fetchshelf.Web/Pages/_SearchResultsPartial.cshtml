@@ -1,4 +1,8 @@
 @model Fetchshelf.Web.Pages.IndexModel
+@{
+    // For the rows: the list's book the search is for, whose missing formats' results get This is the one.
+    ViewData["MatchTarget"] = Model.MatchTarget;
+}
 
 @if (Model.SearchNotice is not null && Model.SearchBusy is null && Model.SearchError is null)
 {

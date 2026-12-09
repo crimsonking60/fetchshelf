@@ -56,6 +56,20 @@ public class IndexModel(
     [BindProperty(SupportsGet = true)]
     public string? Type { get; set; }
 
+    /// <summary>With <see cref="ForBook"/>, the list whose book the search is for, to be matched by hand to a result.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? ForList { get; set; }
+
+    /// <summary>With <see cref="ForList"/>, the book's id at its list's service.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? ForBook { get; set; }
+
+    /// <summary>
+    /// The list's book the search is for, named in a banner, whose missing formats' results get <b>This is the one</b>;
+    /// null without one, or when it is no longer on the list or nothing of it is left to match.
+    /// </summary>
+    public Lists.ListMatchTarget? MatchTarget { get; private set; }
+
     /// <summary>The page of results, from 1. Not called Page: Razor Pages keeps that name for itself.</summary>
     [BindProperty(SupportsGet = true)]
     public int PageNumber { get; set; } = 1;
@@ -142,12 +156,18 @@ public class IndexModel(
             values[nameof(PageNumber)] = pageNumber;
         }
 
+        if (!string.IsNullOrEmpty(ForList) && !string.IsNullOrEmpty(ForBook))
+        {
+            values[nameof(ForList)] = ForList;
+            values[nameof(ForBook)] = ForBook;
+        }
+
         return values;
     }
 
     /// <summary>The query-string names that make up a search, carried through a result's Download and Import forms.</summary>
     public static IReadOnlySet<string> SearchStateKeys { get; } =
-        new HashSet<string>([nameof(Q), nameof(Lang), nameof(In), nameof(Sort), nameof(Type), nameof(PageNumber)], StringComparer.OrdinalIgnoreCase);
+        new HashSet<string>([nameof(Q), nameof(Lang), nameof(In), nameof(Sort), nameof(Type), nameof(PageNumber), nameof(ForList), nameof(ForBook)], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The cookie that remembers the category chosen for downloads, as people usually fill one library at a time.</summary>
     public const string CategoryCookie = "fs-search-category";
@@ -283,7 +303,11 @@ public class IndexModel(
     /// <see cref="OnGetResultsAsync"/> (htmx, on load) while a spinner covers it. Reading qBittorrent's torrent
     /// list starts here, so it is usually ready by the time the results are.
     /// </summary>
-    public void OnGet() => qbittorrentPresence.Warm();
+    public async Task OnGetAsync()
+    {
+        qbittorrentPresence.Warm();
+        MatchTarget = await Lists.ListMatchTarget.LoadAsync(dbContext, ForList, ForBook, HttpContext.RequestAborted);
+    }
 
     /// <summary>The results table for <see cref="Q"/>, swapped into the Search page by htmx.</summary>
     public async Task<PartialViewResult> OnGetResultsAsync()
@@ -293,6 +317,7 @@ public class IndexModel(
         // against each row's data-media-type/data-status attribute, so every result is always
         // fetched and rendered regardless of the current filter state.
         var query = SearchQueryBuilder.Build(Choices, SearchLanguages);
+        MatchTarget = await Lists.ListMatchTarget.LoadAsync(dbContext, ForList, ForBook, HttpContext.RequestAborted);
 
         try
         {

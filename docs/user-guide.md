@@ -1540,6 +1540,14 @@ rules. A torrent already in the library or selected marks the format so. **Clear
 list's next run searches for the format again. A match on a found or too dear format replaces its torrent, which puts
 right a torrent a run matched wrongly; on a dismissed format it undoes the dismissal.
 
+A book can also be matched from a search: **Search MAM** on the book (or **search MAM** next to **Look up**) opens the
+Search page with the search a run would make, and with the book along. A banner above the results names the book and
+its list, with a link back to the list. The search can be changed as any other; the book stays along until
+**Search without the book**. Each result of a format the book still misses, in the table and on the result's own page
+or dialog, has **This is the one**. It opens the same dialog as **Look up**, with its note when the title or authors
+are far from the book's; its **This is the one** saves the match and goes back to the list's page, saying what was
+matched.
+
 ## Books you want, from a file
 
 A `[[file_list]]` reads the books you want from a file instead of Hardcover, and searches MAM for them in the
