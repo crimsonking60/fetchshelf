@@ -66,8 +66,8 @@ setup. If you use one, please report how it went, good or bad (see
 - The audiobook player on the Books page: several files in a row, the speed, and the phone's lock screen controls.
 - An audiobook's quality on the Books page, and the Clean job keeping the higher bitrate of two audiobook copies in one
   format and leaving copies of different lengths.
-- Lists set on the Lists page (Hardcover lists, list files and the bookmarks list): adding, changing and removing
-  one, and copying one from config.toml.
+- Lists set on the Lists page (experimental, with `lists_in_ui = true`): Hardcover lists, list files and the bookmarks
+  list, adding, changing and removing one, and copying one from config.toml.
 - The size of a list's torrent found on MAM, on the list's page.
 - The Queue page's numbers above the table, and its media type and size columns.
 - `read_status`: **I have read this** on a book's details, and the Books page's Read filter.

@@ -119,8 +119,8 @@ public class DetailModel(
         CopyWaiting = pageProblem is { WaitingForFile: true };
         NotRunProblem = pageProblem is { WaitingForFile: false } ? pageProblem.Problem : null;
         IsPageList = configured is { FromPage: true } || NotRunProblem is not null;
-        Editable = IsPageList && pageList is not null;
-        CanCopy = configured is { FromPage: false, Entry: not null } && !CopyWaiting;
+        Editable = settings.ListsInUi && IsPageList && pageList is not null;
+        CanCopy = settings.ListsInUi && configured is { FromPage: false, Entry: not null } && !CopyWaiting;
         BlockKind = (configured?.Entry ?? (object?)null) switch
         {
             FileListEntry => PageListBlock.FileList,
@@ -319,7 +319,10 @@ public class DetailModel(
     /// <summary>The section of the list's block: `hardcover_list`, `file_list` or `bookmarks_list`.</summary>
     public string BlockKind { get; private set; } = PageListBlock.HardcoverList;
 
-    /// <summary>Whether the list editor takes it: a list set on the page.</summary>
+    /// <summary>Whether `lists_in_ui` is on, so a list set on the page can be changed and removed, and one in config.toml copied.</summary>
+    public bool ListsInUi => settings.ListsInUi;
+
+    /// <summary>Whether the list editor takes it: a list set on the page, with `lists_in_ui`.</summary>
     public bool Editable { get; private set; }
 
     /// <summary>Why a list set on the page isn't run; null when it is, or isn't set on the page.</summary>
@@ -334,6 +337,11 @@ public class DetailModel(
     /// <summary><b>Copy to the Lists page</b>: the list's block from config.toml, kept on the page.</summary>
     public async Task<IActionResult> OnPostCopyAsync(string id, CancellationToken cancellationToken)
     {
+        if (!settings.ListsInUi)
+        {
+            return NotFound();
+        }
+
         id = ListIdOf(id);
         var copied = await pageLists.CopyFromFileAsync(id, cancellationToken);
         (Message, MessageIsError) = copied.Saved
@@ -345,6 +353,11 @@ public class DetailModel(
     /// <summary><b>Remove</b> a list set on the page, or a copy of a file's list waiting there.</summary>
     public async Task<IActionResult> OnPostRemoveAsync(string id, CancellationToken cancellationToken)
     {
+        if (!settings.ListsInUi)
+        {
+            return NotFound();
+        }
+
         id = ListIdOf(id);
         var copy = listCatalog.Problems.Any(p => p.ListId == id && p.WaitingForFile);
         var name = listCatalog.Lists.FirstOrDefault(l => l.ListId == id && l.FromPage)?.DisplayName

@@ -14,6 +14,7 @@ public partial class FileAndBookmarksListEditorTests
 {
     private const string Config = """
         mam_id = ""
+        lists_in_ui = true
         """;
 
     private static async Task<string> TokenAsync(HttpClient client, string url) =>

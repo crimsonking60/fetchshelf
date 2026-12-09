@@ -68,6 +68,11 @@ public static class ConfigCheck
         {
             output.WriteLine($"  {problem.ListId}: not run: {problem.Problem}");
         }
+
+        if (!settings.ListsInUi)
+        {
+            output.WriteLine("  They are run, but changing or removing them on the Lists page needs lists_in_ui = true (experimental).");
+        }
     }
 
     /// <summary>The lists set on the Lists page, read from the database without changing it; none if it has none or isn't there.</summary>

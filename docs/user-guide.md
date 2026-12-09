@@ -2746,7 +2746,15 @@ waiting to be looked at (linked to them), and when it was last read. Lists remov
 
 #### Lists set on the page
 
-Lists can be set on this page as well as in config.toml: **Add a Hardcover list** (with
+> **Experimental.** Setting lists on this page is off unless `lists_in_ui = true` is in config.toml, and its pages
+> are likely to change. For now, lists are best set in config.toml.
+>
+> With it off, lists already set on this page keep running and show as before, and their pages have
+> what is needed for their books (**Download**, **Dismiss**, **Schedule search**, **Stop searching**), but no
+> **Edit** or **Remove**; turn it on to change or remove them. A list in config.toml has no **Copy to the Lists page**,
+> and `--check-config` lists them with a line saying so.
+
+With [`lists_in_ui = true`](configuration.md#top-level-settings), lists can be set on this page as well as in config.toml: **Add a Hardcover list** (with
 [`[hardcover]`](configuration.md#hardcover) set), **Add a list file**, and **Add the bookmarks list** while there is
 none, in the file or here. Each opens the list editor: every setting of a
 [`[[hardcover_list]]`](configuration.md#hardcover_list), [`[[file_list]]`](configuration.md#file_list) or

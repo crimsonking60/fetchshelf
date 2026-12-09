@@ -110,8 +110,8 @@ running container uses any, and mount whatever `mam_id_file` points to if it is 
 The summary lists the libraries and every job under the name and schedule the **Jobs** page shows, and for each
 [`[[file_list]]`](#file_list) whether its file is there and how many books it holds. With the database at hand
 (`FETCHSHELF_DATA_FILE`), which it only reads, it also lists the lists set on the **Lists** page, and why any of them
-isn't run with this configuration, such as a `client` the file no longer has. Such a list doesn't stop Fetchshelf
-starting. Secrets appear only as set or not set. The exit code is `0` when the configuration is good and `1` when it isn't, or when
+isn't run with this configuration, such as a `client` the file no longer has, and, without `lists_in_ui = true`, that
+changing them needs it. Such a list doesn't stop Fetchshelf starting. Secrets appear only as set or not set. The exit code is `0` when the configuration is good and `1` when it isn't, or when
 there is no configuration file (which `--check-config` doesn't create).
 
 ## How the pieces fit together
@@ -230,6 +230,7 @@ These go at the top of the file, before any section.
 | `split_collections` | `false` | Whether every `[[library]]` that does not set its own [`split_collections`](#library) splits a collection into one library book each. See [Collections](user-guide.md#collections). |
 | `genres` | `false` | Use MAM's genres and its fiction/nonfiction: libraries can take books by genre ([`allow_genres`, `deny_genres`, `fiction`](#libraries-by-genre)), the Torrents, Books and Search pages filter by them, a torrent's **Edit** page sets them, and `metadata.json`, `metadata.opf`, Audiobookshelf and OPDS get MAM's genre names with *Fiction* or *Nonfiction*. Off, Fetchshelf behaves as it did without them, and those library settings stop startup. |
 | `read_status` | `false` | A book's details on the **Books** page have **I have read this**, and the page filters by it. The marks are kept in the database. See [Marking books as read](user-guide.md#marking-books-as-read). |
+| `lists_in_ui` | `false` | **Experimental.** Lists ([`[[hardcover_list]]`](#hardcover_list), [`[[file_list]]`](#file_list), [`[[bookmarks_list]]`](#bookmarks_list)) can be added, changed, copied from this file and removed on the **Lists** page, as well as set here. Off, lists already set on the page keep running, but can't be changed or removed there. See [Lists set on the page](user-guide.md#lists-set-on-the-page). |
 | `covers` | `0` | Write a cover into every linked book's folder that has no image, from the book's own files (each Link run spends at most about 20 seconds reading them) or, at most this many per run, fetched: from Hardcover (with the `[hardcover]` token) by ISBN, ASIN, or title and author, then from Open Library by ISBN, then, for audiobooks, from Audnexus by ASIN; `0` to `100`. Only those details are sent. `0` writes none. Series libraries are left out. Never from MAM, whose image server refuses Fetchshelf. Its old name, `covers_from_mam`, still works, with a warning to rename it; both set is an error. See [Covers](user-guide.md#covers). |
 | `metadata_lookups` | `0` | How many linked books each Link run looks up, newest first, at Hardcover (with the `[hardcover]` token) by ISBN or ASIN, else by title and author, then at Open Library, for the year each was first published (shown on the Books page and sorted by), its series, pages, genres and ISBN; `0` to `100`. Only the ISBN, ASIN, title and first author are sent; a comic book is looked up by its ISBN only, as the sources list collected volumes, not single issues. `0` looks up none, so nothing is sent anywhere. A book not found is looked up again after 90 days, one found after a year, and one refreshed from MAM on its next run. What is found is kept apart from MAM's metadata. The year goes into `metadata.json` (`publishedYear`), `metadata.opf` (`dc:date`), Audiobookshelf and OPDS (`dc:issued`), and with `genres = true` the genres follow MAM's there; when a lookup changes these, the book's metadata files are written again and its Audiobookshelf item updated. An ebook found by title, or an audiobook found by ASIN, without an ISBN on MAM gets the ISBN found, for covers and list matching. See [First published years](user-guide.md#first-published-years). |
 | `description` | `"mam"` | Whose description a book gets in `metadata.json`, `metadata.opf`, Audiobookshelf, OPDS and the Books page: `"mam"`, MAM's (the uploader's); `"lookup"`, the one `metadata_lookups` found at Hardcover, else MAM's. A torrent's page shows both. A change reaches the metadata files at a book's next relink or lookup. |
@@ -690,7 +691,8 @@ them. Needs
 [`[hardcover]`](#hardcover). Each status or list can have only one `[[hardcover_list]]`: Fetchshelf keeps one
 list per status or Hardcover list, so two blocks reading the same one are refused at startup.
 
-A Hardcover list can also be set on the **Lists** page instead, with the same settings and without a restart; see
+A Hardcover list can also be set on the **Lists** page instead, with [`lists_in_ui = true`](#top-level-settings)
+(experimental), with the same settings and without a restart; see
 [Lists set on the page](user-guide.md#lists-set-on-the-page). Such a list is kept in the database, checked by the
 same rules as the blocks here, and needs a `name`. So can a [`[[file_list]]`](#file_list) and the
 [`[[bookmarks_list]]`](#bookmarks_list).
@@ -768,7 +770,8 @@ What each run does:
 
 Repeatable. Reads wanted books from a CSV or text file, such as a Goodreads or StoryGraph export or a list
 typed by hand, and searches MAM for each of them like a [`[[hardcover_list]]`](#hardcover_list). Needs no
-account or API. It can also be set on the **Lists** page; see [Lists set on the page](user-guide.md#lists-set-on-the-page).
+account or API. It can also be set on the **Lists** page, with [`lists_in_ui = true`](#top-level-settings) (experimental); see
+[Lists set on the page](user-guide.md#lists-set-on-the-page).
 
 | Setting | Default | Description |
 |---|---|---|
@@ -834,7 +837,8 @@ start (a list renamed before this version, which hadn't recorded its file yet, s
 At most one. Shows the torrents bookmarked on MAM on the **Lists** page, with what happened to each, and
 downloads them through its `grab` blocks. A bookmark names a torrent rather than a book, so nothing is searched
 for: each run reads the bookmarks, newest first, and puts each torrent through the `grab` blocks and the usual
-selection rules. It can also be set on the **Lists** page, while config.toml has none; see
+selection rules. It can also be set on the **Lists** page, with [`lists_in_ui = true`](#top-level-settings) (experimental), while
+config.toml has none; see
 [Lists set on the page](user-guide.md#lists-set-on-the-page).
 
 | Setting | Default | Description |

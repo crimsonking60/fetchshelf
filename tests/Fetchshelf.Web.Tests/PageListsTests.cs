@@ -1,3 +1,4 @@
+using System.Net;
 using Fetchshelf.Core.Jobs;
 using Fetchshelf.Data;
 using Fetchshelf.Data.AutoDownloader;
@@ -163,6 +164,40 @@ public sealed class PageListsTests : IDisposable
     }
 
     [Fact]
+    public async Task WithoutListsInUi_AListSetOnThePage_IsRunAndShown_ButCantBeChanged()
+    {
+        using var fixture = await AppWithPageListsAsync(Page(Block("Lantern")));
+        var client = fixture.CreateClient();
+
+        Assert.Contains(fixture.CreateScope().ServiceProvider.GetRequiredService<ListCatalog>().Lists, list => list.FromPage && list.DisplayName == "Lantern");
+        var lists = await client.GetStringAsync("/Lists");
+        Assert.Contains("Lantern", lists);
+        Assert.DoesNotContain("id=\"add-list\"", lists);
+
+        var page = await client.GetStringAsync("/Lists/Detail/page:lantern");
+        Assert.Contains("id=\"list-not-editable\"", page);
+        Assert.Contains("<code>lists_in_ui = true</code>", page);
+        Assert.DoesNotContain("id=\"list-actions\"", page);
+        var fromFile = await client.GetStringAsync("/Lists/Detail/hardcover:status:want_to_read");
+        Assert.DoesNotContain("id=\"copy-list\"", fromFile);
+        Assert.DoesNotContain("id=\"list-not-editable\"", fromFile);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Lists/Edit?id=page:lantern")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Lists/Edit?kind=hardcover_list")).StatusCode);
+        var token = System.Text.RegularExpressions.Regex.Match(
+            await client.GetStringAsync("/Books?View=shelves"), @"name=""__RequestVerificationToken"" type=""hidden"" value=""([^""]+)""").Groups[1].Value;
+        foreach (var handler in new[] { "Remove", "Copy" })
+        {
+            var response = await client.PostAsync(
+                $"/Lists/Detail/page:lantern?handler={handler}", new FormUrlEncodedContent([new("__RequestVerificationToken", token)]));
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        using var scope = fixture.CreateScope();
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().PageLists.CountAsync());
+    }
+
+    [Fact]
     public async Task Navigation_WithOnlyAListSetOnTheListsPage_HasTheListsEntry()
     {
         const string withoutLists = """
@@ -223,6 +258,7 @@ public sealed class PageListsTests : IDisposable
         Assert.Contains("Lists set on the Lists page:", text);
         Assert.Contains("  Lantern: Hardcover", text);
         Assert.Contains("page:nightfall: not run:", text);
+        Assert.Contains("needs lists_in_ui = true (experimental)", text);
     }
 
     [Fact]
