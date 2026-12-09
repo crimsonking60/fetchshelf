@@ -65,4 +65,24 @@ public sealed class ReadStatusStoreTests : IDisposable
 
         Assert.Equal(0, await context.ReadBooks.CountAsync());
     }
+
+    [Fact]
+    public async Task SetMany_MarksThoseNotReadYet_AndUnmarksTheirOldCopies()
+    {
+        using var context = Context();
+        var old = await OrganizerTestSupport.SeedTorrentAsync(context, "old", 1);
+        await OrganizerTestSupport.SeedTorrentAsync(context, "better", 2);
+        await OrganizerTestSupport.SeedTorrentAsync(context, "c", 3);
+        var store = new ReadStatusStore(context);
+        await store.SetAsync("old", read: true);
+        old.ReplacedWithTorrentId = "better";
+        await context.SaveChangesAsync();
+
+        await store.SetAsync(["better", "c", "gone"], read: true);
+        Assert.Equal(["better", "c"], (await store.ReadAsync()).Order());
+        Assert.Equal(2, await context.ReadBooks.CountAsync());
+
+        await store.SetAsync(["better", "c"], read: false);
+        Assert.Empty(await store.ReadAsync());
+    }
 }

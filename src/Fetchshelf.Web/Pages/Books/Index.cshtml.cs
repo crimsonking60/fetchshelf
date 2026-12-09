@@ -151,6 +151,9 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>Whether `read_status` is on, which offers the Read filter.</summary>
     public bool ReadStatusOn => settings.ReadStatus;
 
+    /// <summary>Whether every book the view shows, all pages, is read: <b>Mark … as unread</b> instead of as read.</summary>
+    public bool AllShownRead { get; private set; }
+
     /// <summary>The Genre filter's choices: the genres among the library's books, by MAM's names, and No genre.</summary>
     public IReadOnlyList<(string Value, string Label)> GenreOptions { get; private set; } = [];
 
@@ -516,6 +519,24 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         return back;
     }
 
+    /// <summary>
+    /// <b>Mark these as read</b>, or as unread when all are read already: every book the view shows, all pages, with its
+    /// filters.
+    /// </summary>
+    public async Task<IActionResult> OnPostMarkReadAsync(bool read, string? returnUrl)
+    {
+        if (!ReadStatusOn)
+        {
+            return NotFound();
+        }
+
+        await LoadAsync(HttpContext.RequestAborted);
+        await readStatusStore.SetAsync(_allShown.Select(book => book.Id).ToList(), read, HttpContext.RequestAborted);
+        var count = _allShown.Count;
+        Message = $"Marked {(count == 1 ? "1 book" : $"{count} books")} as {(read ? "read" : "unread")}.";
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage();
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         var layout = BooksLayoutCookie.Apply(HttpContext, Layout);
@@ -593,8 +614,8 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         bool MediaTypeMatches(CatalogBook book) => chosen is null || book.MediaType == chosen;
         bool FictionMatches(CatalogBook book) => !GenresOn || GenreFilters.Matches(book.GenreCategories, book.FictionCategory, null, Fiction);
         bool GenreMatches(CatalogBook book) => !GenresOn || GenreFilters.Matches(book.GenreCategories, book.FictionCategory, Genre, null);
-        var read = ReadStatusOn && Read is ReadOnly or UnreadOnly ? await readStatusStore.ReadAsync(cancellationToken) : null;
-        bool ReadMatches(CatalogBook book) => read is null || read.Contains(book.Id) == (Read == ReadOnly);
+        var read = ReadStatusOn ? await readStatusStore.ReadAsync(cancellationToken) : null;
+        bool ReadMatches(CatalogBook book) => read is null || Read is not (ReadOnly or UnreadOnly) || read.Contains(book.Id) == (Read == ReadOnly);
         books = books.Where(ReadMatches).ToList();
         MediaTypeOptions = books.Where(book => FictionMatches(book) && GenreMatches(book)).Select(book => book.MediaType)
             .Concat(chosen is { } inUse ? [inUse] : [])
@@ -615,6 +636,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             index => libraryNames.GetValueOrDefault(index, string.Empty));
         _allShown = books;
         TotalCount = books.Count;
+        AllShownRead = read is not null && books.Count > 0 && books.All(book => read.Contains(book.Id));
         (var page, PageNumber, TotalPages) = Paging.Slice(books, TotalCount, PageNumber, PageSize);
         Books = page.Select(book => BookCardViewModel.From(book, Series)).ToList();
         if (IsList)

@@ -979,6 +979,7 @@ table.burndown { width: auto; min-width: 20rem; }
 /* A book's Shelves row: its shelves' tick boxes and a new one's name, wrapping as there are more. */
 .book-shelves-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; margin: 0; }
 .book-read-form { margin: 0; }
+.mark-read-form { margin: 0.5rem 0 0; }
 .book-shelf { white-space: nowrap; }
 
 /* ---- magic shelf rule editor --------------------------------------------- */
