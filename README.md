@@ -69,6 +69,7 @@ setup. If you use one, please report how it went, good or bad (see
 - Lists set on the Lists page (experimental, with `lists_in_ui = true`): Hardcover lists, list files and the bookmarks
   list, adding, changing and removing one, and copying one from config.toml.
 - The size of a list's torrent found on MAM, on the list's page.
+- Matching a list's book to a MAM torrent by hand, from a MAM id or link, on the list's page.
 - The Queue page's numbers above the table, and its media type and size columns.
 - `read_status`: **I have read this** on a book's details, the Books page's Read filter, and marking every book shown
   as read or unread.

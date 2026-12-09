@@ -71,8 +71,9 @@ public static class ListItemSideStatus
     public const string NoGrabBlock = "NoGrabBlock";
 
     /// <summary>
-    /// A followed list's match, waiting to be downloaded or dismissed on the list's page. Not resolved: a later search may
-    /// replace it with a better torrent, and a list switched to `mode = "auto"` selects it on its next run.
+    /// A followed list's match, or a match by hand on any list, waiting to be downloaded or dismissed on the list's page.
+    /// Not resolved: a later search may replace a followed list's match with a better torrent, and a list switched to
+    /// `mode = "auto"` selects it on its next run. A match by hand is never replaced or selected by a run.
     /// </summary>
     public const string Found = "Found";
 
@@ -89,6 +90,12 @@ public static class ListItemSideStatus
     /// </summary>
     public static bool IsHadInPreferredFormat(string? preferFormat, string side, string? status) =>
         preferFormat is not null && preferFormat == side && status is Selected or Existing or Found;
+
+    /// <summary>
+    /// Statuses a format can be matched to a MAM torrent by hand from: not looked for yet, not found, found, too dear or
+    /// dismissed, so that a torrent a run matched wrongly can be put right before anything is downloaded.
+    /// </summary>
+    public static bool CanMatchByHand(string? status) => status is null or NotFound or Found or Wanted or Dismissed;
 
     /// <summary>Statuses whose torrent can be downloaded by hand on the list's page: a match found, or one too dear for the grab blocks.</summary>
     public static bool CanDownload(string? status) => status is Found or Wanted;
@@ -150,6 +157,16 @@ public sealed class ListItemEntity
 
     /// <summary>The size of the ebook torrent last seen (<see cref="EbookMamId"/>), as <see cref="AudioSizeBytes"/>.</summary>
     public long? EbookSizeBytes { get; set; }
+
+    /// <summary>
+    /// When the audiobook was matched by hand on the list's page to <see cref="AudioMamId"/>; null when it wasn't. While
+    /// set, the list's runs neither search for the audiobook nor replace or select its torrent: it waits for a download
+    /// by hand.
+    /// </summary>
+    public DateTimeOffset? AudioMatchedByHandAt { get; set; }
+
+    /// <summary>When the ebook was matched by hand, as <see cref="AudioMatchedByHandAt"/>.</summary>
+    public DateTimeOffset? EbookMatchedByHandAt { get; set; }
 
     /// <summary>
     /// The book's ISBNs and ASINs at the list's service, as a JSON array of <c>BookIdentifiers</c> keys; null when it has

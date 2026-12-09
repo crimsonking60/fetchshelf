@@ -1519,6 +1519,27 @@ Switching the list back to `mode = "auto"` selects its found books on the next r
 Hardcover's API is still in beta, so Hardcover may change it or reset tokens without notice. If the job
 starts failing, see [A Hardcover list fails](#a-hardcover-list-fails).
 
+### Matching a book by hand
+
+Some books are on MAM but a list's runs never match them: the title is written very differently (*Tide Songs*
+uploaded as *The Collected Tide Songs of the Northern Coast*), the author is *Anonymous* on one side, or the upload
+has no ISBN. Such a book stays *Not found on MAM*. On the list's page, each format that is not searched for yet, not
+found, found, too dear or dismissed has **Match by hand**:
+
+1. Enter the torrent's MAM id (`123456`) or its link on MAM (`https://www.myanonamouse.net/t/123456`), and press
+   **Look up**.
+2. The torrent opens in a dialog, with its title, authors, narrators, series, format, files, size and cost. When its
+   title or authors are far from the book's, the dialog says so; that is a warning, not a refusal.
+3. **This is the one** saves the match, **Cancel** leaves everything as it was.
+
+The match is for the torrent's own format: an audiobook torrent matches the book's audiobook, an ebook torrent its
+ebook. A torrent of a format the list doesn't look for is refused. The format then shows *Found on MAM · matched by
+hand*, with **Download** and **Wedge download**. The list's runs don't search for it, and never replace or select its
+torrent, on a list with `mode = "auto"` too; the download is always by hand, and goes through the usual selection
+rules. A torrent already in the library or selected marks the format so. **Clear match** undoes the match, and the
+list's next run searches for the format again. A match on a found or too dear format replaces its torrent, which puts
+right a torrent a run matched wrongly; on a dismissed format it undoes the dismissal.
+
 ## Books you want, from a file
 
 A `[[file_list]]` reads the books you want from a file instead of Hardcover, and searches MAM for them in the
@@ -2786,7 +2807,8 @@ when the book isn't there), *Selected for download*, *Not found on MAM*,
 format), *Found on MAM* and *Dismissed* (on a [followed list](#looking-through-a-list-instead-of-downloading-it-all))
 or *Not searched for yet*. A format found, or too dear for the grab blocks, has a **details** link to the torrent on
 the **Search** page and **Download** and **Wedge download**; a found one also **Dismiss**, and a dismissed one
-**Undo dismiss**. Tick formats to do the same to several at once: the bar at the bottom of the window does it in the
+**Undo dismiss**. A format still open to it has [**Match by hand**](#matching-a-book-by-hand), and one matched by
+hand **Clear match**. Tick formats to do the same to several at once: the bar at the bottom of the window does it in the
 background, one format at a time, with its progress above the books. A book still missing a format says when it is next searched, and since when
 MAM has had nothing for it: such a book is searched daily for a week, then weekly. Every book has a **Search MAM**
 link, for a Hardcover list a link to the book on Hardcover, and **Stop searching**, which marks it *(not searched for)*;

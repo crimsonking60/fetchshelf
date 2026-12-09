@@ -539,6 +539,11 @@ td .sub.unclamped, td .sub.job-description { display: block; -webkit-line-clamp:
 .list_item p { margin: 0.15rem 0; }
 .list_item .author { color: var(--text-muted); }
 .list_item form { margin-top: 0.4rem; }
+/* Match by hand: a link-like summary that opens a one-field form in the row. */
+.list_item .match-by-hand { display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.list_item .match-by-hand > summary { cursor: pointer; color: var(--link); text-decoration: underline; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+.list_item .match-by-hand form { margin-top: 0; display: inline-flex; gap: 0.4rem; }
+.list_item .match-by-hand input[type="text"] { width: 16rem; max-width: 100%; }
 
 /* Torrent detail */
 .meta-block { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0.5rem 0; padding: 0.7rem 0.9rem; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }

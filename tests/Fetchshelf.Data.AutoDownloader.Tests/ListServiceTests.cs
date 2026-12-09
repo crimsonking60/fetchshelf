@@ -59,7 +59,14 @@ public sealed class ListServiceTests : IDisposable
 
             var body = request.Content?.ReadAsStringAsync().GetAwaiter().GetResult() ?? string.Empty;
             searches.Add(body);
-            var record = body.Contains("\"id\":12", StringComparison.Ordinal) ? Record(12, "Dune", ebook: true) : Record(11, "Dune");
+            if (body.Contains("\"id\":99", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"perpage":100,"start":0,"total":0,"found":0,"data":[]}""") };
+            }
+
+            var record = body.Contains("\"id\":12", StringComparison.Ordinal) ? Record(12, "Dune", ebook: true)
+                : body.Contains("\"id\":13", StringComparison.Ordinal) ? Record(13, "The Collected Desert Songs of the Northern Coast")
+                : Record(11, "Dune");
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent($$"""{"perpage":100,"start":0,"total":1,"found":1,"data":[{{record}}]}"""),
@@ -244,4 +251,170 @@ public sealed class ListServiceTests : IDisposable
 
         Assert.Equal(((string?)null, (DateTimeOffset?)null), (Item(harness).AudioStatus, Item(harness).LastSearchedAt));
     }
+
+    [Fact]
+    public async Task MatchByHand_AnAudiobook_IsFoundWithThatTorrent_AndMarkedAsMatchedByHand()
+    {
+        var harness = CreateHarness();
+
+        var result = await harness.Service.MatchByHandAsync(ListId, "1", 13);
+
+        Assert.Null(result.Problem);
+        Assert.Equal((FilterMainType.Audio, ListItemSideStatus.Found), (result.Side, result.Status));
+        Assert.NotNull(result.Note);
+        var item = Item(harness);
+        Assert.Equal((ListItemSideStatus.Found, 13L, 100L * 1024 * 1024), (item.AudioStatus, item.AudioMamId, item.AudioSizeBytes!.Value));
+        Assert.NotNull(item.AudioMatchedByHandAt);
+        Assert.Null(item.EbookMatchedByHandAt);
+        Assert.Empty(harness.Context.SelectedTorrents.AsNoTracking());
+    }
+
+    [Fact]
+    public async Task MatchByHand_AnEbook_TooDearBefore_IsFound_WithoutANote_AsItsTitleAndAuthorMatch()
+    {
+        var harness = CreateHarness();
+
+        var result = await harness.Service.MatchByHandAsync(ListId, "1", 12);
+
+        Assert.Null(result.Note);
+        Assert.Equal(ListItemSideStatus.Found, Item(harness).EbookStatus);
+        Assert.NotNull(Item(harness).EbookMatchedByHandAt);
+        Assert.Equal(ListItemSideStatus.Found, Item(harness).AudioStatus);
+        Assert.Null(Item(harness).AudioMatchedByHandAt);
+    }
+
+    [Fact]
+    public async Task MatchByHand_AFormatTheListDoesntTakeForTheBook_IsRefused()
+    {
+        var harness = CreateHarness();
+        harness.Context.ListItems.Single().AllowEbook = false;
+        harness.Context.SaveChanges();
+
+        var result = await harness.Service.MatchByHandAsync(ListId, "1", 12);
+
+        Assert.Contains("doesn't take", result.Problem);
+        Assert.Equal((ListItemSideStatus.Wanted, 12L), (Item(harness).EbookStatus, Item(harness).EbookMamId!.Value));
+        Assert.Null(Item(harness).EbookMatchedByHandAt);
+    }
+
+    [Theory]
+    [InlineData(ListItemSideStatus.Selected, "already selected")]
+    [InlineData(ListItemSideStatus.Existing, "already in the library")]
+    [InlineData(ListItemSideStatus.NotWanted, "not wanted")]
+    public async Task MatchByHand_AFormatAlreadyHadOrNotWanted_IsRefused(string status, string why)
+    {
+        var harness = CreateHarness();
+        harness.Context.ListItems.Single().AudioStatus = status;
+        harness.Context.SaveChanges();
+
+        var result = await harness.Service.MatchByHandAsync(ListId, "1", 13);
+
+        Assert.Contains(why, result.Problem);
+        Assert.Equal((status, 11L), (Item(harness).AudioStatus, Item(harness).AudioMamId!.Value));
+    }
+
+    [Fact]
+    public async Task MatchByHand_ADismissedFormat_IsFoundAgain_WithTheNewTorrent()
+    {
+        var harness = CreateHarness();
+        await harness.Service.DismissAsync(ListId, "1", FilterMainType.Audio);
+
+        await harness.Service.MatchByHandAsync(ListId, "1", 13);
+
+        Assert.Equal((ListItemSideStatus.Found, 13L), (Item(harness).AudioStatus, Item(harness).AudioMamId!.Value));
+    }
+
+    [Fact]
+    public async Task MatchByHand_ATorrentInTheLibrary_IsExisting()
+    {
+        var harness = CreateHarness();
+        harness.Context.Torrents.Add(new TorrentEntity
+        {
+            Id = "hash13",
+            MamId = 13,
+            NormalizedTitleKey = "collected",
+            Title = "The Collected Desert Songs of the Northern Coast",
+            MetadataJson = Fetchshelf.Core.Organizer.TorrentMetadataSerializer.Serialize(
+                MamTorrentMapper.Map(SelectionTestSupport.BuildRecord(mamId: 13, title: "The Collected Desert Songs of the Northern Coast", authorName: "Frank Herbert"))),
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+        harness.Context.SaveChanges();
+
+        var result = await harness.Service.MatchByHandAsync(ListId, "1", 13);
+
+        Assert.Equal(ListItemSideStatus.Existing, result.Status);
+        Assert.Equal((ListItemSideStatus.Existing, 13L), (Item(harness).AudioStatus, Item(harness).AudioMamId!.Value));
+    }
+
+    [Fact]
+    public async Task MatchByHand_ATorrentMamDoesntHave_IsRefused()
+    {
+        var harness = CreateHarness();
+
+        var result = await harness.Service.MatchByHandAsync(ListId, "1", 99);
+
+        Assert.Equal("MAM returned no torrent with id 99.", result.Problem);
+        Assert.Equal(11L, Item(harness).AudioMamId);
+    }
+
+    [Fact]
+    public async Task MatchByHand_ThePreferredFormat_MarksTheBookDone_AndLeavesTheOtherOneNotWanted_AndClearingUndoesBoth()
+    {
+        var harness = CreateHarness(preferFormat: FilterMainType.Ebook);
+        var stored = harness.Context.ListItems.Single();
+        (stored.PreferFormat, stored.AudioStatus, stored.AudioMamId) = ("Ebook", ListItemSideStatus.NotFound, null);
+        harness.Context.SaveChanges();
+
+        await harness.Service.MatchByHandAsync(ListId, "1", 12);
+        Assert.NotNull(Item(harness).MarkedDoneAt);
+        Assert.Equal(ListItemSideStatus.NotWanted, Item(harness).AudioStatus);
+
+        Assert.True(await harness.Service.ClearMatchAsync(ListId, "1", FilterMainType.Ebook));
+        var item = Item(harness);
+        Assert.Null(item.MarkedDoneAt);
+        Assert.Null(item.AudioStatus);
+        Assert.Equal((null, null, null), (item.EbookStatus, item.EbookMamId, item.EbookMatchedByHandAt));
+    }
+
+    [Fact]
+    public async Task PreviewMatch_LooksTheTorrentUp_AndSavesNothing()
+    {
+        var harness = CreateHarness();
+
+        var result = await harness.Service.PreviewMatchAsync(ListId, "1", 13);
+
+        Assert.Equal("The Collected Desert Songs of the Northern Coast", result.Record?.Title);
+        Assert.Equal(ListItemSideStatus.Found, result.Status);
+        Assert.Equal(11L, Item(harness).AudioMamId);
+        Assert.Null(Item(harness).AudioMatchedByHandAt);
+        Assert.Contains("\"id\":13", Assert.Single(harness.Searches));
+    }
+
+    [Fact]
+    public async Task ClearMatch_HasTheNextRunSearchForTheFormatAgain_AndIsOnlyForAMatchByHand()
+    {
+        var harness = CreateHarness();
+        Assert.False(await harness.Service.ClearMatchAsync(ListId, "1", FilterMainType.Audio));
+        await harness.Service.MatchByHandAsync(ListId, "1", 13);
+
+        Assert.True(await harness.Service.ClearMatchAsync(ListId, "1", FilterMainType.Audio));
+
+        var item = Item(harness);
+        Assert.Equal((null, null, null, null), (item.AudioStatus, item.AudioMamId, item.AudioMatchedByHandAt, item.LastSearchedAt));
+        Assert.Equal(ListItemSideStatus.Wanted, item.EbookStatus);
+    }
+
+    [Theory]
+    [InlineData("123456", 123456L)]
+    [InlineData(" 123456 ", 123456L)]
+    [InlineData("https://www.myanonamouse.net/t/123456", 123456L)]
+    [InlineData("https://www.myanonamouse.net/t/123456/", 123456L)]
+    [InlineData("www.myanonamouse.net/t/42?x=1", 42L)]
+    [InlineData("", null)]
+    [InlineData("abc", null)]
+    [InlineData("0", null)]
+    [InlineData("-5", null)]
+    [InlineData("https://www.myanonamouse.net/u/123", null)]
+    public void ParseMamId_TakesAnIdOrATorrentLink(string text, long? expected) =>
+        Assert.Equal(expected, ListService.ParseMamId(text));
 }
