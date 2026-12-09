@@ -52,16 +52,31 @@ public sealed class MainNavViewComponent(
             ? await FollowQueries.WaitingCountAsync(dbContext, FollowQueries.WantedSides(follow.Grab))
             : 0;
 
-        var model = NavModel.Build(new NavInputs(
-            HasAccount: settings.BackgroundJobsEnabled,
-            FollowConfigured: settings.Follow is not null,
-            // With MAM set up, a list can be added on the Lists page even with none yet.
-            ListsConfigured: listCatalog.Lists.Count > 0 || listCatalog.Problems.Count > 0 || settings.BackgroundJobsEnabled,
-            ErrorCount: errors.Total,
-            ErrorDescription: errors.Description,
-            FollowCount: followCount,
-            LibraryFindings: libraryCheck.Findings.Count,
-            SeedingConfigured: settings.Seeding is not null));
+        var model = NavModel.Build(
+            Configured(settings, listCatalog) with
+            {
+                ErrorCount = errors.Total,
+                ErrorDescription = errors.Description,
+                FollowCount = followCount,
+                LibraryFindings = libraryCheck.Findings.Count,
+            },
+            settings.Menu, settings.HomePage);
         return View(model);
     }
+
+    /// <summary>Which pages the configuration shows, without the badges' counts.</summary>
+    public static NavInputs Configured(FetchshelfSettings settings, ListCatalog listCatalog) => new(
+        HasAccount: settings.BackgroundJobsEnabled,
+        FollowConfigured: settings.Follow is not null,
+        // With MAM set up, a list can be added on the Lists page even with none yet.
+        ListsConfigured: listCatalog.Lists.Count > 0 || listCatalog.Problems.Count > 0 || settings.BackgroundJobsEnabled,
+        ErrorCount: 0,
+        ErrorDescription: string.Empty,
+        FollowCount: 0,
+        LibraryFindings: 0,
+        SeedingConfigured: settings.Seeding is not null);
+
+    /// <summary>Where `/` leads: `home_page`, or the menu's first page.</summary>
+    public static string HomeUrl(FetchshelfSettings settings, ListCatalog listCatalog) =>
+        NavModel.Build(Configured(settings, listCatalog), settings.Menu, settings.HomePage).HomeUrl;
 }

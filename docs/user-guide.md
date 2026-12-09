@@ -320,7 +320,8 @@ you set `mam_id`. That is intentional: you can look around before anything happe
 
 1. Open `http://<your-host>:3157`.
 2. The top bar has the sections **Library**, **Search MAM**, **Manage** and **Insight**, and the theme menu (◐).
-   See [Using the web interface](#using-the-web-interface).
+   See [Using the web interface](#using-the-web-interface). The menu and the home page can be changed with
+   [`menu` and `home_page`](configuration.md#the-menu).
 3. Open **Config** to see the settings Fetchshelf loaded. It is read-only, and secrets are hidden.
 4. Edit `config.toml` in the config folder you mounted, check it with `--check-config` (see
    [Configuring Fetchshelf](#configuring-fetchshelf)), then restart the container.
@@ -2392,6 +2393,10 @@ listed on a second bar under the top bar while one of them is open. The home pag
 - **Manage:** **Torrents**, **Queue**, **Jobs**, **Errors**, **Duplicates** and **Config**.
 - **Insight:** **Account** when `mam_id` is set, **Events**, **Statistics**, **Unsats burndown** with a `[seeding]`
   section and, when `mam_id` is set, **MAM API stats**.
+
+That is the default. [`menu`](configuration.md#the-menu) puts the sections and pages in another order, under other
+names or labels, with the pages it leaves out in a last section, **Others**, and
+[`home_page`](configuration.md#the-home-page) makes another page the home page. This guide describes the default.
 
 A count on a page's link says something needs a look (**Errors**, **Following**, **Library check**), and its
 section's link carries the sum, so it shows from every page. The theme menu offers four themes and **Match system**,

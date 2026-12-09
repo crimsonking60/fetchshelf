@@ -59,8 +59,34 @@ public static class ConfigSummary
         }
 
         AppendNotifications(text, settings);
+        AppendMenu(text, settings);
 
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The menu the pages will show, one line per section with Others, and the home page. Lists set only on the Lists
+    /// page aren't known here: without a list in the file or a MAM account, the Lists page is left out.
+    /// </summary>
+    private static void AppendMenu(StringBuilder text, FetchshelfSettings settings)
+    {
+        var inputs = new Navigation.NavInputs(
+            HasAccount: settings.BackgroundJobsEnabled,
+            FollowConfigured: settings.Follow is not null,
+            ListsConfigured: MenuPageKeys.MissingCondition(MenuPageKeys.Lists, settings) is null,
+            ErrorCount: 0, ErrorDescription: string.Empty, FollowCount: 0, LibraryFindings: 0,
+            SeedingConfigured: settings.Seeding is not null);
+        var model = Navigation.NavModel.Build(inputs, settings.Menu, settings.HomePage);
+        text.AppendLine(settings.Menu is null ? "Menu (the default):" : "Menu:");
+        foreach (var section in model.Sections)
+        {
+            text.AppendLine(section.HasSubmenu || section.Label != section.Entries[0].Label
+                ? $"  {section.Label}: {string.Join(", ", section.Entries.Select(e => e.Label))}"
+                : $"  {section.Label}");
+        }
+
+        var home = model.Sections.SelectMany(s => s.Entries).First(e => e.Url == model.HomeUrl);
+        text.AppendLine(CultureInfo.InvariantCulture, $"Home page: {home.Label} ({home.Url})");
     }
 
     /// <summary>The `[[notify]]` blocks: name, format and events. The URLs are secrets, so they are only reported as set.</summary>

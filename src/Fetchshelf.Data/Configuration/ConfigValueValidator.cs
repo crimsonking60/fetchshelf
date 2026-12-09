@@ -231,6 +231,65 @@ internal static partial class ConfigValueValidator
     /// and must not be a built-in job's, the Search page's grabber name or of the form a block without a name gets.
     /// Library names must be unique too: <c>[opds] libraries</c> and the page filters refer to libraries by name.
     /// </summary>
+    /// <summary>
+    /// `menu` and `home_page`: every page known, none listed twice, sections named once and not Others. A `home_page`
+    /// whose page this configuration doesn't show is a warning: `/` then leads to the menu's first page.
+    /// </summary>
+    public static void ValidateMenu(FetchshelfSettings settings)
+    {
+        var known = $"known pages: {string.Join(", ", MenuPageKeys.All)}";
+        void CheckKey(string setting, string key)
+        {
+            if (!MenuPageKeys.All.Contains(key, StringComparer.Ordinal))
+            {
+                throw new ConfigurationException($"Invalid configuration: {setting}: unknown page \"{key}\"; {known}.");
+            }
+        }
+
+        var listed = new HashSet<string>(StringComparer.Ordinal);
+        var sections = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in settings.Menu ?? [])
+        {
+            if (item is MenuSection section)
+            {
+                if (string.Equals(section.Name, MenuPageKeys.OthersSection, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ConfigurationException(
+                        $"Invalid configuration: menu: the section name {MenuPageKeys.OthersSection} is kept for the pages menu leaves out.");
+                }
+
+                if (!sections.Add(section.Name))
+                {
+                    throw new ConfigurationException($"Invalid configuration: menu: two sections are called {section.Name}.");
+                }
+            }
+
+            var pages = item switch
+            {
+                MenuSection s => s.Pages,
+                MenuPage p => [p],
+                _ => [],
+            };
+            foreach (var page in pages)
+            {
+                CheckKey("menu", page.Key);
+                if (!listed.Add(page.Key))
+                {
+                    throw new ConfigurationException($"Invalid configuration: menu: the page \"{page.Key}\" is listed twice.");
+                }
+            }
+        }
+
+        if (settings.HomePage is { } home)
+        {
+            CheckKey("home_page", home);
+            if (MenuPageKeys.MissingCondition(home, settings) is { } missing)
+            {
+                settings.Warnings.Add($"home_page: the page \"{home}\" needs {missing}, so / leads to the menu's first page instead.");
+            }
+        }
+    }
+
     public static void ValidateNames(FetchshelfSettings settings)
     {
         var blocks = settings.Autograb.Select((entry, i) => (entry.Name, Label: Label("autograb", entry.Name, i), JobName: AutoDownloaderJobNames.Autograb(entry, i)))

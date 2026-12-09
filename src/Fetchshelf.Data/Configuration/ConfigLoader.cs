@@ -27,6 +27,7 @@ public static partial class ConfigLoader
         new CategoryListOrBoolYamlConverter(),
         new AutograbTypeYamlConverter(),
         new ConfiguredCostYamlConverter(),
+        new MenuItemYamlConverter(),
     ];
 
     private static readonly Dictionary<string, Action<FetchshelfSettings, string, string>> EnvironmentOverrides = new()
@@ -54,6 +55,7 @@ public static partial class ConfigLoader
         ["covers_from_mam"] = (s, n, v) => s.CoversFromMam = ParseInt(n, v),
         ["metadata_lookups"] = (s, n, v) => s.MetadataLookups = ParseInt(n, v),
         ["description"] = (s, _, v) => s.Description = v,
+        ["home_page"] = (s, _, v) => s.HomePage = v,
         ["metrics"] = (s, n, v) => s.Metrics = ParseBool(n, v),
         ["split_collections"] = (s, n, v) => s.SplitCollections = ParseBool(n, v),
         ["link_method"] = (s, n, v) => s.LinkMethod = ParseLinkMethod(n, v),
@@ -116,6 +118,7 @@ public static partial class ConfigLoader
         ApplyEnvironmentOverrides(settings);
         ConfigValueValidator.ValidateRanges(settings);
         ConfigValueValidator.ValidateNames(settings);
+        ConfigValueValidator.ValidateMenu(settings);
         ResolveMamIdFile(settings);
         ResolveHardcoverTokenFile(settings);
         ResolveOpdsPasswordFile(settings);

@@ -92,9 +92,12 @@ public static class FetchshelfApp
            .WithStaticAssets();
         // The Queue page was called Selected until 2026.11; old bookmarks and links still reach it.
         app.MapGet("/selected", (HttpContext context) => Results.Redirect("/queue" + context.Request.QueryString, permanent: true));
-        // The home page is the Books page. The Search page was the home page until 2026.12, at "/": an old link to a
-        // search, which has a query string, still reaches it.
-        app.MapGet("/", (HttpContext context) => Results.Redirect(context.Request.QueryString.HasValue ? "/search" + context.Request.QueryString : "/books"));
+        // The home page is `home_page`, else the menu's first page (Books by default). The Search page was the home page
+        // until 2026.12, at "/": an old link to a search, which has a query string, still reaches it.
+        app.MapGet("/", (HttpContext context, FetchshelfSettings settings, ListCatalog listCatalog) => Results.Redirect(
+            context.Request.QueryString.HasValue
+                ? "/search" + context.Request.QueryString
+                : ViewComponents.MainNavViewComponent.HomeUrl(settings, listCatalog)));
         app.MapThemeEndpoint();
         // Docker's health check and monitoring can't log in.
         app.MapHealthChecks("/health").AllowAnonymous();

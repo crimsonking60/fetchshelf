@@ -132,6 +132,15 @@ public sealed class FetchshelfSettings
     /// <summary>`read_status`: a book's details can say it has been read, and the Books page filters by it. Off by default.</summary>
     public bool ReadStatus { get; set; }
 
+    /// <summary>
+    /// `menu`: the top bar's sections and pages, in order (<see cref="MenuItem"/>); pages left out go to a last section,
+    /// Others. Null for the default menu.
+    /// </summary>
+    public List<MenuItem>? Menu { get; set; }
+
+    /// <summary>`home_page`: the page `/` leads to, by its key (<see cref="MenuPageKeys"/>); null for the menu's first page.</summary>
+    public string? HomePage { get; set; }
+
     /// <summary>`metrics`: serve Prometheus's `/metrics`.</summary>
     public bool Metrics { get; set; }
 
