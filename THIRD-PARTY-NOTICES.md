@@ -22,10 +22,11 @@ Referenced by the projects under `src/`, with the packages they bring in.
 | Microsoft.EntityFrameworkCore.Sqlite (with Microsoft.EntityFrameworkCore, .Relational, .Abstractions, .Sqlite.Core and Microsoft.Data.Sqlite.Core) | 10.0.15 | MIT | The database |
 | Microsoft.Extensions.Http, Microsoft.Extensions.Logging.Abstractions (with the other Microsoft.Extensions packages they bring in) | 11.0.0 | MIT | HTTP clients and logging |
 | PdfPig | 0.1.16 | Apache-2.0 | Reading a PDF's cover |
-| Serilog.AspNetCore, Serilog.Sinks.Async, Serilog.Sinks.Console, Serilog.Sinks.File (with Serilog and the other Serilog packages they bring in) | 10.0.0, 2.1.0, 6.1.1, 7.0.0 | Apache-2.0 | Logging |
+| Serilog.AspNetCore, Serilog.Sinks.Async, Serilog.Sinks.Console, Serilog.Sinks.File (with Serilog and the other Serilog packages they bring in) | 11.0.0, 2.1.0, 6.1.1, 7.0.0 | Apache-2.0 | Logging |
 | SharpCompress | 0.50.11 | MIT | Reading CBR comics |
 | SkiaSharp, SkiaSharp.NativeAssets.Linux.NoDependencies (with SkiaSharp.NativeAssets.Win32 and .macOS) | 4.155.0 | MIT | Joining a PDF cover cut into strips |
 | SQLitePCLRaw.bundle_e_sqlite3 (with SQLitePCLRaw.core, .lib.e_sqlite3 and .provider.e_sqlite3) | 2.1.13 | Apache-2.0 | The database |
+| System.Text.Json | 11.0.1 | MIT | A fixed version of what Serilog brings in (GHSA-jhxf-6qff-p2jg) |
 | Tomlyn | 2.11.1 | BSD-2-Clause | Reading `config.toml` |
 | YamlDotNet | 18.1.0 | MIT | Reading `config.toml` |
 
