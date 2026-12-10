@@ -5,7 +5,7 @@
     var action = Url.Page("/Books/Detail", "Shelves", new { id = book.Id });
 }
 <div id="book-shelves">
-    <p><span class="label">Shelves</span><span class="value">
+    <div class="meta-row"><span class="label">Shelves</span><div class="value">
         <form method="post" action="@action" hx-post="@action" hx-target="#book-shelves" hx-swap="outerHTML" class="book-shelves-form">
             @Html.AntiForgeryToken()
             @foreach (var (id, name, on) in Model.Shelves)
@@ -19,5 +19,5 @@
         {
             <span class="notice error" role="alert">@error</span>
         }
-    </span></p>
+    </div></div>
 </div>

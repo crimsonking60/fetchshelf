@@ -73,6 +73,7 @@ setup. If you use one, please report how it went, good or bad (see
   another home page.
 - Matching a list's book to a MAM torrent by hand, from a MAM id or link on the list's page, or with **This is the one** on
   a search from the book.
+- The **Lists** row in a book's details on the Books page, naming the lists the book is on.
 - The Queue page's numbers above the table, and its media type and size columns.
 - `read_status`: **I have read this** on a book's details, the Books page's Read filter, and marking every book shown
   as read or unread.

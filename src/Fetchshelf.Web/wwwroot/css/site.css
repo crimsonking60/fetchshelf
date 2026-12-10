@@ -547,7 +547,7 @@ td .sub.unclamped, td .sub.job-description { display: block; -webkit-line-clamp:
 
 /* Torrent detail */
 .meta-block { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0.5rem 0; padding: 0.7rem 0.9rem; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
-.meta-block > p, .meta-block > div { display: contents; }
+.meta-block > p, .meta-block > div, .meta-block .meta-row { display: contents; }
 .meta-block .label { color: var(--text-muted); }
 .meta-block .value { overflow-wrap: anywhere; }
 
@@ -556,6 +556,14 @@ td .sub.unclamped, td .sub.job-description { display: block; -webkit-line-clamp:
 /* The row spaces itself, so the box's own margin doesn't push it below the top of the cover. */
 .hit-summary .meta-block { flex: 1; min-width: 0; margin: 0; }
 .hit-cover { width: 10rem; max-width: 30%; border-radius: 3px; border: 1px solid var(--border); background: var(--surface-2); }
+/* A phone: the cover above the box, which gets the whole width, with each name above its value. */
+@media (max-width: 40rem) {
+    .hit-summary { flex-direction: column; gap: 0.75rem; }
+    .hit-cover { width: 8rem; max-width: 40%; }
+    .hit-summary .meta-block { align-self: stretch; grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .hit-summary .meta-block .label { margin-top: 0.45rem; font-size: 0.85em; }
+    .hit-summary .meta-block > :first-child .label, .hit-summary .meta-block > .label:first-child { margin-top: 0; }
+}
 .hit-description { white-space: pre-line; overflow-wrap: anywhere; }
 .hit-fields th { text-align: left; font-weight: 600; color: var(--text-muted); width: 14rem; vertical-align: top; }
 .hit-fields td { overflow-wrap: anywhere; }
