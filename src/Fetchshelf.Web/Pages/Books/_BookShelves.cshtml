@@ -12,8 +12,10 @@
             {
                 <label class="book-shelf"><input type="checkbox" name="shelfIds" value="@id" checked="@on" onchange="this.form.requestSubmit()" /> @name</label>
             }
-            <input type="text" name="newShelf" placeholder="New shelf" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" />
-            <button type="submit">@(Model.Shelves.Count == 0 ? "Put it on a new shelf" : "Save")</button>
+            <span class="book-shelf-new">
+                <input type="text" name="newShelf" placeholder="New shelf" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" />
+                <button type="submit">@(Model.Shelves.Count == 0 ? "Put it on a new shelf" : "Save")</button>
+            </span>
         </form>
         @if (Model.ShelfError is { } error)
         {
