@@ -659,6 +659,20 @@ public sealed class BooksPageTests : IDisposable
         Assert.Contains("<a href=\"/books/justice\">In the library</a>", html);
     }
 
+    [Fact]
+    public async Task BookPage_NamesTheListsTheBookIsOn_AndNoneForABookRemovedFromIt()
+    {
+        using var fixture = await LibraryAsync(AwardsList);
+        await SeedAwardsAsync(fixture);
+        var client = fixture.CreateClient();
+
+        var onList = WebUtility.HtmlDecode(await client.GetStringAsync("/books/dune"));
+        var removed = await client.GetStringAsync("/books/sword");
+
+        Assert.Matches(@"<p id=""book-lists""><span class=""label"">Lists</span><span class=""value""><a href=""/Lists/Detail/file%3AAwards"">Awards</a></span></p>", onList);
+        Assert.DoesNotContain("id=\"book-lists\"", removed);
+    }
+
     private static string Table(string html) =>
         html[IndexOf(html, "<table id=\"books-table\"")..IndexOf(html, "</table>")];
 

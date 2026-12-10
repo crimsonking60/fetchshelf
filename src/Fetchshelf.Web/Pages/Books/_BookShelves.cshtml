@@ -5,19 +5,21 @@
     var action = Url.Page("/Books/Detail", "Shelves", new { id = book.Id });
 }
 <div id="book-shelves">
-    <p><span class="label">Shelves</span><span class="value">
+    <div class="meta-row"><span class="label">Shelves</span><div class="value">
         <form method="post" action="@action" hx-post="@action" hx-target="#book-shelves" hx-swap="outerHTML" class="book-shelves-form">
             @Html.AntiForgeryToken()
             @foreach (var (id, name, on) in Model.Shelves)
             {
                 <label class="book-shelf"><input type="checkbox" name="shelfIds" value="@id" checked="@on" onchange="this.form.requestSubmit()" /> @name</label>
             }
-            <input type="text" name="newShelf" placeholder="New shelf" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" />
-            <button type="submit">@(Model.Shelves.Count == 0 ? "Put it on a new shelf" : "Save")</button>
+            <span class="book-shelf-new">
+                <input type="text" name="newShelf" placeholder="New shelf" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" />
+                <button type="submit">@(Model.Shelves.Count == 0 ? "Put it on a new shelf" : "Save")</button>
+            </span>
         </form>
         @if (Model.ShelfError is { } error)
         {
             <span class="notice error" role="alert">@error</span>
         }
-    </span></p>
+    </div></div>
 </div>
