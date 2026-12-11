@@ -66,6 +66,8 @@ setup. If you use one, please report how it went, good or bad (see
   another home page.
 - Renaming a list in config.toml: its job history and queued selections move to the new name, and a renamed
   `[[file_list]]` keeps its books.
+- `media_type` in `[audiobookshelf]`: books of other media types, such as ebooks, are left out of Audiobookshelf, and
+  those matched before are let go.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.

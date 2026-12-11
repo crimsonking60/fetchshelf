@@ -82,7 +82,7 @@ public static class ClientServices
         services.AddHttpClient("abs");
         services.AddSingleton(sp => new AbsClient(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient("abs"), sp.GetRequiredService<AbsClientOptions>()));
-        services.AddSingleton(new AbsMatcherOptions(absSettings.FetchshelfToAbsMapping()));
+        services.AddSingleton(new AbsMatcherOptions(absSettings.FetchshelfToAbsMapping(), absSettings.MediaTypeNames()));
         services.AddScoped<AbsMatcher>();
         services.AddScoped<AbsCollectionSync>();
         return services;

@@ -10,22 +10,28 @@ namespace Fetchshelf.Data.Organizer;
 
 /// <summary>
 /// What one matcher run did: books matched to an Audiobookshelf item, books Audiobookshelf does not show
-/// yet (it may not have scanned them), and books that cannot be matched or whose lookup failed.
+/// yet (it may not have scanned them), books that cannot be matched or whose lookup failed, and matched books let go
+/// as `[audiobookshelf] media_type` leaves their media type out.
 /// </summary>
-public sealed record AbsMatchSummary(int Matched, int NotFoundYet, int Failed);
+public sealed record AbsMatchSummary(int Matched, int NotFoundYet, int Failed, int LeftOut = 0);
 
 /// <summary>The settings the Audiobookshelf job matches by.</summary>
 /// <param name="FetchshelfToAbsPaths">
 /// `[audiobookshelf] path_mapping` turned around: a path prefix as Fetchshelf sees it to the same place as
 /// Audiobookshelf sees it.
 /// </param>
-public sealed record AbsMatcherOptions(IReadOnlyDictionary<string, string> FetchshelfToAbsPaths);
+/// <param name="MediaTypes">
+/// `[audiobookshelf] media_type`: the media types (<c>Torrents.MediaType</c> names) kept in step with Audiobookshelf;
+/// null for every type.
+/// </param>
+public sealed record AbsMatcherOptions(IReadOnlyDictionary<string, string> FetchshelfToAbsPaths, IReadOnlySet<string>? MediaTypes = null);
 
 /// <summary>
 /// Matches linked torrents to their Audiobookshelf library item. Distinct from the
 /// metadata-push hooks in <see cref="LinkRunner"/>, which act only once a torrent already has a
 /// stored id. Books in a library with <c>layout = "series"</c> are left out: Audiobookshelf takes a folder for one item,
-/// and every book of a series shares one.
+/// and every book of a series shares one, and so are books of a media type `[audiobookshelf] media_type` leaves out. A
+/// book of such a type matched before is let go: its id is forgotten, so its item is neither updated nor deleted.
 /// </summary>
 public sealed class AbsMatcher(
     FetchshelfDbContext dbContext,
@@ -35,14 +41,16 @@ public sealed class AbsMatcher(
     IReadOnlyList<Library>? libraries = null)
 {
     private readonly IReadOnlyDictionary<string, string> _fetchshelfToAbsPaths = options?.FetchshelfToAbsPaths ?? new Dictionary<string, string>();
+    private readonly IReadOnlySet<string>? _mediaTypes = options?.MediaTypes;
     private readonly ILogger<AbsMatcher> _logger = logger ?? NullLogger<AbsMatcher>.Instance;
 
     public async Task<AbsMatchSummary> RunAsync(CancellationToken cancellationToken = default)
     {
+        var leftOut = await LetGoOfLeftOutMediaTypesAsync(cancellationToken);
         var candidates = (await dbContext.Torrents
             .Where(t => t.LibraryPath != null && t.AbsId == null)
             .ToListAsync(cancellationToken))
-            .Where(t => !InSeriesLibrary(t.LibraryPath!))
+            .Where(t => !InSeriesLibrary(t.LibraryPath!) && Kept(t))
             .ToList();
         var erroredKeys = await ErrorLog.KeysAsync(dbContext, ErrorStage.Audiobookshelf, cancellationToken);
         await ClearErrorsOfBooksNoLongerMatchedAsync(erroredKeys, candidates, cancellationToken);
@@ -50,7 +58,7 @@ public sealed class AbsMatcher(
         if (candidates.Count == 0)
         {
             _logger.LogInformation("No linked books are waiting to be matched in Audiobookshelf");
-            return new AbsMatchSummary(0, 0, 0);
+            return new AbsMatchSummary(0, 0, 0, leftOut);
         }
 
         IReadOnlyList<AbsLibrary>? libraries = null;
@@ -154,7 +162,42 @@ public sealed class AbsMatcher(
             throw;
         }
 
-        return new AbsMatchSummary(matched, notFoundYet, failed);
+        return new AbsMatchSummary(matched, notFoundYet, failed, leftOut);
+    }
+
+    /// <summary>Whether `media_type` keeps the book's media type in step with Audiobookshelf.</summary>
+    private bool Kept(TorrentEntity torrent) => _mediaTypes is null || (torrent.MediaType is { } type && _mediaTypes.Contains(type));
+
+    /// <summary>
+    /// Forgets the Audiobookshelf id of the matched books whose media type `media_type` leaves out, such as ebooks matched
+    /// before it was set; the items stay in Audiobookshelf as they are.
+    /// </summary>
+    private async Task<int> LetGoOfLeftOutMediaTypesAsync(CancellationToken cancellationToken)
+    {
+        if (_mediaTypes is null)
+        {
+            return 0;
+        }
+
+        var kept = _mediaTypes.ToList();
+        var leftOut = await dbContext.Torrents
+            .Where(t => t.AbsId != null && (t.MediaType == null || !kept.Contains(t.MediaType)))
+            .ToListAsync(cancellationToken);
+        if (leftOut.Count == 0)
+        {
+            return 0;
+        }
+
+        foreach (var torrent in leftOut)
+        {
+            _logger.LogInformation(
+                "Let go of Audiobookshelf item {AbsId} of {Title}: [audiobookshelf] media_type leaves out {MediaType}",
+                torrent.AbsId, torrent.Title, torrent.MediaType ?? "an unknown media type");
+            torrent.AbsId = null;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return leftOut.Count;
     }
 
     /// <summary>
