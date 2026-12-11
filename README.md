@@ -64,8 +64,6 @@ setup. If you use one, please report how it went, good or bad (see
   published year set by hand on the Edit page.
 - `menu` and `home_page`: the top bar's sections and pages in another order, with pages left out under Others, and
   another home page.
-- `read_status`: **I have read this** on a book's details, the Books page's Read filter, and marking every book shown
-  as read or unread.
 - Renaming a list in config.toml: its job history and queued selections move to the new name, and a renamed
   `[[file_list]]` keeps its books.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
