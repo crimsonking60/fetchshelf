@@ -10,7 +10,8 @@ public partial class QueuePageTests
     private static async Task<SelectedTorrentEntity> SeedSelectedAsync(
         FetchshelfWebAppFixture fixture, string title = "The Way of Kings", long mamId = 1, DateTimeOffset? startedAt = null,
         string? clientName = null, string? savePath = null, DateTimeOffset? createdAt = null, string cost = "Ratio",
-        Fetchshelf.Core.Metadata.MediaType mediaType = Fetchshelf.Core.Metadata.MediaType.Audiobook, long sizeBytes = 0)
+        Fetchshelf.Core.Metadata.MediaType mediaType = Fetchshelf.Core.Metadata.MediaType.Audiobook, long sizeBytes = 0,
+        string? grabberName = null)
     {
         using var scope = fixture.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
@@ -27,10 +28,30 @@ public partial class QueuePageTests
             StartedAt = startedAt,
             ClientName = clientName,
             SavePath = savePath,
+            GrabberName = grabberName,
         };
         dbContext.SelectedTorrents.Add(entity);
         await dbContext.SaveChangesAsync();
         return entity;
+    }
+
+    [Fact]
+    public async Task Get_AListsSelection_IsNamedAfterList_AsAFollowsIsAfterFollow()
+    {
+        using var fixture = new FetchshelfWebAppFixture(
+            "mam_id = \"\"\n\n[[file_list]]\nname = \"Nightfall\"\npath = \"nightfall.csv\"\n\n[[file_list.grab]]\ncost = \"free\"\n");
+        var fromList = await SeedSelectedAsync(fixture, "Lantern", mamId: 1, grabberName: "Nightfall");
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 2, grabberName: "Follow: Saga");
+        await SeedSelectedAsync(fixture, "Tide Songs", mamId: 3, grabberName: "Gone");
+        var client = fixture.CreateClient();
+
+        var html = await client.GetStringAsync("/queue");
+        var details = await client.GetStringAsync($"/queue?handler=Details&id={fromList.Id}");
+
+        Assert.Contains("<div class=\"sub unclamped\">List: Nightfall ·", html);
+        Assert.Contains("<div class=\"sub unclamped\">Follow: Saga ·", html);
+        Assert.Contains("<div class=\"sub unclamped\">Gone ·", html);
+        Assert.Contains("<span class=\"value\">List: Nightfall,", details);
     }
 
     [Fact]
