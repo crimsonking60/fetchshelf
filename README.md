@@ -56,8 +56,6 @@ setup. If you use one, please report how it went, good or bad (see
   for a selection that was removed. Another user's list is confirmed.
 - `[follow] audiobookshelf_series` leaving the books Audiobookshelf has out of the Follow job's finds. Following the
   series and stopping one are confirmed.
-- Shelves on the Books page, in a book's details and in the OPDS catalog, magic shelves with their rule editor, and
-  shelves kept as Audiobookshelf collections.
 - Series suggestions from the book lookups, on a torrent's page and its Edit page, and as a Torrents page filter.
 - What the book lookups find, in `metadata.json`, `metadata.opf`, Audiobookshelf and OPDS (the year, and the genres
   with `genres = true`), `description = "lookup"`, an ISBN MAM lacks for covers and list matching, and the first
