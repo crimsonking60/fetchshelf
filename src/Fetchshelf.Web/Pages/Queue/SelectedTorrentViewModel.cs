@@ -24,15 +24,29 @@ public sealed record SelectedTorrentViewModel(
     /// <summary>The media type as the Search page names it; empty when not known.</summary>
     public string MediaTypeLabel => MediaType is { } mediaType ? MediaTypeLabels.Of(mediaType) : string.Empty;
 
+    /// <summary>What kind of block the grabber is (<see cref="Statistics.StatisticsView.GrabberKinds"/>); null when not known.</summary>
+    public string? GrabberKind { get; init; }
+
+    /// <summary>
+    /// Who selected it, as the page shows it: a list's name after "List: ", as the Follow job's names start with
+    /// "Follow: "; other names as they are.
+    /// </summary>
+    public string? GrabberLabel => GrabberKind == "List" && GrabberName is { } name ? $"List: {name}" : GrabberName;
+
     /// <summary>Whether a block or a tag rule chose the qBittorrent or the folder, which the page then shows.</summary>
     public bool HasPlacement => ClientName is not null || SavePath is not null;
 
-    public static SelectedTorrentViewModel From(SelectedTorrentEntity entity)
+    /// <param name="entity">The selection.</param>
+    /// <param name="kindOf">What kind of block a grabber name is, for <see cref="GrabberLabel"/>.</param>
+    public static SelectedTorrentViewModel From(SelectedTorrentEntity entity, Func<string, string>? kindOf = null)
     {
         var metadata = TorrentMetadataSerializer.Deserialize(entity.MetadataJson);
         var tags = entity.TagsJson is null ? [] : JsonSerializer.Deserialize<List<string>>(entity.TagsJson) ?? [];
         return new SelectedTorrentViewModel(
             entity.Id, entity.MamId, metadata.Title, entity.CostDecision, entity.Category, tags,
-            entity.GrabberName, entity.CreatedAt, entity.StartedAt, entity.ClientName, entity.SavePath, metadata.MediaType, metadata.TotalSizeBytes);
+            entity.GrabberName, entity.CreatedAt, entity.StartedAt, entity.ClientName, entity.SavePath, metadata.MediaType, metadata.TotalSizeBytes)
+        {
+            GrabberKind = entity.GrabberName is { } name ? kindOf?.Invoke(name) : null,
+        };
     }
 }

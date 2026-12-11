@@ -33,7 +33,7 @@
     <p><span class="label">Uploaded</span><span class="value"><local-time value="metadata.UploadTime" /></span></p>
     <p><span class="label">VIP</span><span class="value">@Model.Vip</span></p>
     <p><span class="label">Cost</span><span class="value">@selection.CostDecision@(Model.StartedWithWedge ? ", started with a freeleech wedge" : "")</span></p>
-    <p><span class="label">Selected by</span><span class="value">@(selection.GrabberName ?? "-"), <local-time value="selection.CreatedAt" /></span></p>
+    <p><span class="label">Selected by</span><span class="value">@(selection.GrabberLabel ?? "-"), <local-time value="selection.CreatedAt" /></span></p>
     <p><span class="label">Started</span><span class="value">@if (selection.StartedAt is { } startedAt) { <local-time value="startedAt" /> } else { <text>Not yet</text> }</span></p>
     <p><span class="label">Category</span><span class="value">@(string.IsNullOrEmpty(selection.Category) ? "-" : selection.Category)</span></p>
     <p><span class="label">Tags</span><span class="value">@(selection.Tags.Count == 0 ? "-" : string.Join(", ", selection.Tags))</span></p>
