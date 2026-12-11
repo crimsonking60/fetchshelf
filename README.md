@@ -62,9 +62,6 @@ setup. If you use one, please report how it went, good or bad (see
 - What the book lookups find, in `metadata.json`, `metadata.opf`, Audiobookshelf and OPDS (the year, and the genres
   with `genres = true`), `description = "lookup"`, an ISBN MAM lacks for covers and list matching, and the first
   published year set by hand on the Edit page.
-- Lists set on the Lists page (experimental, with `lists_in_ui = true`): Hardcover lists, list files and the bookmarks
-  list, adding, changing and removing one, and copying one from config.toml.
-- The size of a list's torrent found on MAM, on the list's page.
 - `menu` and `home_page`: the top bar's sections and pages in another order, with pages left out under Others, and
   another home page.
 - `read_status`: **I have read this** on a book's details, the Books page's Read filter, and marking every book shown
