@@ -48,7 +48,7 @@ The queue becomes the backlog, a thing to look at and arrange, not something the
   renumbering pass runs when two neighbours get too close (a gap under 1e-9).
 - New selections go to the bottom (`max + 1`), except **selections by hand** (the Search page, a list's or Following's
   **Download**, `JobNames.ManualSearchGrabber` and the list/follow pages' download actions): they go to the **top**
-  (`min − 1`), as they are what someone is waiting for. Open question 1.
+  (`min − 1`), as they are what someone is waiting for (decision 1).
 - `SelectionQueue.PendingAsync` orders by `Position`, then `CreatedAt`. That is the only place Download reads the order.
 - The Queue page:
   - its default order becomes the queue's order (today: oldest first, which is the same until something is moved);
@@ -78,13 +78,13 @@ going in at the top.
   ("38 stay queued: no unsatisfied-snatch slot is free").
 
 **Autograbs.** An autograb watching new uploads with a broad filter (every freeleech audiobook, say) would queue
-everything that matches. Two ways (open question 2):
+everything that matches. Two ways were weighed (decision 2):
 
 - **a.** Autograbs move too, and an autograb without `max_active_downloads` gets a default cap of 20 waiting
   selections, written in the guide and shown by `--check-config`.
 - **b.** Autograbs keep the unsat budget at selection; lists, Follow and Upgrade move.
 
-The plan assumes **a**: one rule for every block, and a cap that is visible in config.
+**a** was chosen: one rule for every block, and a cap that is visible in config.
 
 ### 3. A list book in the queue (phase 2)
 
@@ -106,7 +106,7 @@ The plan assumes **a**: one rule for every block, and a cap that is visible in c
 
 ### 5. Settings and docs
 
-- No new setting, except the autograb default cap with **a** (a constant, documented, not configurable unless asked).
+- No new setting, except the autograb default cap (a constant, documented, not configurable unless asked).
 - `docs/configuration.md`: `unsat_buffer` and `max_active_downloads` rows say where each applies (Download;
   selection).
 - `docs/user-guide.md`: the Queue page's row and a short "How the queue works" section: everything matched is queued,
@@ -132,7 +132,7 @@ The plan assumes **a**: one rule for every block, and a cap that is visible in c
 
 - A database migration adds the queue's order to the selections; the waiting ones keep their current order.
 - Autograb, list and Upgrade runs no longer stop at the free unsatisfied-snatch slots: they queue everything that
-  matches, up to the block's `max_active_downloads` (with **a**: 20 for an autograb that sets none). A long list can put
+  matches, up to the block's `max_active_downloads` (20 for an autograb that sets none). A long list can put
   many torrents on the Queue page at once; they download as the account allows, in the queue's order. Set
   `max_active_downloads` on a block to keep its share of the queue small.
 
@@ -145,11 +145,10 @@ Three PRs:
    match.
 3. **Phase 3:** the library check at Download.
 
-## Open questions
+## Decisions
 
-1. **Selections by hand at the top?** Proposed: yes, for the Search page and the list and Following pages' download
-   actions. The alternative is the bottom, as now, and moving them by hand.
-2. **Autograbs: a or b?** Proposed: a, with a default cap of 20.
-3. **A long queue at Download.** `DownloadRunBudget` tracks the account's limits through one run; it caps nothing by
-   count. To check before phase 2: whether a run goes through every waiting row when the account is full, and what
-   that costs with hundreds waiting (rows read, and MAM calls, which should be only for torrents it starts).
+1. **Selections by hand go to the top:** yes, for the Search page and the list and Following pages' download
+   actions.
+2. **Autograbs move too (a):** yes, with a default cap of 20 waiting selections for an autograb without
+   `max_active_downloads`.
+3. **A long queue at Download:** no change needed; runs are seen to scale well with 250+ waiting selections.
