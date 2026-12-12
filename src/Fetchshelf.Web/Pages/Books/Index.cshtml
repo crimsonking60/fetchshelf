@@ -171,21 +171,23 @@
 }
 else if (Model.Groups is { } groups)
 {
-    @if (Model.View is Fetchshelf.Web.Pages.Books.IndexModel.ViewAuthors or Fetchshelf.Web.Pages.Books.IndexModel.ViewNarrators)
+    @if (Model.GroupSorts is { } sorts)
     {
-        @* "authors" or "narrators", for the ids. *@
+        @* The view's name ("authors", "narrators" or "lists") for the ids. *@
         var names = Model.View;
+        var currentSort = sorts.Any(sort => sort.Value == Model.Sort) ? Model.Sort! : string.Empty;
         <p id="@(names)-options" class="toolbar">
             <span>Sort:
-                @if (Model.Sort == Fetchshelf.Web.Pages.Books.IndexModel.SortBySize)
+                @foreach (var (value, label) in sorts)
                 {
-                    <a id="@(names)-sort-name" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Sort), string.Empty)">A-Z</a>
-                    <strong>Most books</strong>
-                }
-                else
-                {
-                    <strong>A-Z</strong>
-                    <a id="@(names)-sort-size" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Sort), Fetchshelf.Web.Pages.Books.IndexModel.SortBySize)">Most books</a>
+                    if (value == currentSort)
+                    {
+                        <strong>@label</strong>
+                    }
+                    else
+                    {
+                        <a id="@(names)-sort-@(value.Length == 0 ? "name" : value)" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Sort), value)">@label</a>
+                    }
                 }
             </span>
         </p>
@@ -246,15 +248,6 @@ else if (Model.Groups is { } groups)
             }
         </ul>
         @await Html.PartialAsync("_Pager", Model.Pager)
-    }
-    @if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves)
-    {
-        <form id="new-shelf" method="post" asp-page-handler="NewShelf" class="toolbar">
-            @Html.AntiForgeryToken()
-            <input type="text" name="name" placeholder="Name" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" required />
-            <button type="submit">New shelf</button>
-            <span>or a <a id="new-magic-shelf" asp-page="/Shelves/Edit">new magic shelf</a>, whose books are chosen by rules</span>
-        </form>
     }
 }
 else if (Model.Books is { } books)
@@ -398,6 +391,16 @@ else if (Model.Books is { } books)
         </ul>
         @await Html.PartialAsync("_Pager", Model.Pager)
     }
+}
+@* Below the shelves, or alone in an empty library: a shelf can be made before any book is linked. *@
+@if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves)
+{
+    <form id="new-shelf" method="post" asp-page-handler="NewShelf" class="toolbar">
+        @Html.AntiForgeryToken()
+        <input type="text" name="name" placeholder="Name" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" required />
+        <button type="submit">New shelf</button>
+        <span>or a <a id="new-magic-shelf" asp-page="/Shelves/Edit">new magic shelf</a>, whose books are chosen by rules</span>
+    </form>
 }
 
 </div>

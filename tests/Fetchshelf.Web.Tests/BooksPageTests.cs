@@ -683,6 +683,62 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
+    public async Task ListsView_SortsAToZ_NewestOrMostBooks()
+    {
+        // Best of comes first in the configuration, has every book, and was read after Awards.
+        using var fixture = await LibraryAsync("""
+
+            [[file_list]]
+            name = "Best of"
+            path = "best.csv"
+
+            [[file_list.grab]]
+            """ + AwardsList);
+        await SeedAwardsAsync(fixture);
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            var day = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
+            dbContext.Lists.AddRange(
+                new ListEntity { Id = "file:Best of", Name = "Best of", ListType = "File", CreatedAt = day.AddDays(1) },
+                new ListEntity { Id = "file:Awards", Name = "Awards", ListType = "File", CreatedAt = day });
+            var position = 0;
+            foreach (var (id, title, author) in new[] { ("dune", "Dune", "Frank Herbert"), ("justice", "Ancillary Justice", "Ann Leckie"), ("sword", "Ancillary Sword", "Ann Leckie") })
+            {
+                dbContext.ListItems.Add(new ListItemEntity
+                {
+                    ListId = "file:Best of",
+                    ExternalId = id,
+                    Position = position++,
+                    BookTitle = title,
+                    AuthorsJson = JsonSerializer.Serialize(new[] { author }),
+                    AllowAudio = true,
+                    AllowEbook = true,
+                    AudioStatus = ListItemSideStatus.Existing,
+                    EbookStatus = ListItemSideStatus.Existing,
+                    CreatedAt = day,
+                });
+            }
+
+            await dbContext.SaveChangesAsync();
+        }
+
+        var client = fixture.CreateClient();
+
+        var byName = WebUtility.HtmlDecode(await client.GetStringAsync("/Books?View=lists"));
+        var newest = WebUtility.HtmlDecode(await client.GetStringAsync("/Books?View=lists&Sort=newest"));
+        var bySize = WebUtility.HtmlDecode(await client.GetStringAsync("/Books?View=lists&Sort=size"));
+
+        Assert.True(IndexOf(byName, ">Awards</a>") < IndexOf(byName, ">Best of</a>"));
+        Assert.True(IndexOf(newest, ">Best of</a>") < IndexOf(newest, ">Awards</a>"));
+        Assert.True(IndexOf(bySize, ">Best of</a>") < IndexOf(bySize, ">Awards</a>")); // 3 books before 2
+        Assert.Contains("<strong>A-Z</strong>", byName);
+        Assert.Contains("id=\"lists-sort-newest\"", byName);
+        Assert.Contains("<strong>Newest</strong>", newest);
+        Assert.Matches(@"id=""lists-sort-name"" href=""/Books\?View=lists[^""]*""", bySize);
+    }
+
+    [Fact]
     public async Task ListPage_LinksAFormatInTheLibrary_ToTheBooksPage()
     {
         using var fixture = await LibraryAsync(AwardsList);

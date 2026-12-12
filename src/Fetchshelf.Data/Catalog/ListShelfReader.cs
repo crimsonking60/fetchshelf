@@ -144,10 +144,15 @@ public sealed class ListShelfReader(FetchshelfDbContext dbContext)
             }
         }
 
+        var addedAt = await dbContext.Lists.AsNoTracking()
+            .Where(list => listIds.Contains(list.Id))
+            .Select(list => new { list.Id, list.CreatedAt })
+            .ToDictionaryAsync(list => list.Id, list => list.CreatedAt, StringComparer.Ordinal, cancellationToken);
         var itemCounts = items.GroupBy(item => item.ListId).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
         return lists
             .DistinctBy(list => list.Id)
-            .Select(list => new CatalogList(list.Id, list.Name, booksByList.GetValueOrDefault(list.Id) ?? [], itemCounts.GetValueOrDefault(list.Id)))
+            .Select(list => new CatalogList(list.Id, list.Name, booksByList.GetValueOrDefault(list.Id) ?? [], itemCounts.GetValueOrDefault(list.Id),
+                addedAt.TryGetValue(list.Id, out var added) ? added : null))
             .ToList();
     }
 }

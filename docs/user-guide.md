@@ -857,12 +857,13 @@ Along the top:
 - **Series** hides the series you have only one book of, a later book of a series or a book of a collection, and
   says how many it hides, with **Show them**. Sort it **A-Z** or by **Most books**. A series of one book is still
   found by filtering the list, and from its book.
-- **Lists** has each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with a book in the library, in
-  the configuration's order, with how many of its books are (*2 of 12 books in the library*; a book with both an
-  audiobook and an ebook counts once). A list's own page has the rest. A list's book is the one Fetchshelf found for
-  it: its torrent, the copy in the library it was a duplicate of, or the better copy that replaced it; else, for a
-  format the list found in the library or selected, a book in that format with the same title and one of its authors.
-  Books no longer on the list are left out; books no longer searched for (**Stop searching**) stay.
+- **Lists** has each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with a book in the library, with
+  how many of its books are (*2 of 12 books in the library*; a book with both an audiobook and an ebook counts once),
+  sorted **A-Z**, **Newest** (the list Fetchshelf first read most recently on top) or by **Most books** in the
+  library. A list's own page has the rest. A list's book is the one Fetchshelf found for it: its torrent, the copy in
+  the library it was a duplicate of, or the better copy that replaced it; else, for a format the list found in the
+  library or selected, a book in that format with the same title and one of its authors. Books no longer on the list
+  are left out; books no longer searched for (**Stop searching**) stay.
 - **Libraries**, when more than one `[[library]]` has books, lists them A-Z, each leading to its books, newest first.
 - **Shelves** lists the [shelves](#shelves), each with how many of its books are in the library now, and has **New
   shelf** and **New magic shelf**.

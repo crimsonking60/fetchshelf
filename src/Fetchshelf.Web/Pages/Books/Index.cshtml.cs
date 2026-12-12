@@ -170,16 +170,31 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>The Series view's <see cref="ShowSingles"/>: series with one book are listed too; hidden otherwise.</summary>
     public const string ShowSingles = "show";
 
-    /// <summary>The Authors, Narrators and Series views' <see cref="SortBySize"/>: the names with the most books first; A-Z otherwise.</summary>
+    /// <summary>The Authors, Narrators, Series and Lists views' <see cref="SortBySize"/>: the names with the most books first; A-Z otherwise.</summary>
     public const string SortBySize = "size";
+
+    /// <summary>The Lists view's <see cref="SortByNewest"/>: the lists Fetchshelf read first most recently on top.</summary>
+    public const string SortByNewest = "newest";
+
+    /// <summary>
+    /// The orders the Authors, Narrators and Lists views offer, the first (A-Z) by default; null for a view with none or
+    /// with its own (Series).
+    /// </summary>
+    public IReadOnlyList<(string Value, string Label)>? GroupSorts => View switch
+    {
+        ViewAuthors or ViewNarrators => [("", "A-Z"), (SortBySize, "Most books")],
+        ViewLists => [("", "A-Z"), (SortByNewest, "Newest"), (SortBySize, "Most books")],
+        _ => null,
+    };
 
     /// <summary>On the Series view, <see cref="ShowSingles"/> to list the series with one book as well.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Singles { get; set; }
 
     /// <summary>
-    /// For books, a <see cref="CatalogSort"/> order, or empty for the view's own; on the Authors, Narrators and Series views,
-    /// <see cref="SortBySize"/> for the names with the most books first.
+    /// For books, a <see cref="CatalogSort"/> order, or empty for the view's own; on the Authors, Narrators, Series and Lists
+    /// views, <see cref="SortBySize"/> for the names with the most books first, and on the Lists view
+    /// <see cref="SortByNewest"/>.
     /// </summary>
     [BindProperty(SupportsGet = true)]
     public string? Sort { get; set; }
@@ -720,10 +735,18 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         }
         else
         {
-            // In configuration order, as the Lists page has them; counted in books, a book with both formats once.
+            // A-Z, the newest first or the most books first; counted in books, a book with both formats once.
             var words = CatalogSearch.Words(query);
-            groups = catalog.Lists
+            IEnumerable<CatalogList> lists = catalog.Lists
                 .Where(list => query.Length == 0 || CatalogSearch.Matches(list.Name, words))
+                .OrderBy(list => list.Name, StringComparer.Create(CultureInfo.InvariantCulture, ignoreCase: true));
+            lists = Sort switch
+            {
+                SortByNewest => lists.OrderByDescending(list => list.AddedAt ?? DateTimeOffset.MinValue), // stable: A-Z among the same
+                SortBySize => lists.OrderByDescending(list => list.BooksInLibrary),
+                _ => lists,
+            };
+            groups = lists
                 .Select(list => new BookGroupLink(
                     list.Name, list.BooksInLibrary, RouteFor(nameof(List), list.Id), $"{list.BooksInLibrary} of {list.ItemCount} {(list.ItemCount == 1 ? "book" : "books")} in the library"))
                 .ToList();
