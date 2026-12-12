@@ -896,10 +896,10 @@ Each book:
   of them.
 - **Covers** come from the book's folder or its file, as in the OPDS catalog, and for audiobooks also from the
   cover inside an m4b, m4a or mp3 file. A book without one shows its title's first letter.
-- **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf**
-  when Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and
-  **Details**, its page under **Torrents**. A book on one of the [lists](#lists) has a **Lists** row naming them, each
-  a link to the list's page. On a phone the cover shows above the details, with each name above its value.
+- **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf** when
+  Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and **Torrent
+  details**, its page under **Torrents**. A book on one of the [lists](#lists) has a **Lists** row naming them, each a
+  link to the list's page. On a phone the cover shows above the details, with each name above its value.
 - **I have read this**, in a book's details with [`read_status = true`](#marking-books-as-read), marks it as read.
 
 **Downloads.** A book's files, audiobooks included, can be downloaded from it. Like the page, the downloads ask for

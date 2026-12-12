@@ -463,6 +463,7 @@ public sealed class BooksPageTests : IDisposable
 
         Assert.Contains("href=\"http://abs.local:13378/audiobookshelf/item/li_sword\"", matched);
         Assert.Contains("id=\"torrent-link\" href=\"/torrents/sword\"", matched);
+        Assert.Contains(">Torrent details</a>", matched);
         Assert.DoesNotContain("<html", matched);
         Assert.Contains("id=\"book-description\" class=\"hit-description\">Narrated by Adjoa Andoh", matched);
         Assert.DoesNotContain("&lt;strong&gt;", matched);
