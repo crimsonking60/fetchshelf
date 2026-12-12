@@ -640,14 +640,14 @@ td .sub.unclamped, td .sub.job-description { display: block; -webkit-line-clamp:
     main { padding: 1rem 0.75rem 2rem; }
     .site-footer { padding: 0 0.75rem 1.25rem; }
     .site-header { padding: 0 1rem; }
-    /* The menu moves under the brand. The sections wrap if they must (the theme menu's panel can't sit in a scrolling
-       row); a section's pages scroll sideways in one row. */
+    /* The menu moves under the brand. The sections, and a section's pages, wrap onto more rows when they don't fit;
+       nav.js measures the taller header for what sticks under it. */
     :root { --header-height: 7.5rem; }
     .site-nav { order: 3; flex-basis: 100%; }
     .nav-top > a, .nav-menu > summary, .nav-sub a { white-space: nowrap; }
     .nav-top > a, .nav-menu > summary { padding-left: 0.6rem; padding-right: 0.6rem; }
     .actions .follow-formats-form { margin-left: 0; }
-    .nav-sub { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .nav-sub a { padding-left: 0.6rem; padding-right: 0.6rem; }
     tbody th { width: auto; }
     .list_item { grid-template-columns: 3.5rem 1fr; }
     .list_item > img { width: 3.5rem; }
