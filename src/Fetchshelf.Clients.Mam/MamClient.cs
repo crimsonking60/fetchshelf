@@ -506,7 +506,32 @@ public sealed partial class MamClient(
             throw new MamForbiddenException(message);
         }
 
+        if ((int)response.StatusCode is >= 300 and < 400)
+        {
+            var message = RedirectMessage(request, response);
+            response.Dispose();
+            RecordRefusal(message);
+            throw new HttpRequestException(message, null, response.StatusCode);
+        }
+
         return response;
+    }
+
+    /// <summary>
+    /// Why a redirect from MAM failed the request. Redirects aren't followed (the client is registered without them), as
+    /// they lead to pages outside MAM's API, most often its login page when it doesn't accept `mam_id` for a request.
+    /// </summary>
+    private static string RedirectMessage(HttpRequestMessage request, HttpResponseMessage response)
+    {
+        var endpoint = RedactDownloadHash(request.RequestUri?.AbsolutePath ?? "?");
+        var status = (int)response.StatusCode;
+        var location = response.Headers.Location is { } to
+            ? (to.IsAbsoluteUri ? to.AbsolutePath : to.OriginalString.Split('?')[0])
+            : null;
+        return location is not null && location.Contains("login", StringComparison.OrdinalIgnoreCase)
+            ? $"MAM sent the request to {endpoint} to its login page (HTTP {status}): it didn't accept mam_id for that request. " +
+              "The mam_id may have been invalidated or be locked to a different IP address."
+            : $"MAM answered the request to {endpoint} with a redirect (HTTP {status}) to {location ?? "an unnamed address"}, which isn't followed.";
     }
 
     private void RecordRefusal(string message)

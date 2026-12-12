@@ -27,7 +27,11 @@ public static class ClientServices
             var mamOptions = sp.GetRequiredService<MamClientOptions>();
             client.Timeout = mamOptions.Timeout;
             client.DefaultRequestHeaders.UserAgent.ParseAdd(mamOptions.UserAgent);
-        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false }); // MamClient sets the mam_id cookie itself
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            UseCookies = false, // MamClient sets the mam_id cookie itself
+            AllowAutoRedirect = false, // a redirect leads outside MAM's API, often to its login page; MamClient reports it
+        });
         // MamClient is a singleton: one mam_id account => one rate-limited client instance.
         services.AddSingleton(sp => new MamClient(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient("mam"),

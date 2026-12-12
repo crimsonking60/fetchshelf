@@ -48,6 +48,41 @@ public class MamClientBonusTests
     }
 
     [Fact]
+    public async Task BuyWithBonusPointsAsync_SentToTheLoginPage_FailsSayingMamIdWasNotAccepted()
+    {
+        var client = ClientFor(_ => new HttpResponseMessage(HttpStatusCode.Found)
+        {
+            Headers = { Location = new Uri("https://www.myanonamouse.net/login.php?returnto=%2Fjson%2FbonusBuy.php%2F") },
+        });
+        var calls = new List<MamCall>();
+        client.CallCompleted += calls.Add;
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => client.BuyWithBonusPointsAsync(MamBonusSpend.Upload, 50));
+
+        Assert.Equal(
+            "MAM sent the request to /json/bonusBuy.php/ to its login page (HTTP 302): it didn't accept mam_id for that request. "
+            + "The mam_id may have been invalidated or be locked to a different IP address.",
+            exception.Message);
+        Assert.Equal(exception.Message, client.LastRefusal?.Message);
+        var call = Assert.Single(calls);
+        Assert.Equal(("/json/bonusBuy.php/", 302), (call.Path, call.StatusCode));
+        Assert.Single(_urls);
+    }
+
+    [Fact]
+    public async Task BuyWithBonusPointsAsync_RedirectedElsewhere_FailsNamingWhereTo()
+    {
+        var client = ClientFor(_ => new HttpResponseMessage(HttpStatusCode.MovedPermanently)
+        {
+            Headers = { Location = new Uri("/json/elsewhere.php?x=1", UriKind.Relative) },
+        });
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => client.BuyWithBonusPointsAsync(MamBonusSpend.Wedge));
+
+        Assert.Equal("MAM answered the request to /json/bonusBuy.php/ with a redirect (HTTP 301) to /json/elsewhere.php, which isn't followed.", exception.Message);
+    }
+
+    [Fact]
     public async Task BuyWithBonusPointsAsync_WedgeBought_ReadsThePointsAndWedgesLeft()
     {
         var client = ClientFor(_ => Ok(WedgeBought));
