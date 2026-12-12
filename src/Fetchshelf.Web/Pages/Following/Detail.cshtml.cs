@@ -56,6 +56,7 @@ public class DetailModel(FetchshelfSettings settings, FetchshelfDbContext dbCont
             // series' books in their order, an author's newest found first.
             ReadQuery(FindShow.All, Follow.Kind == FollowKind.Series ? FindListQuery.BookSort : FindListQuery.DefaultSort), PageNumber, wantedSides, showsFollow: false, showsBook: Follow.Kind == FollowKind.Series, showsShowFilter: true,
             FollowQueries.CanBeNotFree(followSettings.Grab), ReturnUrl, HttpContext.RequestAborted);
+        List.BothFormats = Follow.Formats == FollowFormats.Both;
         return Page();
     }
 }
