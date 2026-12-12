@@ -20,13 +20,16 @@
             }
         </select>
     }
-    <select name="Format" aria-label="Format" onchange="this.form.requestSubmit()">
-        <option value="">Any format</option>
-        @foreach (var (value, label) in FindListQuery.FormatOptions)
-        {
-            <option value="@value" selected="@(query.Format == value)">@label</option>
-        }
-    </select>
+    @if (Model.ShowsFormat)
+    {
+        <select name="Format" aria-label="Format" onchange="this.form.requestSubmit()">
+            <option value="">Any format</option>
+            @foreach (var (value, label) in FindListQuery.FormatOptions)
+            {
+                <option value="@value" selected="@(query.Format == value)">@label</option>
+            }
+        </select>
+    }
     @if (Model.ShowsLanguage)
     {
         <select name="Language" aria-label="Language" onchange="this.form.requestSubmit()">

@@ -625,6 +625,9 @@ td .sub.unclamped, td .sub.job-description { display: block; -webkit-line-clamp:
 .bulk-category { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-left: auto; }
 .bulk-category label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .actions form { margin: 0; }
+/* A followed series' or author's formats, on the row of its buttons and set apart from them. */
+.actions .follow-formats-form { display: inline-flex; align-items: center; margin-left: 0.75rem; }
+.actions .follow-formats-form label { display: inline-flex; align-items: center; gap: 0.4rem; }
 
 /* ---- responsive ---------------------------------------------------------- */
 
@@ -643,6 +646,7 @@ td .sub.unclamped, td .sub.job-description { display: block; -webkit-line-clamp:
     .site-nav { order: 3; flex-basis: 100%; }
     .nav-top > a, .nav-menu > summary, .nav-sub a { white-space: nowrap; }
     .nav-top > a, .nav-menu > summary { padding-left: 0.6rem; padding-right: 0.6rem; }
+    .actions .follow-formats-form { margin-left: 0; }
     .nav-sub a { padding-left: 0.6rem; padding-right: 0.6rem; }
     tbody th { width: auto; }
     .list_item { grid-template-columns: 3.5rem 1fr; }
