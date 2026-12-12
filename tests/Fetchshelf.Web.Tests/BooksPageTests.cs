@@ -188,6 +188,41 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
+    public async Task AuthorsView_SortsByNameOrMostBooks()
+    {
+        using var fixture = await LibraryAsync();
+        await SeedAsync(fixture, "chapterhouse", "Chapterhouse", MediaType.Ebook, ["Chapterhouse.epub"], author: "Aaron Alder");
+        var client = fixture.CreateClient();
+
+        var byName = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books?View=authors"));
+        var bySize = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books?View=authors&Sort=size"));
+
+        Assert.True(IndexOf(byName, "Aaron Alder</a>") < IndexOf(byName, "Ann Leckie</a>"));
+        Assert.True(IndexOf(bySize, "Ann Leckie</a>") < IndexOf(bySize, "Aaron Alder</a>")); // 2 books before 1
+        Assert.Contains("id=\"authors-sort-size\"", byName);
+        Assert.Contains("<strong>Most books</strong>", bySize);
+        Assert.Matches(@"id=""authors-sort-name"" href=""/Books\?View=authors[^""]*""", bySize);
+    }
+
+    [Fact]
+    public async Task NarratorsView_SortsByNameOrMostBooks()
+    {
+        using var fixture = await LibraryAsync();
+        await SeedAsync(fixture, "dusk1", "Dusk 1", MediaType.Audiobook, ["Dusk 1.m4b"], narrators: ["Zoe Reader"]);
+        await SeedAsync(fixture, "dusk2", "Dusk 2", MediaType.Audiobook, ["Dusk 2.m4b"], narrators: ["Zoe Reader"]);
+        await SeedAsync(fixture, "tide", "Tide Songs", MediaType.Audiobook, ["Tide Songs.m4b"], narrators: ["Adam Voice"]);
+        var client = fixture.CreateClient();
+
+        var byName = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books?View=narrators"));
+        var bySize = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books?View=narrators&Sort=size"));
+
+        Assert.True(IndexOf(byName, "Adam Voice</a>") < IndexOf(byName, "Zoe Reader</a>"));
+        Assert.True(IndexOf(bySize, "Zoe Reader</a>") < IndexOf(bySize, "Adam Voice</a>")); // 2 books before 1
+        Assert.Contains("id=\"narrators-sort-size\"", byName);
+        Assert.Matches(@"id=""narrators-sort-name"" href=""/Books\?View=narrators[^""]*""", bySize);
+    }
+
+    [Fact]
     public async Task AuthorsAndSeries_ListTheirNames_AndLeadToTheirBooks()
     {
         using var fixture = await LibraryAsync();
@@ -428,6 +463,7 @@ public sealed class BooksPageTests : IDisposable
 
         Assert.Contains("href=\"http://abs.local:13378/audiobookshelf/item/li_sword\"", matched);
         Assert.Contains("id=\"torrent-link\" href=\"/torrents/sword\"", matched);
+        Assert.Contains(">Torrent details</a>", matched);
         Assert.DoesNotContain("<html", matched);
         Assert.Contains("id=\"book-description\" class=\"hit-description\">Narrated by Adjoa Andoh", matched);
         Assert.DoesNotContain("&lt;strong&gt;", matched);
@@ -645,6 +681,62 @@ public sealed class BooksPageTests : IDisposable
         Assert.Contains("<span class=\"book-title\">Ancillary Justice</span>", ebooks);
         Assert.DoesNotContain("<span class=\"book-title\">Dune</span>", ebooks);
         Assert.DoesNotContain("id=\"view-lists\"", noLists);
+    }
+
+    [Fact]
+    public async Task ListsView_SortsAToZ_NewestOrMostBooks()
+    {
+        // Best of comes first in the configuration, has every book, and was read after Awards.
+        using var fixture = await LibraryAsync("""
+
+            [[file_list]]
+            name = "Best of"
+            path = "best.csv"
+
+            [[file_list.grab]]
+            """ + AwardsList);
+        await SeedAwardsAsync(fixture);
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            var day = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
+            dbContext.Lists.AddRange(
+                new ListEntity { Id = "file:Best of", Name = "Best of", ListType = "File", CreatedAt = day.AddDays(1) },
+                new ListEntity { Id = "file:Awards", Name = "Awards", ListType = "File", CreatedAt = day });
+            var position = 0;
+            foreach (var (id, title, author) in new[] { ("dune", "Dune", "Frank Herbert"), ("justice", "Ancillary Justice", "Ann Leckie"), ("sword", "Ancillary Sword", "Ann Leckie") })
+            {
+                dbContext.ListItems.Add(new ListItemEntity
+                {
+                    ListId = "file:Best of",
+                    ExternalId = id,
+                    Position = position++,
+                    BookTitle = title,
+                    AuthorsJson = JsonSerializer.Serialize(new[] { author }),
+                    AllowAudio = true,
+                    AllowEbook = true,
+                    AudioStatus = ListItemSideStatus.Existing,
+                    EbookStatus = ListItemSideStatus.Existing,
+                    CreatedAt = day,
+                });
+            }
+
+            await dbContext.SaveChangesAsync();
+        }
+
+        var client = fixture.CreateClient();
+
+        var byName = WebUtility.HtmlDecode(await client.GetStringAsync("/Books?View=lists"));
+        var newest = WebUtility.HtmlDecode(await client.GetStringAsync("/Books?View=lists&Sort=newest"));
+        var bySize = WebUtility.HtmlDecode(await client.GetStringAsync("/Books?View=lists&Sort=size"));
+
+        Assert.True(IndexOf(byName, ">Awards</a>") < IndexOf(byName, ">Best of</a>"));
+        Assert.True(IndexOf(newest, ">Best of</a>") < IndexOf(newest, ">Awards</a>"));
+        Assert.True(IndexOf(bySize, ">Best of</a>") < IndexOf(bySize, ">Awards</a>")); // 3 books before 2
+        Assert.Contains("<strong>A-Z</strong>", byName);
+        Assert.Contains("id=\"lists-sort-newest\"", byName);
+        Assert.Contains("<strong>Newest</strong>", newest);
+        Assert.Matches(@"id=""lists-sort-name"" href=""/Books\?View=lists[^""]*""", bySize);
     }
 
     [Fact]

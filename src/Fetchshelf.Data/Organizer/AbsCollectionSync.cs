@@ -18,7 +18,7 @@ public sealed record AbsCollectionSummary(int Created, int Updated, int Deleted,
 }
 
 /// <summary>
-/// Keeps each shelf marked <i>In Audiobookshelf</i> as a collection of the same name in every Audiobookshelf library
+/// Keeps each shelf marked <i>Show in Audiobookshelf</i> as a collection of the same name in every Audiobookshelf library
 /// holding its books, run by the Audiobookshelf job after matching: the shelf's books that have been matched to an item,
 /// in the shelf's order. Books are added and taken out, the collection renamed and reordered, to match the shelf; one
 /// with none of its books any more, or of a shelf turned off or deleted, is deleted. A collection deleted in

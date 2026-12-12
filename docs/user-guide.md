@@ -717,7 +717,7 @@ every book. With it, Fetchshelf also:
 - pushes updated metadata to Audiobookshelf after linking or a refresh;
 - deletes the old Audiobookshelf item when a book is replaced by a better format in another folder, or
   when you **Unlink** it;
-- keeps the shelves marked **In Audiobookshelf** as collections there (see
+- keeps the shelves marked **Show in Audiobookshelf** as collections there (see
   [Shelves in Audiobookshelf](#shelves-in-audiobookshelf)).
 
 1. In Audiobookshelf, open **Settings → API Keys** and create a key for a user that can see your libraries.
@@ -860,15 +860,17 @@ Along the top:
   list names, each with its number of books and leading to them: an author's or a narrator's books by series and number,
   a series' books in order (with a link to the series on the **Series** page and its missing books), a list's books in
   the list's order.
+- **Authors** and **Narrators** are sorted **A-Z** or by **Most books**.
 - **Series** hides the series you have only one book of, a later book of a series or a book of a collection, and
   says how many it hides, with **Show them**. Sort it **A-Z** or by **Most books**. A series of one book is still
   found by filtering the list, and from its book.
-- **Lists** has each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with a book in the library, in
-  the configuration's order, with how many of its books are (*2 of 12 books in the library*; a book with both an
-  audiobook and an ebook counts once). A list's own page has the rest. A list's book is the one Fetchshelf found for
-  it: its torrent, the copy in the library it was a duplicate of, or the better copy that replaced it; else, for a
-  format the list found in the library or selected, a book in that format with the same title and one of its authors.
-  Books no longer on the list are left out; books no longer searched for (**Stop searching**) stay.
+- **Lists** has each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with a book in the library, with
+  how many of its books are (*2 of 12 books in the library*; a book with both an audiobook and an ebook counts once),
+  sorted **A-Z**, **Newest** (the list Fetchshelf first read most recently on top) or by **Most books** in the
+  library. A list's own page has the rest. A list's book is the one Fetchshelf found for it: its torrent, the copy in
+  the library it was a duplicate of, or the better copy that replaced it; else, for a format the list found in the
+  library or selected, a book in that format with the same title and one of its authors. Books no longer on the list
+  are left out; books no longer searched for (**Stop searching**) stay.
 - **Libraries**, when more than one `[[library]]` has books, lists them A-Z, each leading to its books, newest first.
 - **Shelves** lists the [shelves](#shelves), each with how many of its books are in the library now, and has **New
   shelf** and **New magic shelf**.
@@ -901,10 +903,10 @@ Each book:
   of them.
 - **Covers** come from the book's folder or its file, as in the OPDS catalog, and for audiobooks also from the
   cover inside an m4b, m4a or mp3 file. A book without one shows its title's first letter.
-- **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf**
-  when Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and
-  **Details**, its page under **Torrents**. A book on one of the [lists](#lists) has a **Lists** row naming them, each
-  a link to the list's page. On a phone the cover shows above the details, with each name above its value.
+- **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf** when
+  Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and **Torrent
+  details**, its page under **Torrents**. A book on one of the [lists](#lists) has a **Lists** row naming them, each a
+  link to the list's page. On a phone the cover shows above the details, with each name above its value.
 - **I have read this**, in a book's details with [`read_status = true`](#marking-books-as-read), marks it as read.
 
 **Downloads.** A book's files, audiobooks included, can be downloaded from it. Like the page, the downloads ask for
@@ -959,10 +961,10 @@ kept in Fetchshelf's database, not in `config.toml`, and backed up with it.
 - **Putting many on:** below the books of any view (all books, an author's, a series', a list's, a library's, another
   shelf's, with the filter box and the choices above it), **Put these on a shelf** puts every book the view shows, all
   pages of it, on the shelf chosen, or on a new one. This is how a whole series goes on a shelf.
-- **A shelf's page** shows its books, the latest put on first, or in the shelf's own order chosen beside its name:
-  *Title*, *Author*, *Series order*, *Recently added to the library* or *First published*. **Sort** and the filters
-  above work on it as on any view. It has **Rename** and **Delete shelf** (the books stay in the library), and each
-  book **Take off this shelf**.
+- **A shelf's page** shows its books, the latest put on first, or in the shelf's own order: *Title*, *Author*,
+  *Series order*, *Recently added to the library* or *First published*. **Sort** and the filters above work on it as on
+  any view. **Configure**, under the shelf's name, opens **Rename**, **Shelf order** and **Delete shelf** (the books
+  stay in the library), and each book has **Take off this shelf**.
 
 A book replaced by a better copy shows on its shelves as that copy. An unlinked one isn't shown, and is back on its
 shelves if it is linked again. **Remove record** takes a book off every shelf. A split collection's books stay on
@@ -997,7 +999,7 @@ page's **Shelves** view and in the OPDS catalog.
 
 #### Shelves in Audiobookshelf
 
-With [`[audiobookshelf]`](#connecting-to-audiobookshelf) set, a shelf's page has **In Audiobookshelf**. Ticked, the
+With [`[audiobookshelf]`](#connecting-to-audiobookshelf) set, a shelf's **Configure** has **Show in Audiobookshelf**. Ticked, the
 **Audiobookshelf** job keeps the shelf as a collection of the same name in Audiobookshelf, plain or magic alike: after
 matching books, each run puts the shelf's books that Audiobookshelf has (those matched to an item) in the collection,
 in the shelf's order, takes out those no longer on the shelf, and follows a rename. An Audiobookshelf collection holds

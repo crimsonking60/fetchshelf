@@ -81,7 +81,7 @@ public static class FetchshelfJobs
                 // Then the shelves kept in Audiobookshelf, with the books matched so far.
                 var collections = await scope.ServiceProvider.GetRequiredService<AbsCollectionSync>().RunAsync(ct);
                 return JobOutcomes.Audiobookshelf(matched, collections);
-            }, "Matches linked torrents to their Audiobookshelf library item, and keeps the shelves marked In Audiobookshelf as collections there.");
+            }, "Matches linked torrents to their Audiobookshelf library item, and keeps the shelves marked Show in Audiobookshelf as collections there.");
         }
 
         if (settings.Seeding is not null)

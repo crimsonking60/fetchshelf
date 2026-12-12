@@ -216,7 +216,7 @@ These go at the top of the file, before any section.
 | `allowed_hosts` | `[]` | The host names Fetchshelf answers to, without a scheme, port or path, such as `["fetchshelf.lan", "books.example.org"]`. `*.example.org` allows its subdomains. Empty answers to any name. When set, `localhost`, `127.0.0.1`, `[::1]` and the address the container's health check uses are allowed too, and a request for any other name gets HTTP 400. See [Security and privacy](user-guide.md#security-and-privacy). |
 | `password_hash` | unset | The hash of the password the web pages ask for, as `--hash-password` prints it. Unset, the pages ask for no password. See [Logging in to the web pages](#logging-in-to-the-web-pages). |
 | `min_ratio` | `2` | Fetchshelf never starts a download that would take your account below this ratio. Must be above 0. |
-| `unsat_buffer` | `10` | Number of unsatisfied-snatch slots always left free. Can be overridden per block: a named `[[autograb]]`, any list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`), `[follow]` or `[upgrade]`. |
+| `unsat_buffer` | `10` | Number of unsatisfied-snatch slots always left free. Can be overridden per block: a named `[[autograb]]`, any list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`), `[follow]` or `[upgrade]`. A torrent Fetchshelf has just fetched counts as a slot in use at once, before MAM counts it (for up to 10 minutes), so jobs running right after it don't take the same slot. |
 | `wedge_buffer` | `0` | Fetchshelf never uses a freeleech wedge that would leave fewer than this many, including for **Wedge download** on the Search page. Can be overridden per block, as `unsat_buffer`. |
 | `min_seeders` | `1` | The [`min_seeders`](#the-shared-torrent-filter) of every `[[autograb]]` block and every `grab` block (`[[hardcover_list.grab]]`, `[[file_list.grab]]`, `[[bookmarks_list.grab]]`, `[[follow.grab]]`, `[[upgrade.grab]]`, and the `free` block `[upgrade]` uses when it has none) that doesn't set its own, so a torrent nobody seeds is not downloaded. `0` means no minimum. A block whose own `max_seeders` is below it gets no minimum. **`[[tag]]` rules don't use it.** |
 | `add_torrents_stopped` | `false` | Add torrents to qBittorrent in the stopped state. |
@@ -462,7 +462,7 @@ Optional. Leave the section out to turn the integration off.
 | `url` | (required) | Base URL of your Audiobookshelf server, as Fetchshelf reaches it, such as `http://192.168.1.10:13378` or a Docker service name like `http://audiobookshelf`. Also used for the links to Audiobookshelf on the torrent and book pages, unless `browser_url` is set. |
 | `browser_url` | unset | The address you open Audiobookshelf at in a browser, such as `http://192.168.1.10:13378`, for the links to it on the torrent and book pages. Set it when `url` is an address only Fetchshelf can reach, such as a Docker service name. Unset, the links use `url`. |
 | `token` | (required) | API token for Audiobookshelf. Treat it as a secret. |
-| `interval` | `10` | Minutes between runs of the **Audiobookshelf** job, which matches linked books to Audiobookshelf items and keeps the shelves marked *In Audiobookshelf* as collections there. `0` to 43200, as for `search_interval`. |
+| `interval` | `10` | Minutes between runs of the **Audiobookshelf** job, which matches linked books to Audiobookshelf items and keeps the shelves marked *Show in Audiobookshelf* as collections there. `0` to 43200, as for `search_interval`. |
 | `media_type` | `[]` | The [media types](#media-types) kept in step with Audiobookshelf, such as `["Audiobook"]` to leave ebooks out; empty for every type. Books of another type are not matched, so their metadata is not pushed, their items are not deleted, and they are not put in shelf collections. A book of such a type matched before is let go on the next run: its Audiobookshelf item stays as it is. |
 | `path_mapping` | `{}` | Table mapping a path prefix as Audiobookshelf sees it to the same location as Fetchshelf sees it, in the same order as qBittorrent's [`path_mapping`](#qbittorrent). |
 
@@ -492,7 +492,7 @@ What it does:
 - When a lesser format is retired into another folder than the better copy's, and when a book is unlinked,
   its Audiobookshelf item is deleted.
 - The torrent and book pages link to the matched Audiobookshelf item, at `browser_url` (or `url`).
-- A Books page shelf marked **In Audiobookshelf** is kept as a collection in each Audiobookshelf library holding its
+- A Books page shelf marked **Show in Audiobookshelf** is kept as a collection in each Audiobookshelf library holding its
   matched books, by the same job; the API key's user needs permission to update and delete. See
   [Shelves in Audiobookshelf](user-guide.md#shelves-in-audiobookshelf).
 
