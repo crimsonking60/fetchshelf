@@ -92,8 +92,8 @@ public sealed class ListImporter(
         }
 
         var grabFilters = list.Grab.Select(SharedFilterConfigMapper.ToTorrentFilter).ToList();
-        var allowAudio = grabFilters.Any(f => AllowsSide(f.Categories, FilterMainType.Audio));
-        var allowEbook = grabFilters.Any(f => AllowsSide(f.Categories, FilterMainType.Ebook));
+        var allowAudio = grabFilters.Any(f => AllowsSide(f, FilterMainType.Audio));
+        var allowEbook = grabFilters.Any(f => AllowsSide(f, FilterMainType.Ebook));
         var items = await SyncItemsAsync(list, name, books, bookSource, allowAudio, allowEbook, cancellationToken);
         await ReopenLostSidesAsync(list, name, items, cancellationToken);
 
@@ -831,9 +831,14 @@ public sealed class ListImporter(
     private static bool HasFound(ListItemEntity item) =>
         item.AudioStatus == ListItemSideStatus.Found || item.EbookStatus == ListItemSideStatus.Found;
 
-    private static bool AllowsSide(CategoryFilter categories, FilterMainType side)
+    /// <summary>
+    /// Whether a grab block's filter can take a torrent of the format: its categories leave the format in, and its
+    /// `media_type`, when set, names a type of it (`["Ebook"]` leaves audiobooks out).
+    /// </summary>
+    private static bool AllowsSide(TorrentFilter filter, FilterMainType side)
     {
-        var group = side == FilterMainType.Audio ? categories.Audio : categories.Ebook;
-        return group.Allowed is null || group.Allowed.Count > 0;
+        var group = side == FilterMainType.Audio ? filter.Categories.Audio : filter.Categories.Ebook;
+        return (group.Allowed is null || group.Allowed.Count > 0)
+            && (filter.MediaTypes is not { Count: > 0 } types || types.Any(type => FilterMainTypeMapper.FromMediaType(type) == side));
     }
 }
