@@ -717,7 +717,7 @@ every book. With it, Fetchshelf also:
 - pushes updated metadata to Audiobookshelf after linking or a refresh;
 - deletes the old Audiobookshelf item when a book is replaced by a better format in another folder, or
   when you **Unlink** it;
-- keeps the shelves marked **In Audiobookshelf** as collections there (see
+- keeps the shelves marked **Show in Audiobookshelf** as collections there (see
   [Shelves in Audiobookshelf](#shelves-in-audiobookshelf)).
 
 1. In Audiobookshelf, open **Settings → API Keys** and create a key for a user that can see your libraries.
@@ -952,10 +952,10 @@ kept in Fetchshelf's database, not in `config.toml`, and backed up with it.
 - **Putting many on:** below the books of any view (all books, an author's, a series', a list's, a library's, another
   shelf's, with the filter box and the choices above it), **Put these on a shelf** puts every book the view shows, all
   pages of it, on the shelf chosen, or on a new one. This is how a whole series goes on a shelf.
-- **A shelf's page** shows its books, the latest put on first, or in the shelf's own order chosen beside its name:
-  *Title*, *Author*, *Series order*, *Recently added to the library* or *First published*. **Sort** and the filters
-  above work on it as on any view. It has **Rename** and **Delete shelf** (the books stay in the library), and each
-  book **Take off this shelf**.
+- **A shelf's page** shows its books, the latest put on first, or in the shelf's own order: *Title*, *Author*,
+  *Series order*, *Recently added to the library* or *First published*. **Sort** and the filters above work on it as on
+  any view. **Configure**, under the shelf's name, opens **Rename**, **Shelf order** and **Delete shelf** (the books
+  stay in the library), and each book has **Take off this shelf**.
 
 A book replaced by a better copy shows on its shelves as that copy. An unlinked one isn't shown, and is back on its
 shelves if it is linked again. **Remove record** takes a book off every shelf. A split collection's books stay on
@@ -990,7 +990,7 @@ page's **Shelves** view and in the OPDS catalog.
 
 #### Shelves in Audiobookshelf
 
-With [`[audiobookshelf]`](#connecting-to-audiobookshelf) set, a shelf's page has **In Audiobookshelf**. Ticked, the
+With [`[audiobookshelf]`](#connecting-to-audiobookshelf) set, a shelf's **Configure** has **Show in Audiobookshelf**. Ticked, the
 **Audiobookshelf** job keeps the shelf as a collection of the same name in Audiobookshelf, plain or magic alike: after
 matching books, each run puts the shelf's books that Audiobookshelf has (those matched to an item) in the collection,
 in the shelf's order, takes out those no longer on the shelf, and follows a rename. An Audiobookshelf collection holds

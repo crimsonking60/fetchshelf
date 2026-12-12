@@ -131,7 +131,7 @@ public sealed partial class ShelvesPagesTests : IDisposable
         Assert.Contains("id=\"view-shelves\" class=\"book-view current\"", html);
         Assert.Contains(">Take off this shelf</button>", html);
 
-        await PostAsync(client, page, "SortShelf", ("shelfId", shelf.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("sort", "title"));
+        await PostAsync(client, page, "SortShelf", ("shelfId", shelf.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("sort", CatalogSort.Title));
         var byTitle = await client.GetStringAsync(page);
         Assert.True(At(byTitle, "Ancillary Justice") < At(byTitle, "Ancillary Sword"));
         Assert.Contains("Shelf order (title)", WebUtility.HtmlDecode(byTitle));
@@ -161,6 +161,24 @@ public sealed partial class ShelvesPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task AShelfsConfigure_IsClosed_UntilOneOfItsSettingsWasSaved()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config);
+        var shelf = await ShelfAsync(fixture, "Read next");
+        var client = fixture.CreateClient();
+        var page = $"/books?Shelf={shelf}";
+        var id = shelf.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var closed = await client.GetStringAsync(page);
+        Assert.Contains("<details id=\"shelf-configure\" class=\"filter-panel\">", closed);
+        Assert.Contains("<summary>Configure</summary>", closed);
+
+        var saved = await PostAsync(client, page, "SortShelf", ("shelfId", id), ("sort", CatalogSort.Title));
+
+        Assert.Contains("<details id=\"shelf-configure\" class=\"filter-panel\" open=\"open\">", await saved.Content.ReadAsStringAsync());
+        Assert.Contains("<details id=\"shelf-configure\" class=\"filter-panel\">", await client.GetStringAsync(page));
+    }
+
+    [Fact]
     public async Task InAudiobookshelf_IsOfferedOnlyWithAudiobookshelf_AndKeptOnTheShelf()
     {
         using (var without = new FetchshelfWebAppFixture(Config))
@@ -181,7 +199,7 @@ public sealed partial class ShelvesPagesTests : IDisposable
         var client = fixture.CreateClient();
         var page = $"/books?Shelf={shelf}";
         var id = shelf.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        Assert.Contains("shelf-in-audiobookshelf", await client.GetStringAsync(page));
+        Assert.Contains("Show in Audiobookshelf", await client.GetStringAsync(page));
 
         var on = await PostAsync(client, page, "InAudiobookshelf", ("shelfId", id), ("inAudiobookshelf", "true"), ("inAudiobookshelf", "false"));
         Assert.Contains("makes the shelf a collection there", WebUtility.HtmlDecode(await on.Content.ReadAsStringAsync()));

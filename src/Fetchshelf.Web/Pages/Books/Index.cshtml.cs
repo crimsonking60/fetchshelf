@@ -25,6 +25,10 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     [TempData]
     public bool MessageIsError { get; set; }
 
+    /// <summary>A shelf's Configure panel stays open after one of its settings was saved.</summary>
+    [TempData]
+    public bool ConfigureOpen { get; set; }
+
     /// <summary>The shelves, read for each request: they change with every click, unlike the cached catalog.</summary>
     public ShelvesData Shelves { get; private set; } = ShelvesData.None;
 
@@ -438,6 +442,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             (Message, MessageIsError) = (ex.Message, true);
         }
 
+        ConfigureOpen = true;
         return RedirectToPage(new { Shelf = shelfId });
     }
 
@@ -445,6 +450,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     public async Task<IActionResult> OnPostSortShelfAsync(int shelfId, string? sort)
     {
         await shelfStore.SetSortAsync(shelfId, sort, HttpContext.RequestAborted);
+        ConfigureOpen = true;
         return RedirectToPage(new { Shelf = shelfId });
     }
 
@@ -458,6 +464,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         Message = inAudiobookshelf
             ? "The Audiobookshelf job's next run makes the shelf a collection there, of its books Audiobookshelf has."
             : "The Audiobookshelf job's next run deletes the shelf's collections there.";
+        ConfigureOpen = true;
         return RedirectToPage(new { Shelf = shelfId });
     }
 

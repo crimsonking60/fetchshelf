@@ -461,7 +461,7 @@ Optional. Leave the section out to turn the integration off.
 |---|---|---|
 | `url` | (required) | Base URL of your Audiobookshelf server. Also used for the links to Audiobookshelf on torrent pages, so use the address you open it at in a browser, such as `http://192.168.1.10:13378`, rather than a Docker service name. |
 | `token` | (required) | API token for Audiobookshelf. Treat it as a secret. |
-| `interval` | `10` | Minutes between runs of the **Audiobookshelf** job, which matches linked books to Audiobookshelf items and keeps the shelves marked *In Audiobookshelf* as collections there. `0` to 43200, as for `search_interval`. |
+| `interval` | `10` | Minutes between runs of the **Audiobookshelf** job, which matches linked books to Audiobookshelf items and keeps the shelves marked *Show in Audiobookshelf* as collections there. `0` to 43200, as for `search_interval`. |
 | `media_type` | `[]` | The [media types](#media-types) kept in step with Audiobookshelf, such as `["Audiobook"]` to leave ebooks out; empty for every type. Books of another type are not matched, so their metadata is not pushed, their items are not deleted, and they are not put in shelf collections. A book of such a type matched before is let go on the next run: its Audiobookshelf item stays as it is. |
 | `path_mapping` | `{}` | Table mapping a path prefix as Audiobookshelf sees it to the same location as Fetchshelf sees it, in the same order as qBittorrent's [`path_mapping`](#qbittorrent). |
 
@@ -491,7 +491,7 @@ What it does:
 - When a lesser format is retired into another folder than the better copy's, and when a book is unlinked,
   its Audiobookshelf item is deleted.
 - The torrent pages link to the matched Audiobookshelf item.
-- A Books page shelf marked **In Audiobookshelf** is kept as a collection in each Audiobookshelf library holding its
+- A Books page shelf marked **Show in Audiobookshelf** is kept as a collection in each Audiobookshelf library holding its
   matched books, by the same job; the API key's user needs permission to update and delete. See
   [Shelves in Audiobookshelf](user-guide.md#shelves-in-audiobookshelf).
 
