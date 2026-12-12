@@ -226,6 +226,20 @@ public sealed class ListImporterTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_GrabBlockTakingOnlyEbooksByMediaType_NeverLooksForTheAudiobook()
+    {
+        var harness = CreateHarness(_ => Results(Record(12, "Dune", "Frank Herbert", ebook: true)));
+        harness.Books.Books = [Book(1, "Dune")];
+
+        var summary = await harness.RunAsync(Entry(grab: new GrabEntry { Cost = ConfiguredCost.Free, MediaType = ["Ebook"] }));
+
+        Assert.Equal(1, summary.Selected);
+        var item = Item(harness, 1);
+        Assert.Equal((false, true), (item.AllowAudio, item.AllowEbook));
+        Assert.Equal((null, ListItemSideStatus.Selected), (item.AudioStatus, item.EbookStatus));
+    }
+
+    [Fact]
     public async Task RunAsync_ListWithACategory_SelectsWithThatCategory()
     {
         var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
