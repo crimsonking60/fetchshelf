@@ -853,6 +853,7 @@ Along the top:
   list names, each with its number of books and leading to them: an author's or a narrator's books by series and number,
   a series' books in order (with a link to the series on the **Series** page and its missing books), a list's books in
   the list's order.
+- **Authors** is sorted **A-Z** or by **Most books**.
 - **Series** hides the series you have only one book of, a later book of a series or a book of a collection, and
   says how many it hides, with **Show them**. Sort it **A-Z** or by **Most books**. A series of one book is still
   found by filtering the list, and from its book.

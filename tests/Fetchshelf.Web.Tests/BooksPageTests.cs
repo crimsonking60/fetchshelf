@@ -188,6 +188,23 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
+    public async Task AuthorsView_SortsByNameOrMostBooks()
+    {
+        using var fixture = await LibraryAsync();
+        await SeedAsync(fixture, "chapterhouse", "Chapterhouse", MediaType.Ebook, ["Chapterhouse.epub"], author: "Aaron Alder");
+        var client = fixture.CreateClient();
+
+        var byName = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books?View=authors"));
+        var bySize = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books?View=authors&Sort=size"));
+
+        Assert.True(IndexOf(byName, "Aaron Alder</a>") < IndexOf(byName, "Ann Leckie</a>"));
+        Assert.True(IndexOf(bySize, "Ann Leckie</a>") < IndexOf(bySize, "Aaron Alder</a>")); // 2 books before 1
+        Assert.Contains("id=\"authors-sort-size\"", byName);
+        Assert.Contains("<strong>Most books</strong>", bySize);
+        Assert.Matches(@"id=""authors-sort-name"" href=""/Books\?View=authors[^""]*""", bySize);
+    }
+
+    [Fact]
     public async Task AuthorsAndSeries_ListTheirNames_AndLeadToTheirBooks()
     {
         using var fixture = await LibraryAsync();

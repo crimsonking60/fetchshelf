@@ -170,7 +170,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>The Series view's <see cref="ShowSingles"/>: series with one book are listed too; hidden otherwise.</summary>
     public const string ShowSingles = "show";
 
-    /// <summary>The Series view's <see cref="SortBySize"/>: the series with the most books first; A-Z otherwise.</summary>
+    /// <summary>The Authors and Series views' <see cref="SortBySize"/>: the names with the most books first; A-Z otherwise.</summary>
     public const string SortBySize = "size";
 
     /// <summary>On the Series view, <see cref="ShowSingles"/> to list the series with one book as well.</summary>
@@ -178,8 +178,8 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     public string? Singles { get; set; }
 
     /// <summary>
-    /// For books, a <see cref="CatalogSort"/> order, or empty for the view's own; on the Series view,
-    /// <see cref="SortBySize"/> for the series with the most books first.
+    /// For books, a <see cref="CatalogSort"/> order, or empty for the view's own; on the Authors and Series views,
+    /// <see cref="SortBySize"/> for the names with the most books first.
     /// </summary>
     [BindProperty(SupportsGet = true)]
     public string? Sort { get; set; }
@@ -375,8 +375,8 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
                 || (pair.Key is nameof(Sort) && !ShowsBooks))
             .Select(pair => (pair.Key, pair.Value));
 
-    /// <summary>The Series view's address with <paramref name="key"/> set to <paramref name="value"/>, or left out when empty, from the first page.</summary>
-    public Dictionary<string, string> SeriesViewWith(string key, string value)
+    /// <summary>The view's address with <paramref name="key"/> set to <paramref name="value"/>, or left out when empty.</summary>
+    public Dictionary<string, string> ViewWith(string key, string value)
     {
         var route = new Dictionary<string, string>(RouteValues);
         route.Remove(key);
@@ -658,7 +658,12 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         IReadOnlyList<BookGroupLink> groups;
         if (View == ViewAuthors)
         {
-            var authors = query.Length > 0 ? catalog.FilterAuthors(query) : catalog.Authors();
+            IEnumerable<CatalogGroup> authors = query.Length > 0 ? catalog.FilterAuthors(query) : catalog.Authors();
+            if (Sort == SortBySize)
+            {
+                authors = authors.OrderByDescending(group => group.BookCount); // stable: A-Z among the same number
+            }
+
             groups = authors.Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Author), group.Name))).ToList();
         }
         else if (View == ViewNarrators)
