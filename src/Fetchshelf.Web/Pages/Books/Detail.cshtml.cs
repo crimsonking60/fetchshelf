@@ -143,8 +143,8 @@ public class DetailModel(
             .Select(list => (list.Id, list.Name))
             .ToList();
         LibraryName = catalog.Libraries.FirstOrDefault(library => library.Index == book.LibraryIndex)?.Name;
-        AbsLink = book.AbsId is not null && settings.Audiobookshelf?.Url is { } absUrl
-            ? $"{absUrl.TrimEnd('/')}/audiobookshelf/item/{book.AbsId}"
+        AbsLink = book.AbsId is not null && settings.Audiobookshelf is { } abs
+            ? abs.ItemLink(book.AbsId)
             : null;
         await LoadShelvesAsync(cancellationToken);
         IsRead = settings.ReadStatus && await readStatusStore.IsReadAsync(book.Id, cancellationToken);

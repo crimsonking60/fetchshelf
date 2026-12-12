@@ -1,6 +1,7 @@
 using Fetchshelf.Clients.QBittorrent;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Core.Organizer;
+using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Entities;
 using Fetchshelf.Data.Organizer;
 
@@ -21,10 +22,10 @@ public sealed record TorrentDetailViewModel(
     string? AbsLink,
     string? MamLink)
 {
-    /// <param name="absUrl">The configured `[audiobookshelf].url`, or null when not configured.</param>
+    /// <param name="abs">The `[audiobookshelf]` section, for the link to the book there; null when not configured.</param>
     /// <param name="mamBaseUrl">MAM's base URL; torrents without a MAM id (0) get no MAM link.</param>
     public static TorrentDetailViewModel From(
-        TorrentEntity entity, IReadOnlyList<EventEntity> events, QBittorrentTorrent? clientState, string? absUrl, string mamBaseUrl) => new(
+        TorrentEntity entity, IReadOnlyList<EventEntity> events, QBittorrentTorrent? clientState, AudiobookshelfSettings? abs, string mamBaseUrl) => new(
         entity.Id,
         TorrentMetadataSerializer.Deserialize(entity.MetadataJson),
         entity.LibraryPath,
@@ -35,7 +36,7 @@ public sealed record TorrentDetailViewModel(
         entity.RemovedFromMamAt,
         events,
         clientState,
-        entity.AbsId is not null && absUrl is not null ? $"{absUrl.TrimEnd('/')}/audiobookshelf/item/{entity.AbsId}" : null,
+        entity.AbsId is not null && abs is not null ? abs.ItemLink(entity.AbsId) : null,
         entity.MamId > 0 ? $"{mamBaseUrl.TrimEnd('/')}/t/{entity.MamId}" : null);
 
     private static IReadOnlyList<LinkedFileRecord> DeserializeLinkedFiles(string? json) =>

@@ -8,6 +8,16 @@ public sealed class AudiobookshelfSettings
 
     public string Token { get; set; } = string.Empty;
 
+    /// <summary>
+    /// `browser_url`: the address Audiobookshelf is opened at in a browser, for the links to it, when that isn't
+    /// <see cref="Url"/> (a Docker service name, say); null or empty for <see cref="Url"/>.
+    /// </summary>
+    public string? BrowserUrl { get; set; }
+
+    /// <summary>The address of an Audiobookshelf item's page, for a link a browser follows.</summary>
+    public string ItemLink(string absId) =>
+        $"{(string.IsNullOrWhiteSpace(BrowserUrl) ? Url : BrowserUrl).TrimEnd('/')}/audiobookshelf/item/{absId}";
+
     public int Interval { get; set; } = 10;
 
     /// <summary>
