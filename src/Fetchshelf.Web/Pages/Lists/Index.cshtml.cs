@@ -28,6 +28,16 @@ public class IndexModel(FetchshelfDbContext dbContext, ListCatalog listCatalog, 
     public string? Message { get; set; }
 
     /// <summary>The kinds of list that can be added here (<see cref="EditModel.CanAdd"/>).</summary>
+    /// <summary>
+    /// Why the bookmarks list can't be added here though the page's lists are on: a bookmarks autograb in config.toml.
+    /// Null when it can, or when it isn't offered for another reason.
+    /// </summary>
+    public string? BookmarksBlocked =>
+        settings.ListsInUi && ListCatalog.BookmarksAutograb(settings) is { } autograb
+        && !listCatalog.Lists.Any(list => list.Entry is BookmarksListEntry)
+            ? "The bookmarks list can't be added here: " + ListCatalog.BesideBookmarksAutograb(autograb)
+            : null;
+
     public IReadOnlyList<string> KindsToAdd =>
         PageListBlock.Kinds.Where(kind => EditModel.CanAdd(kind, settings, listCatalog)).ToList();
 

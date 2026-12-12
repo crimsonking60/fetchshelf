@@ -95,6 +95,40 @@ public sealed class ListCatalogTests : IDisposable
         Assert.False(problem.WaitingForFile);
     }
 
+    private const string FileWithBookmarksAutograb = """
+        mam_id = ""
+
+        [[autograb]]
+        name = "Free bookmarks"
+        type = "bookmarks"
+        cost = "free"
+        """;
+
+    private const string BookmarksBlock = "[[bookmarks_list]]\nname = \"Test\"\n[[bookmarks_list.grab]]\ncost = \"free\"\n";
+
+    [Fact]
+    public void Check_ABookmarksListBesideABookmarksAutograb_SaysWhatToDoInConfigToml()
+    {
+        var catalog = ListCatalog.Of(LoadFile(FileWithBookmarksAutograb), []);
+
+        var problem = catalog.Check(BookmarksBlock);
+
+        Assert.Equal(
+            "The bookmarks list can't be added here: the [[autograb]] 'Free bookmarks' in config.toml already selects the bookmarked "
+            + "torrents, and a bookmarks list would select them too. To use the bookmarks list instead, which shows each bookmark on "
+            + "the Lists page, remove that autograb from config.toml and restart Fetchshelf.",
+            problem);
+    }
+
+    [Fact]
+    public void Of_ABookmarksPageListWhenConfigTomlGetsABookmarksAutograb_IsntRun_AndSaysWhy()
+    {
+        var catalog = ListCatalog.Of(LoadFile(FileWithBookmarksAutograb), [Page("page:test", BookmarksBlock, kind: PageListBlock.BookmarksList)]);
+
+        Assert.Empty(catalog.Lists);
+        Assert.StartsWith("the [[autograb]] 'Free bookmarks' in config.toml already selects", Assert.Single(catalog.Problems).Problem);
+    }
+
     [Fact]
     public void Of_APageListWithoutAName_IsntRun()
     {

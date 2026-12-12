@@ -1637,6 +1637,10 @@ the same torrents. To switch, replace the autograb with a `[[bookmarks_list]]`; 
 `cost` of a `grab` block, and its filter settings go into that block. See
 [`[[bookmarks_list]]`](configuration.md#bookmarks_list) for every setting.
 
+With [`lists_in_ui`](configuration.md#top-level-settings) on, the Lists page offers **Add the bookmarks list** only while
+config.toml has no bookmarks autograb; with one, it says which autograb to remove first. A bookmarks list already set
+on the page isn't run while config.toml has a bookmarks autograb, and the Lists page says so.
+
 ## Completing series and following authors
 
 The **Series** page lists every series in the library: its authors, the books it has (*1–4, 6*), the books
