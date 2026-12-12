@@ -78,6 +78,8 @@
             <tr><th>radio_types</th><td>@string.Join(", ", settings.RadioTypes)</td></tr>
             <tr><th>search.wedge_over</th><td>@settings.Search.WedgeOver</td></tr>
             <tr><th>search.covers</th><td>@settings.Search.Covers</td></tr>
+            <tr><th>search.unsat_buffer</th><td>@(settings.Search.UnsatBuffer?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "global")</td></tr>
+            <tr><th>search.wedge_buffer</th><td>@(settings.Search.WedgeBuffer?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "global")</td></tr>
         </tbody>
     </table>
 </section>

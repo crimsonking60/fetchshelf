@@ -238,6 +238,11 @@ public sealed partial class AccountSummaryBuilder(
     {
         var lines = new List<DerivedNumber> { Wedges("Everything else", settings.WedgeBuffer) };
         lines.AddRange(BlocksWithOwnBudgets().Where(b => b.WedgeBuffer is not null).Select(b => Wedges(b.Label, b.WedgeBuffer!.Value)));
+        if (settings.Search.WedgeBuffer is { } searchBuffer)
+        {
+            lines.Add(Wedges("Search page", searchBuffer));
+        }
+
         return lines;
 
         DerivedNumber Wedges(string label, int buffer) => new(

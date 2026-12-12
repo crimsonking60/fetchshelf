@@ -1811,8 +1811,9 @@ Fetchshelf will not start a download that would break these limits.
 | `wedge_buffer` | `0` | Freeleech wedges. Fetchshelf never uses a wedge that would leave you with fewer than this many, so you always keep at least this many for your own use. This also applies to **Wedge download** on the Search page. |
 
 Each autograb with a `name`, each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]`, `[follow]` and `[upgrade]` can override `unsat_buffer` and
-`wedge_buffer` for what it selects. The values are checked when a torrent is downloaded, not when it is queued, so after you change them and restart, they also
-apply to torrents already waiting on the **Queue** page.
+`wedge_buffer` for what it selects, and `[search]` can override both for downloads from the Search page, such as `unsat_buffer = 0` to let them use
+every slot while the jobs keep theirs. The values are checked when a torrent is downloaded, not when it is queued, so after you change them and restart,
+they also apply to torrents already waiting on the **Queue** page.
 
 How a run works out how much it may download:
 
@@ -2473,7 +2474,8 @@ line below gives Fetchshelf's own estimate of which of its torrents those are (s
 - **Selection slots:** how many more torrents an autograb or list may select: the unsatisfied-snatch
   limit − those in use − `unsat_buffer`. An autograb, list, Follow or Upgrade with its own
   `unsat_buffer` or `max_active_downloads` gets a line of its own.
-- **Wedges to spend:** wedges − `wedge_buffer`, and a line for each block with its own `wedge_buffer`.
+- **Wedges to spend:** wedges − `wedge_buffer`, and a line for each block with its own `wedge_buffer`, and for the
+  Search page with `[search] wedge_buffer`.
 - **Queue:** how many torrents wait on the **Queue** page, and how many of them these numbers would let
   the Download job start. An estimate: the Download job also skips torrents that are already in qBittorrent
   or no longer free.
