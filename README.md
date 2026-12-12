@@ -66,6 +66,7 @@ setup. If you use one, please report how it went, good or bad (see
   `[[file_list]]` keeps its books.
 - `media_type` in `[audiobookshelf]`: books of other media types, such as ebooks, are left out of Audiobookshelf, and
   those matched before are let go.
+- `browser_url` in `[audiobookshelf]`: the links to Audiobookshelf at another address than the one Fetchshelf uses.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.

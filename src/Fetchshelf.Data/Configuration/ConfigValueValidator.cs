@@ -62,6 +62,11 @@ internal static partial class ConfigValueValidator
         if (settings.Audiobookshelf is { } abs)
         {
             CheckInterval("interval", abs.Interval, "the [audiobookshelf] section");
+            if (!string.IsNullOrWhiteSpace(abs.BrowserUrl) && !IsWebAddress(abs.BrowserUrl))
+            {
+                throw Invalid(
+                    $"the [audiobookshelf] section's 'browser_url' must be an http or https address, such as \"http://192.168.1.10:13378\"; got '{abs.BrowserUrl}'.");
+            }
         }
 
         var unreadableId = settings.IgnoreTorrents.FirstOrDefault(id =>

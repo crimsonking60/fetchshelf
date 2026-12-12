@@ -730,11 +730,18 @@ every book. With it, Fetchshelf also:
    interval = 10
    ```
 
-   Set `url` to the address you open Audiobookshelf at in a browser, using the host's IP address or name,
-   not `localhost`. Fetchshelf uses it both to talk to Audiobookshelf and for the **Open in
-   Audiobookshelf** link on a torrent's page, so it must work from the Fetchshelf container and from your
-   browser. A Compose service name such as `http://audiobookshelf:80` works for matching, but the link
-   then only works in a browser that can resolve that name, which is usually not the case outside Docker.
+   Set `url` to an address that works from the Fetchshelf container, not `localhost`. Fetchshelf uses it to
+   talk to Audiobookshelf, and for the **Open in Audiobookshelf** links on the torrent and book pages. A
+   Compose service name such as `http://audiobookshelf:80` works for talking to it, but a browser outside
+   Docker usually can't resolve that name; then add `browser_url`, the address you open Audiobookshelf at in a
+   browser, and the links use that instead:
+
+   ```toml
+   [audiobookshelf]
+   url = "http://audiobookshelf:80"
+   browser_url = "http://192.168.1.10:13378"
+   token = "your-api-key"
+   ```
 
 3. Make Audiobookshelf see your library at the **same path** as Fetchshelf, or tell Fetchshelf how the paths
    differ. Fetchshelf finds a book in Audiobookshelf only if one of the Audiobookshelf library's folders

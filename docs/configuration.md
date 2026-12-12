@@ -459,7 +459,8 @@ Optional. Leave the section out to turn the integration off.
 
 | Setting | Default | Description |
 |---|---|---|
-| `url` | (required) | Base URL of your Audiobookshelf server. Also used for the links to Audiobookshelf on torrent pages, so use the address you open it at in a browser, such as `http://192.168.1.10:13378`, rather than a Docker service name. |
+| `url` | (required) | Base URL of your Audiobookshelf server, as Fetchshelf reaches it, such as `http://192.168.1.10:13378` or a Docker service name like `http://audiobookshelf`. Also used for the links to Audiobookshelf on the torrent and book pages, unless `browser_url` is set. |
+| `browser_url` | unset | The address you open Audiobookshelf at in a browser, such as `http://192.168.1.10:13378`, for the links to it on the torrent and book pages. Set it when `url` is an address only Fetchshelf can reach, such as a Docker service name. Unset, the links use `url`. |
 | `token` | (required) | API token for Audiobookshelf. Treat it as a secret. |
 | `interval` | `10` | Minutes between runs of the **Audiobookshelf** job, which matches linked books to Audiobookshelf items and keeps the shelves marked *In Audiobookshelf* as collections there. `0` to 43200, as for `search_interval`. |
 | `media_type` | `[]` | The [media types](#media-types) kept in step with Audiobookshelf, such as `["Audiobook"]` to leave ebooks out; empty for every type. Books of another type are not matched, so their metadata is not pushed, their items are not deleted, and they are not put in shelf collections. A book of such a type matched before is let go on the next run: its Audiobookshelf item stays as it is. |
@@ -490,7 +491,7 @@ What it does:
 - After linking, and after a metadata refresh, updated metadata is pushed to matched items.
 - When a lesser format is retired into another folder than the better copy's, and when a book is unlinked,
   its Audiobookshelf item is deleted.
-- The torrent pages link to the matched Audiobookshelf item.
+- The torrent and book pages link to the matched Audiobookshelf item, at `browser_url` (or `url`).
 - A Books page shelf marked **In Audiobookshelf** is kept as a collection in each Audiobookshelf library holding its
   matched books, by the same job; the API key's user needs permission to update and delete. See
   [Shelves in Audiobookshelf](user-guide.md#shelves-in-audiobookshelf).

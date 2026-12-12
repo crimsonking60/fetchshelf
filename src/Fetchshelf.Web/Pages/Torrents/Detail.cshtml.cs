@@ -488,7 +488,7 @@ public class DetailModel(
         }
 
         Seeding = EstimateSeeding(entity, clientState);
-        return TorrentDetailViewModel.From(entity, events, clientState, settings.Audiobookshelf?.Url, mamOptions.BaseUrl);
+        return TorrentDetailViewModel.From(entity, events, clientState, settings.Audiobookshelf, mamOptions.BaseUrl);
     }
 
     private SeedingEstimate? EstimateSeeding(TorrentEntity entity, QBittorrentTorrent? clientState)
