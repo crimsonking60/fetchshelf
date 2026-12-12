@@ -82,15 +82,6 @@
         </div>
     }
 }
-else if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves)
-{
-    <form id="new-shelf" method="post" asp-page-handler="NewShelf" class="toolbar">
-        @Html.AntiForgeryToken()
-        <input type="text" name="name" placeholder="Name" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" required />
-        <button type="submit">New shelf</button>
-        <span>or a <a id="new-magic-shelf" asp-page="/Shelves/Edit">new magic shelf</a>, whose books are chosen by rules</span>
-    </form>
-}
 
 @* For books, the sort and the filters apply as soon as one is chosen; the box filters by title or author, and on the
    Authors, Narrators, Series, Lists and Libraries views the names listed, while typing. *@
@@ -219,7 +210,7 @@ else if (Model.Groups is { } groups)
             }
             : Model.SinglesHidden > 0 ? "Every series here has one book."
             : Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewLists ? "No list has a book in the library yet."
-            : Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves ? "No shelves yet. Make one above, or from a book's details."
+            : Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves ? "No shelves yet. Make one below, or from a book's details."
             : "Nothing here yet.";
         <p id="no-books-message" class="empty">@empty</p>
     }
@@ -233,6 +224,15 @@ else if (Model.Groups is { } groups)
             }
         </ul>
         @await Html.PartialAsync("_Pager", Model.Pager)
+    }
+    @if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves)
+    {
+        <form id="new-shelf" method="post" asp-page-handler="NewShelf" class="toolbar">
+            @Html.AntiForgeryToken()
+            <input type="text" name="name" placeholder="Name" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" required />
+            <button type="submit">New shelf</button>
+            <span>or a <a id="new-magic-shelf" asp-page="/Shelves/Edit">new magic shelf</a>, whose books are chosen by rules</span>
+        </form>
     }
 }
 else if (Model.Books is { } books)

@@ -1051,3 +1051,8 @@ table.burndown { width: auto; min-width: 20rem; }
     color: var(--text-muted); font: inherit; font-weight: 500; cursor: pointer;
 }
 .nav-logout button:hover { color: var(--text); background: var(--row-hover); }
+
+/* The Books page's Shelves view: making a shelf comes after the list of shelves, set apart from it. */
+#new-shelf {
+    margin-top: 1.5rem;
+}
