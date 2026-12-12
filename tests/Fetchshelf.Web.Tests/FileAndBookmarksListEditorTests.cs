@@ -128,6 +128,22 @@ public partial class FileAndBookmarksListEditorTests
     }
 
     [Fact]
+    public async Task BookmarksList_BesideABookmarksAutograb_IsntOffered_AndThePageSaysWhy()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config + "\n[[autograb]]\nname = \"Free bookmarks\"\ntype = \"bookmarks\"\ncost = \"free\"\n");
+        var client = fixture.CreateClient();
+
+        var lists = WebUtility.HtmlDecode(await client.GetStringAsync("/Lists"));
+
+        Assert.DoesNotContain("add-bookmarks-list", lists);
+        Assert.Contains("id=\"add-file-list\"", lists);
+        Assert.Contains(
+            "The bookmarks list can't be added here: the [[autograb]] 'Free bookmarks' in config.toml already selects the bookmarked torrents",
+            lists);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Lists/Edit?kind=bookmarks_list")).StatusCode);
+    }
+
+    [Fact]
     public async Task Copy_AListFile_KeepsItsPathAsWritten_AndItsBlockKindIsSaid()
     {
         using var fixture = new FetchshelfWebAppFixture(Config + "\n[[file_list]]\nname = \"Nightfall\"\npath = \"nightfall.csv\"\n\n[[file_list.grab]]\ncost = \"free\"\n");

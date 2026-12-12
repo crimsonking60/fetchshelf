@@ -4,7 +4,7 @@
     var action = Url.Page("/Books/Detail", "Read", new { id = Model.Book!.Id });
 }
 <div id="book-read">
-    <p><span class="label">Read</span><span class="value">
+    <div class="meta-row"><span class="label">Read</span><div class="value">
         <form method="post" action="@action" hx-post="@action" hx-target="#book-read" hx-swap="outerHTML" class="book-read-form">
             @Html.AntiForgeryToken()
             @* An unticked box sends nothing, so the hidden false after it stands then. *@
@@ -12,5 +12,5 @@
             <input type="hidden" name="read" value="false" />
             <noscript><button type="submit">Save</button></noscript>
         </form>
-    </span></p>
+    </div></div>
 </div>

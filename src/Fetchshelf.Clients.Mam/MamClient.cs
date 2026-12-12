@@ -69,6 +69,13 @@ public sealed partial class MamClient(
     /// <summary>When the last 429's wait ends, kept for <see cref="PausedUntil"/> after the next request cleared the other.</summary>
     private DateTimeOffset? _rateLimitPauseEnds;
     private MamAccountSnapshot? _lastAccountState;
+
+    /// <summary>
+    /// The unsatisfied snatches counted with the torrents fetched since, while MAM may not count them yet (see
+    /// <see cref="UnsatCatchUpWindow"/>); null when there are none. A fetch also makes the next account read go to MAM.
+    /// </summary>
+    private (long Count, DateTimeOffset LastFetchAt)? _unsatWithFetched;
+    private bool _accountStateStale;
     private DateTimeOffset? _lastSuccessAt;
     private MamRefusal? _lastRefusal;
 
@@ -200,18 +207,21 @@ public sealed partial class MamClient(
         try
         {
             var now = _timeProvider.GetUtcNow();
-            if (useCache && LastAccountState is { } cached && now - cached.FetchedAt < AccountStateCacheDuration)
+            if (useCache && !AccountStateStale && LastAccountState is { } cached && now - cached.FetchedAt < AccountStateCacheDuration)
             {
                 return cached.State;
             }
 
             var fresh = await FetchAccountStateAsync(cancellationToken);
             MamAccountSnapshot? previous;
-            var current = new MamAccountSnapshot(fresh, now);
+            MamAccountSnapshot current;
             lock (_stateGate)
             {
+                fresh = WithFetchedTorrents(fresh, now);
+                current = new MamAccountSnapshot(fresh, now);
                 previous = _lastAccountState;
                 _lastAccountState = current;
+                _accountStateStale = false;
             }
 
             read = (previous, current);
@@ -227,6 +237,64 @@ public sealed partial class MamClient(
                 Raise(() => AccountStateRead?.Invoke(done.Previous, done.Current));
             }
         }
+    }
+
+    /// <summary>
+    /// How long a fetched torrent counts as an unsatisfied snatch while MAM's count doesn't show it yet. MAM counts a
+    /// torrent once the client has started it, which can be after the next account read; a job reading the account
+    /// meanwhile would see a slot that is already taken.
+    /// </summary>
+    public static readonly TimeSpan UnsatCatchUpWindow = TimeSpan.FromMinutes(10);
+
+    private bool AccountStateStale
+    {
+        get
+        {
+            lock (_stateGate)
+            {
+                return _accountStateStale;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A torrent file was fetched: it takes an unsatisfied-snatch slot. The next account read goes to MAM, and counts it
+    /// until MAM does, for at most <see cref="UnsatCatchUpWindow"/>. Called with <see cref="_stateGate"/> not held.
+    /// </summary>
+    private void TorrentFetched()
+    {
+        var now = _timeProvider.GetUtcNow();
+        lock (_stateGate)
+        {
+            var counted = Math.Max(
+                _unsatWithFetched is { } pending && now - pending.LastFetchAt < UnsatCatchUpWindow ? pending.Count : 0,
+                _lastAccountState?.State.UnsatCount ?? 0);
+            _unsatWithFetched = (counted + 1, now);
+            _accountStateStale = true;
+        }
+    }
+
+    /// <summary>
+    /// MAM's account state with the torrents fetched since counted as unsatisfied snatches, until MAM's own count
+    /// reaches them or <see cref="UnsatCatchUpWindow"/> has passed. Called with <see cref="_stateGate"/> held.
+    /// </summary>
+    private MamAccountState WithFetchedTorrents(MamAccountState fresh, DateTimeOffset now)
+    {
+        if (_unsatWithFetched is not { } pending)
+        {
+            return fresh;
+        }
+
+        if (now - pending.LastFetchAt >= UnsatCatchUpWindow || fresh.UnsatCount >= pending.Count)
+        {
+            _unsatWithFetched = null;
+            return fresh;
+        }
+
+        _logger.LogInformation(
+            "MAM counts {MamCount} unsatisfied snatches; counting {Counted}, with the torrents fetched since that MAM doesn't count yet",
+            fresh.UnsatCount, pending.Count);
+        return fresh with { UnsatCount = pending.Count };
     }
 
     private async Task<MamAccountState> FetchAccountStateAsync(CancellationToken cancellationToken)
@@ -438,7 +506,32 @@ public sealed partial class MamClient(
             throw new MamForbiddenException(message);
         }
 
+        if ((int)response.StatusCode is >= 300 and < 400)
+        {
+            var message = RedirectMessage(request, response);
+            response.Dispose();
+            RecordRefusal(message);
+            throw new HttpRequestException(message, null, response.StatusCode);
+        }
+
         return response;
+    }
+
+    /// <summary>
+    /// Why a redirect from MAM failed the request. Redirects aren't followed (the client is registered without them), as
+    /// they lead to pages outside MAM's API, most often its login page when it doesn't accept `mam_id` for a request.
+    /// </summary>
+    private static string RedirectMessage(HttpRequestMessage request, HttpResponseMessage response)
+    {
+        var endpoint = RedactDownloadHash(request.RequestUri?.AbsolutePath ?? "?");
+        var status = (int)response.StatusCode;
+        var location = response.Headers.Location is { } to
+            ? (to.IsAbsoluteUri ? to.AbsolutePath : to.OriginalString.Split('?')[0])
+            : null;
+        return location is not null && location.Contains("login", StringComparison.OrdinalIgnoreCase)
+            ? $"MAM sent the request to {endpoint} to its login page (HTTP {status}): it didn't accept mam_id for that request. " +
+              "The mam_id may have been invalidated or be locked to a different IP address."
+            : $"MAM answered the request to {endpoint} with a redirect (HTTP {status}) to {location ?? "an unnamed address"}, which isn't followed.";
     }
 
     private void RecordRefusal(string message)

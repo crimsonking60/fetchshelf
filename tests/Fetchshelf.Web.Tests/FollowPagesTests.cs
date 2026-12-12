@@ -140,6 +140,10 @@ public partial class FollowPagesTests
 
         Assert.Contains("<option value=\"Both\" selected=\"selected\">audiobooks and ebooks</option>", before);
         Assert.Contains("The Way of Kings", before);
+        // Search for is on the row of the follow's buttons; the finds' Format filter only while both formats are listed.
+        Assert.Matches(@"<div class=""actions"">(?:(?!</div>).)*<label>Search for", before.ReplaceLineEndings(" "));
+        Assert.Contains("name=\"Format\" aria-label=\"Format\"", before);
+        Assert.DoesNotContain("name=\"Format\" aria-label=\"Format\"", after);
         Assert.Equal(FollowFormats.Ebooks, FollowOf(fixture, FollowKind.Author, "jamessacorey")!.Formats);
         Assert.Contains("Author, Followed - download yourself. Ebooks only.", after);
         Assert.Contains("To look at: 1", after);

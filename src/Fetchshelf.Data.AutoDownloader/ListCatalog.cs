@@ -108,7 +108,11 @@ public sealed class ListCatalog
     {
         try
         {
-            PageListBlock.KindOf(toml);
+            if (PageListBlock.KindOf(toml) == PageListBlock.BookmarksList && BookmarksAutograb(_settings) is { } autograb)
+            {
+                return "The bookmarks list can't be added here: " + BesideBookmarksAutograb(autograb);
+            }
+
             var others = _state.Accepted.Where(page => page.ListId != listId).Select(page => page.Toml);
             var settings = ConfigLoader.LoadWith(_settings, others.Append(toml));
             return NameProblem(settings);
@@ -141,6 +145,12 @@ public sealed class ListCatalog
                 if (PageListBlock.KindOf(page.Toml) != page.Kind)
                 {
                     throw new ConfigurationException($"Invalid configuration: the block isn't a [[{page.Kind}]].");
+                }
+
+                if (page.Kind == PageListBlock.BookmarksList && BookmarksAutograb(_settings) is { } autograb)
+                {
+                    problems.Add(new PageListProblem(page.ListId, page.Kind, BesideBookmarksAutograb(autograb)));
+                    continue;
                 }
 
                 var withPage = ConfigLoader.LoadWith(_settings, accepted.Select(a => a.Toml).Append(page.Toml));
@@ -193,6 +203,19 @@ public sealed class ListCatalog
             .Any(string.IsNullOrWhiteSpace);
         return unnamed ? "A list set on the Lists page needs a name." : null;
     }
+
+    /// <summary>
+    /// The `[[autograb]]` with type = "bookmarks" in config.toml, if any: a bookmarks list set on the Lists page can't run
+    /// beside it, as both would select the bookmarked torrents.
+    /// </summary>
+    public static AutograbEntry? BookmarksAutograb(FetchshelfSettings settings) =>
+        settings.Autograb.FirstOrDefault(autograb => autograb.Type?.Kind == AutograbType.Bookmarks.Kind);
+
+    /// <summary>Why a bookmarks list set on the Lists page can't run beside <paramref name="autograb"/>, and what to do about it.</summary>
+    public static string BesideBookmarksAutograb(AutograbEntry autograb) =>
+        (string.IsNullOrWhiteSpace(autograb.Name) ? "an [[autograb]] with type = \"bookmarks\"" : $"the [[autograb]] '{autograb.Name}'")
+        + " in config.toml already selects the bookmarked torrents, and a bookmarks list would select them too. To use the "
+        + "bookmarks list instead, which shows each bookmark on the Lists page, remove that autograb from config.toml and restart Fetchshelf.";
 
     private static string Plain(string message) =>
         message.StartsWith("Invalid configuration: ", StringComparison.Ordinal) ? message["Invalid configuration: ".Length..] : message;

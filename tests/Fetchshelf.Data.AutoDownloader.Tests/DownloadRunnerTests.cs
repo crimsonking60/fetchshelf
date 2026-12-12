@@ -895,6 +895,35 @@ public sealed class DownloadRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_RightAfterARunTookTheLastSlot_StartsNothingThoughMamDoesNotCountItYet()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        context.SelectedTorrents.Add(BuildSelected(1, SelectedTorrentCost.Ratio));
+        await context.SaveChangesAsync();
+
+        // 9 of 20 in use and unsat_buffer 10: one slot. MAM keeps answering 9, as it does until the client has started
+        // the torrent.
+        const string accountJson = """
+            {"ratio":5.0,"uploaded_bytes":1000000,"downloaded_bytes":0,"wedges":10,"uid":1,"snatch_summary":{"unsat":{"count":9,"limit":20}}}
+            """;
+        var mam = DownloadTestSupport.CreateMamClient(accountJson, request =>
+            request.RequestUri!.AbsolutePath.Contains("download.php")
+                ? DownloadResponse(request.RequestUri.AbsolutePath.Contains("dl1") ? TorrentBytes1 : TorrentBytes2)
+                : null);
+        DownloadRunner Runner() => new(
+            context, new EventStore(context), mam, new MamAccessGate(), [DownloadTestSupport.CreateQBittorrentClient([], [])],
+            new DownloadRunnerOptions(MinRatio: 2, AddTorrentsStopped: false), safetyBuffers: new SafetyBuffers(10, 0, []));
+
+        var first = await Runner().RunAsync();
+        context.SelectedTorrents.Add(BuildSelected(2, SelectedTorrentCost.Ratio, "dl2"));
+        await context.SaveChangesAsync();
+        var second = await Runner().RunAsync();
+
+        Assert.Equal(1, first.Started);
+        Assert.Equal((0, "no unsatisfied-snatch slot is free (10 of 20 in use, unsat_buffer 10)"), (second.Started, second.LimitedBy));
+    }
+
+    [Fact]
     public async Task RunAsync_OverRatioBudget_ReportsWhatItLeftQueuedAndWhichBudgetDidIt()
     {
         using var context = SelectionTestSupport.CreateContext(DbPath);

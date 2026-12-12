@@ -146,12 +146,15 @@ public static class RunnerServices
 
     /// <summary>
     /// Every block's own buffers, under the grabber name its selections carry: a named autograb's name, a list's job
-    /// name, `Upgrade`, and every "Follow: …" name for `[follow]`.
+    /// name, `Upgrade`, every "Follow: …" name for `[follow]`, and the Search page's for `[search]`.
     /// </summary>
     public static IReadOnlyList<BlockBuffers> BlockBuffersOf(FetchshelfSettings settings, IReadOnlyList<ListDefinition> lists) =>
         settings.Autograb.Where(a => a.Name is not null).Select(a => new BlockBuffers(a.Name!, a.UnsatBuffer, a.WedgeBuffer))
             .Concat(lists.Select(list => new BlockBuffers(list.JobName, list.UnsatBuffer, list.WedgeBuffer)))
             .Concat(settings.Upgrade is { } upgrade ? [new BlockBuffers(JobNames.Upgrade, upgrade.UnsatBuffer, upgrade.WedgeBuffer)] : [])
             .Concat(settings.Follow is { } follow ? [new BlockBuffers(FollowRunner.GrabberPrefix, follow.UnsatBuffer, follow.WedgeBuffer, IsPrefix: true)] : [])
+            .Concat(settings.Search is { UnsatBuffer: not null } or { WedgeBuffer: not null }
+                ? [new BlockBuffers(JobNames.ManualSearchGrabber, settings.Search.UnsatBuffer, settings.Search.WedgeBuffer)]
+                : [])
             .ToList();
 }

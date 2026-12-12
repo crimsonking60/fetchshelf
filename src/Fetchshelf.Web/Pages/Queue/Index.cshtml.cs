@@ -46,7 +46,8 @@ public class IndexModel(
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         var entities = await dbContext.SelectedTorrents.Where(s => s.RemovedAt == null).ToListAsync(cancellationToken);
-        var rows = entities.Select(SelectedTorrentViewModel.From).ToList();
+        var kindOf = StatisticsView.GrabberKinds(listCatalog.Settings);
+        var rows = entities.Select(entity => SelectedTorrentViewModel.From(entity, kindOf)).ToList();
         var oldestFirst = rows.OrderBy(r => r.CreatedAt);
         Selections = (Sort switch
         {
@@ -58,7 +59,7 @@ public class IndexModel(
         }).ToList();
         if (rows.Count > 0)
         {
-            Summary = QueueSummary.Of(rows, StatisticsView.GrabberKinds(listCatalog.Settings));
+            Summary = QueueSummary.Of(rows, kindOf);
         }
 
         // Read from what MAM last said, never asking it again.
@@ -74,7 +75,7 @@ public class IndexModel(
         var entity = await dbContext.SelectedTorrents.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
         return entity is null
             ? NotFound()
-            : Partial("_SelectionDetailsPartial", SelectionDetailsViewModel.From(entity, mamOptions.BaseUrl, settings.Genres));
+            : Partial("_SelectionDetailsPartial", SelectionDetailsViewModel.From(entity, mamOptions.BaseUrl, settings.Genres, StatisticsView.GrabberKinds(listCatalog.Settings)));
     }
 
     /// <summary>Takes the ticked selections out of the queue; ones already removed keep their original removal time.</summary>

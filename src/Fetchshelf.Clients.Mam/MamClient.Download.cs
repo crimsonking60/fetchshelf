@@ -14,7 +14,8 @@ public sealed partial class MamClient
     /// <summary>
     /// Downloads a torrent's `.torrent` file from `GET /tor/download.php/&lt;dlHash&gt;?tid=&lt;mamId&gt;[&amp;fl]`,
     /// applying the <see cref="DownloadPoliteness"/> wait between downloads. `tid` is required even though the hash is
-    /// in the path; `fl` spends a freeleech wedge on the download.
+    /// in the path; `fl` spends a freeleech wedge on the download. The torrent counts as an unsatisfied snatch in the
+    /// account state from then on, before MAM counts it.
     /// </summary>
     public async Task<byte[]> DownloadTorrentFileAsync(string dlHash, long mamId, bool wedge = false, CancellationToken cancellationToken = default)
     {
@@ -24,7 +25,9 @@ public sealed partial class MamClient
         using var response = await SendAsync(
             () => new HttpRequestMessage(HttpMethod.Get, url), cancellationToken, pauseOnForbidden: false, retryTransient: !wedge);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        var file = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        TorrentFetched();
+        return file;
     }
 
     private async Task ApplyDownloadPolitenessAsync(CancellationToken cancellationToken)

@@ -216,8 +216,8 @@ These go at the top of the file, before any section.
 | `allowed_hosts` | `[]` | The host names Fetchshelf answers to, without a scheme, port or path, such as `["fetchshelf.lan", "books.example.org"]`. `*.example.org` allows its subdomains. Empty answers to any name. When set, `localhost`, `127.0.0.1`, `[::1]` and the address the container's health check uses are allowed too, and a request for any other name gets HTTP 400. See [Security and privacy](user-guide.md#security-and-privacy). |
 | `password_hash` | unset | The hash of the password the web pages ask for, as `--hash-password` prints it. Unset, the pages ask for no password. See [Logging in to the web pages](#logging-in-to-the-web-pages). |
 | `min_ratio` | `2` | Fetchshelf never starts a download that would take your account below this ratio. Must be above 0. |
-| `unsat_buffer` | `10` | Number of unsatisfied-snatch slots always left free. Can be overridden per block: a named `[[autograb]]`, any list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`), `[follow]` or `[upgrade]`. |
-| `wedge_buffer` | `0` | Fetchshelf never uses a freeleech wedge that would leave fewer than this many, including for **Wedge download** on the Search page. Can be overridden per block, as `unsat_buffer`. |
+| `unsat_buffer` | `10` | Number of unsatisfied-snatch slots always left free. Can be overridden per block: a named `[[autograb]]`, any list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`), `[follow]` or `[upgrade]`, and for the Search page's downloads in `[search]`. A torrent Fetchshelf has just fetched counts as a slot in use at once, before MAM counts it (for up to 10 minutes), so jobs running right after it don't take the same slot. |
+| `wedge_buffer` | `0` | Fetchshelf never uses a freeleech wedge that would leave fewer than this many, including for **Wedge download** on the Search page. Can be overridden per block and in `[search]`, as `unsat_buffer`. |
 | `min_seeders` | `1` | The [`min_seeders`](#the-shared-torrent-filter) of every `[[autograb]]` block and every `grab` block (`[[hardcover_list.grab]]`, `[[file_list.grab]]`, `[[bookmarks_list.grab]]`, `[[follow.grab]]`, `[[upgrade.grab]]`, and the `free` block `[upgrade]` uses when it has none) that doesn't set its own, so a torrent nobody seeds is not downloaded. `0` means no minimum. A block whose own `max_seeders` is below it gets no minimum. **`[[tag]]` rules don't use it.** |
 | `add_torrents_stopped` | `false` | Add torrents to qBittorrent in the stopped state. |
 | `download_after_selection` | `true` | Start the Download job as soon as an autograb, a list, Follow, Upgrade, the Search page or the Following page selects a torrent. With `false`, selections wait on the **Queue** page for the next scheduled Download run, every `search_interval` minutes, which leaves time to look them over first. |
@@ -451,6 +451,8 @@ Optional. Settings for the web UI's manual Search page.
 | Setting | Default | Description |
 |---|---|---|
 | `wedge_over` | unset | A [size](#value-types-used-below). Search results larger than this get the "download with wedge" button highlighted. |
+| `unsat_buffer` | global | Overrides the global [`unsat_buffer`](#top-level-settings) for downloads from the Search page, such as `0` to let them use every slot while the jobs keep their buffer. |
+| `wedge_buffer` | global | Overrides the global [`wedge_buffer`](#top-level-settings) for downloads from the Search page, including **Wedge download**, such as `0` to let them use every wedge while the jobs keep their buffer. |
 | `covers` | `false` | Show a cover in a search result's details, from the same sources as the top-level `covers` (Hardcover with its token, Open Library, Audnexus), by the result's ISBN, ASIN, title and author; remembered for an hour. Never from MAM, whose image server refuses Fetchshelf. See [Covers](user-guide.md#covers). |
 
 ## `[audiobookshelf]`
@@ -459,15 +461,18 @@ Optional. Leave the section out to turn the integration off.
 
 | Setting | Default | Description |
 |---|---|---|
-| `url` | (required) | Base URL of your Audiobookshelf server. Also used for the links to Audiobookshelf on torrent pages, so use the address you open it at in a browser, such as `http://192.168.1.10:13378`, rather than a Docker service name. |
+| `url` | (required) | Base URL of your Audiobookshelf server, as Fetchshelf reaches it, such as `http://192.168.1.10:13378` or a Docker service name like `http://audiobookshelf`. Also used for the links to Audiobookshelf on the torrent and book pages, unless `browser_url` is set. |
+| `browser_url` | unset | The address you open Audiobookshelf at in a browser, such as `http://192.168.1.10:13378`, for the links to it on the torrent and book pages. Set it when `url` is an address only Fetchshelf can reach, such as a Docker service name. Unset, the links use `url`. |
 | `token` | (required) | API token for Audiobookshelf. Treat it as a secret. |
-| `interval` | `10` | Minutes between runs of the **Audiobookshelf** job, which matches linked books to Audiobookshelf items and keeps the shelves marked *In Audiobookshelf* as collections there. `0` to 43200, as for `search_interval`. |
+| `interval` | `10` | Minutes between runs of the **Audiobookshelf** job, which matches linked books to Audiobookshelf items and keeps the shelves marked *Show in Audiobookshelf* as collections there. `0` to 43200, as for `search_interval`. |
+| `media_type` | `[]` | The [media types](#media-types) kept in step with Audiobookshelf, such as `["Audiobook"]` to leave ebooks out; empty for every type. Books of another type are not matched, so their metadata is not pushed, their items are not deleted, and they are not put in shelf collections. A book of such a type matched before is let go on the next run: its Audiobookshelf item stays as it is. |
 | `path_mapping` | `{}` | Table mapping a path prefix as Audiobookshelf sees it to the same location as Fetchshelf sees it, in the same order as qBittorrent's [`path_mapping`](#qbittorrent). |
 
 ```toml
 [audiobookshelf]
 url = "http://192.168.1.10:13378"
 token = "replace-with-your-audiobookshelf-api-token"
+media_type = ["Audiobook"]                 # leave ebooks out
 
 [audiobookshelf.path_mapping]
 "/media" = "/mnt/Data/media/abs"   # Audiobookshelf's path = Fetchshelf's path
@@ -488,8 +493,8 @@ What it does:
 - After linking, and after a metadata refresh, updated metadata is pushed to matched items.
 - When a lesser format is retired into another folder than the better copy's, and when a book is unlinked,
   its Audiobookshelf item is deleted.
-- The torrent pages link to the matched Audiobookshelf item.
-- A Books page shelf marked **In Audiobookshelf** is kept as a collection in each Audiobookshelf library holding its
+- The torrent and book pages link to the matched Audiobookshelf item, at `browser_url` (or `url`).
+- A Books page shelf marked **Show in Audiobookshelf** is kept as a collection in each Audiobookshelf library holding its
   matched books, by the same job; the API key's user needs permission to update and delete. See
   [Shelves in Audiobookshelf](user-guide.md#shelves-in-audiobookshelf).
 
@@ -1701,7 +1706,7 @@ Docker secret.
 
 ### Media types
 
-Used by `media_type`. Names are case-insensitive.
+Used by `media_type`, in a torrent filter and in [`[audiobookshelf]`](#audiobookshelf). Names are case-insensitive.
 
 `Audiobook`, `Ebook`, `Musicology`, `Radio`, `Manga`, `ComicBook`, `PeriodicalEbook`,
 `PeriodicalAudiobook`.

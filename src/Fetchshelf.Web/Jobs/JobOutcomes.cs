@@ -152,6 +152,11 @@ public static class JobOutcomes
             ? "No linked books waiting to be matched"
             : Count(summary.Matched, "book", "books") + " matched"
                 + (summary.NotFoundYet > 0 ? $", {summary.NotFoundYet} not in Audiobookshelf yet" : "");
+        if (summary.LeftOut > 0)
+        {
+            line += $"; {Count(summary.LeftOut, "book", "books")} let go, as media_type leaves out their media type";
+        }
+
         if (collections.Any)
         {
             var done = new (int Count, string Text)[]
@@ -170,6 +175,7 @@ public static class JobOutcomes
                 ["matched"] = summary.Matched,
                 ["not_found_yet"] = summary.NotFoundYet,
                 ["failed"] = summary.Failed,
+                ["left_out"] = summary.LeftOut,
                 ["collections_created"] = collections.Created,
                 ["collections_updated"] = collections.Updated,
                 ["collections_deleted"] = collections.Deleted,

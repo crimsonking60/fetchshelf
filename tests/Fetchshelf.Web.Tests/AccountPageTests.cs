@@ -76,6 +76,18 @@ public partial class AccountPageTests
         Assert.Contains("Connectable: yes", html);
     }
 
+    [Fact]
+    public async Task AccountPage_SearchWedgeBuffer_GetsAWedgesLineOfItsOwn()
+    {
+        using var fixture = Fixture(MamAccountFixture.Json, configToml: ConfigToml.Replace("[[autograb]]", "[search]\nwedge_buffer = 7\n\n[[autograb]]", StringComparison.Ordinal));
+        var client = await StartAndReadAccountAsync(fixture);
+
+        var html = await client.GetStringAsync("/Account");
+
+        Assert.Contains("Search page", html);
+        Assert.Contains("37 wedges - wedge_buffer 7", html);
+    }
+
     [Theory]
     [InlineData("", "no limit")]
     [InlineData("max_active_downloads = 3\n", "max_active_downloads 3 - 0 already queued; free slots don't limit it")]

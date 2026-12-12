@@ -75,4 +75,68 @@ public class MamClientAccountStateTests
 
         Assert.Equal(2, requestCount);
     }
+
+    /// <summary>A client whose account reads answer with <paramref name="unsatCount"/>'s current value, and whose torrent fetches succeed.</summary>
+    private static MamClient CountingClient(Func<long> unsatCount, TimeProvider timeProvider, Action? onAccountRead = null) =>
+        new(
+            new HttpClient(new FakeHttpMessageHandler(request =>
+            {
+                if (request.RequestUri!.AbsolutePath.StartsWith("/tor/download.php", StringComparison.Ordinal))
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1]) };
+                }
+
+                onAccountRead?.Invoke();
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(ResponseJson.Replace("\"count\": 3", $"\"count\": {unsatCount()}", StringComparison.Ordinal)),
+                };
+            })),
+            new MamClientOptions { MamId = "cookie" },
+            timeProvider,
+            (_, _) => Task.CompletedTask);
+
+    [Fact]
+    public async Task GetAccountStateAsync_AfterATorrentIsFetched_ReadsMamAgain_AndCountsItUntilMamDoes()
+    {
+        var timeProvider = new ManualTimeProvider();
+        var (reads, mamCount) = (0, 189L);
+        var client = CountingClient(() => mamCount, timeProvider, () => reads++);
+
+        await client.GetAccountStateAsync();
+        await client.DownloadTorrentFileAsync("hash", 1);
+        timeProvider.Advance(TimeSpan.FromSeconds(30));
+        var beforeMamCounts = await client.GetAccountStateAsync();
+        await client.DownloadTorrentFileAsync("hash", 2);
+        var afterTwo = await client.GetAccountStateAsync();
+        mamCount = 191;
+        timeProvider.Advance(TimeSpan.FromSeconds(61));
+        var mamCaughtUp = await client.GetAccountStateAsync();
+        mamCount = 190; // a torrent was satisfied
+        timeProvider.Advance(TimeSpan.FromSeconds(61));
+        var satisfied = await client.GetAccountStateAsync();
+
+        Assert.Equal(5, reads); // each read after a fetch goes to MAM, and so do those after the cache runs out
+        Assert.Equal(190, beforeMamCounts.UnsatCount);
+        Assert.Equal(191, afterTwo.UnsatCount);
+        Assert.Equal(191, mamCaughtUp.UnsatCount);
+        Assert.Equal(190, satisfied.UnsatCount);
+    }
+
+    [Fact]
+    public async Task GetAccountStateAsync_AFetchedTorrentMamNeverCounts_IsCountedOnlyForTheCatchUpWindow()
+    {
+        var timeProvider = new ManualTimeProvider();
+        var client = CountingClient(() => 189, timeProvider);
+
+        await client.GetAccountStateAsync();
+        await client.DownloadTorrentFileAsync("hash", 1);
+        timeProvider.Advance(MamClient.UnsatCatchUpWindow - TimeSpan.FromSeconds(1));
+        var within = await client.GetAccountStateAsync();
+        timeProvider.Advance(TimeSpan.FromSeconds(61));
+        var after = await client.GetAccountStateAsync();
+
+        Assert.Equal(190, within.UnsatCount);
+        Assert.Equal(189, after.UnsatCount);
+    }
 }

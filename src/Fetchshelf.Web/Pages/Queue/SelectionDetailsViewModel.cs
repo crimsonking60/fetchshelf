@@ -38,8 +38,9 @@ public sealed record SelectionDetailsViewModel(
         _ => "Unknown",
     };
 
-    public static SelectionDetailsViewModel From(SelectedTorrentEntity entity, string mamBaseUrl, bool genresOn) => new(
-        SelectedTorrentViewModel.From(entity),
+    public static SelectionDetailsViewModel From(
+        SelectedTorrentEntity entity, string mamBaseUrl, bool genresOn, Func<string, string>? kindOf = null) => new(
+        SelectedTorrentViewModel.From(entity, kindOf),
         TorrentMetadataSerializer.Deserialize(entity.MetadataJson),
         DuplicateViewModel.MamTorrentLink(mamBaseUrl, entity.MamId),
         entity.StartedWithWedge,

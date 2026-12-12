@@ -34,6 +34,15 @@ public sealed class FindListViewModel
     /// <summary>Whether the Show dropdown is offered; the To look at page only lists what is to look at.</summary>
     public required bool ShowsShowFilter { get; init; }
 
+    /// <summary>
+    /// Whether the finds can be in both formats, so the Format filter is offered: not on the page of a follow that
+    /// searches for one format only, as finds in the other aren't listed. It is still shown while it filters.
+    /// </summary>
+    public bool BothFormats { get; set; } = true;
+
+    /// <summary>Whether the Format dropdown is offered.</summary>
+    public bool ShowsFormat => BothFormats || Query.Format is not null;
+
     /// <summary>Whether a find can be not free (<see cref="FollowQueries.CanBeNotFree"/>), so that is a choice under Show.</summary>
     public required bool ShowsNotFree { get; init; }
 

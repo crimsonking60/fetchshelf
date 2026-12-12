@@ -100,15 +100,19 @@ exclude_narrator_in_library_dir = false
 [search]
 # Results bigger than this get the "Wedge download" button highlighted.
 wedge_over = "100 MiB"
+unsat_buffer = 2   # Search page downloads may use slots the jobs leave free
+wedge_buffer = 0   # and every wedge
 covers = false   # a cover in a result's details, from Hardcover, Open Library or Audnexus; never from MAM
 
 # =====================================================================================================
 # [audiobookshelf]: optional. Remove the section to switch the integration off.
 # =====================================================================================================
 [audiobookshelf]
-url = "http://192.168.1.10:13378" # the address you open Audiobookshelf at in a browser
+url = "http://audiobookshelf:13378" # the address Fetchshelf reaches Audiobookshelf at
+browser_url = "http://192.168.1.10:13378" # the address you open it at in a browser, for the links to it; unset = url
 token = "replace-with-your-audiobookshelf-api-token"
 interval = 10 # minutes between matching linked books to Audiobookshelf items
+media_type = ["Audiobook", "PeriodicalAudiobook"] # only these are kept in step with Audiobookshelf; empty = every type
 
 # Only needed when Audiobookshelf sees the library at another path than Fetchshelf does. Like
 # [qbittorrent.path_mapping]: Audiobookshelf's path = Fetchshelf's path.

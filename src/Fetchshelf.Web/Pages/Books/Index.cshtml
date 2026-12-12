@@ -34,6 +34,47 @@
     }
     @if (Model.ShelfShown is { } shelf)
     {
+        <details id="shelf-configure" class="filter-panel" open="@Model.ConfigureOpen">
+            <summary>Configure</summary>
+            <div id="shelf-actions" class="toolbar">
+                <form method="post" asp-page-handler="RenameShelf" class="inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="shelfId" value="@shelf.Id" />
+                    <input type="text" name="name" value="@shelf.Name" aria-label="Shelf name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" required />
+                    <button type="submit">Rename</button>
+                </form>
+                <form method="post" asp-page-handler="SortShelf" class="inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="shelfId" value="@shelf.Id" />
+                    <label>Shelf order
+                        <select name="sort" onchange="this.form.requestSubmit()">
+                            @foreach (var (value, label) in Fetchshelf.Data.Catalog.ShelfSorts.OptionsFor(shelf))
+                            {
+                                <option value="@value" selected="@((shelf.Sort ?? "") == value)">@label</option>
+                            }
+                        </select>
+                    </label>
+                </form>
+                @if (Model.AudiobookshelfOn)
+                {
+                    <form method="post" asp-page-handler="InAudiobookshelf" class="inline" id="shelf-in-audiobookshelf">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="shelfId" value="@shelf.Id" />
+                        <label title="Kept by the Audiobookshelf job as a collection of the same name in each Audiobookshelf library holding its books. Changes made to that collection in Audiobookshelf are undone.">
+                            <input type="checkbox" name="inAudiobookshelf" value="true" checked="@shelf.InAudiobookshelf" onchange="this.form.requestSubmit()" />
+                            Show in Audiobookshelf
+                        </label>
+                        @* After the checkbox: the first value is the one bound, so an unticked box sends this. *@
+                        <input type="hidden" name="inAudiobookshelf" value="false" />
+                    </form>
+                }
+                <form method="post" asp-page-handler="DeleteShelf" class="inline" data-confirm="Delete the shelf @shelf.Name? Its books stay in the library." data-confirm-label="Delete">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="shelfId" value="@shelf.Id" />
+                    <button type="submit" class="danger">Delete shelf</button>
+                </form>
+            </div>
+        </details>
         @if (shelf.IsMagic)
         {
             <p id="magic-shelf-note">A magic shelf: its books are the ones its rules match, kept up to date as books are added. <a id="edit-rules" asp-page="/Shelves/Edit" asp-route-id="@shelf.Id">Edit rules</a></p>
@@ -42,54 +83,7 @@
                 <p class="notice error shelf-problem" role="alert">A rule matches no book: @problem</p>
             }
         }
-        <div id="shelf-actions" class="toolbar">
-            <form method="post" asp-page-handler="RenameShelf" class="inline">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="shelfId" value="@shelf.Id" />
-                <input type="text" name="name" value="@shelf.Name" aria-label="Shelf name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" required />
-                <button type="submit">Rename</button>
-            </form>
-            <form method="post" asp-page-handler="SortShelf" class="inline">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="shelfId" value="@shelf.Id" />
-                <label>Shelf order
-                    <select name="sort" onchange="this.form.requestSubmit()">
-                        @foreach (var (value, label) in Fetchshelf.Data.Catalog.ShelfSorts.OptionsFor(shelf))
-                        {
-                            <option value="@value" selected="@((shelf.Sort ?? "") == value)">@label</option>
-                        }
-                    </select>
-                </label>
-            </form>
-            @if (Model.AudiobookshelfOn)
-            {
-                <form method="post" asp-page-handler="InAudiobookshelf" class="inline" id="shelf-in-audiobookshelf">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="shelfId" value="@shelf.Id" />
-                    <label title="Kept by the Audiobookshelf job as a collection of the same name in each Audiobookshelf library holding its books. Changes made to that collection in Audiobookshelf are undone.">
-                        <input type="checkbox" name="inAudiobookshelf" value="true" checked="@shelf.InAudiobookshelf" onchange="this.form.requestSubmit()" />
-                        In Audiobookshelf
-                    </label>
-                    @* After the checkbox: the first value is the one bound, so an unticked box sends this. *@
-                    <input type="hidden" name="inAudiobookshelf" value="false" />
-                </form>
-            }
-            <form method="post" asp-page-handler="DeleteShelf" class="inline" data-confirm="Delete the shelf @shelf.Name? Its books stay in the library." data-confirm-label="Delete">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="shelfId" value="@shelf.Id" />
-                <button type="submit" class="danger">Delete shelf</button>
-            </form>
-        </div>
     }
-}
-else if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves)
-{
-    <form id="new-shelf" method="post" asp-page-handler="NewShelf" class="toolbar">
-        @Html.AntiForgeryToken()
-        <input type="text" name="name" placeholder="Name" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" required />
-        <button type="submit">New shelf</button>
-        <span>or a <a id="new-magic-shelf" asp-page="/Shelves/Edit">new magic shelf</a>, whose books are chosen by rules</span>
-    </form>
 }
 
 @* For books, the sort and the filters apply as soon as one is chosen; the box filters by title or author, and on the
@@ -177,6 +171,27 @@ else if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves)
 }
 else if (Model.Groups is { } groups)
 {
+    @if (Model.GroupSorts is { } sorts)
+    {
+        @* The view's name ("authors", "narrators" or "lists") for the ids. *@
+        var names = Model.View;
+        var currentSort = sorts.Any(sort => sort.Value == Model.Sort) ? Model.Sort! : string.Empty;
+        <p id="@(names)-options" class="toolbar">
+            <span>Sort:
+                @foreach (var (value, label) in sorts)
+                {
+                    if (value == currentSort)
+                    {
+                        <strong>@label</strong>
+                    }
+                    else
+                    {
+                        <a id="@(names)-sort-@(value.Length == 0 ? "name" : value)" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Sort), value)">@label</a>
+                    }
+                }
+            </span>
+        </p>
+    }
     @if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewSeries)
     {
         var bySize = Model.Sort == Fetchshelf.Web.Pages.Books.IndexModel.SortBySize;
@@ -185,23 +200,23 @@ else if (Model.Groups is { } groups)
             <span>Sort:
                 @if (bySize)
                 {
-                    <a id="series-sort-name" asp-page="/Books/Index" asp-all-route-data="Model.SeriesViewWith(nameof(Model.Sort), string.Empty)">A-Z</a>
+                    <a id="series-sort-name" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Sort), string.Empty)">A-Z</a>
                     <strong>Most books</strong>
                 }
                 else
                 {
                     <strong>A-Z</strong>
-                    <a id="series-sort-size" asp-page="/Books/Index" asp-all-route-data="Model.SeriesViewWith(nameof(Model.Sort), Fetchshelf.Web.Pages.Books.IndexModel.SortBySize)">Most books</a>
+                    <a id="series-sort-size" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Sort), Fetchshelf.Web.Pages.Books.IndexModel.SortBySize)">Most books</a>
                 }
             </span>
             @if (singlesShown)
             {
-                <a id="series-singles" asp-page="/Books/Index" asp-all-route-data="Model.SeriesViewWith(nameof(Model.Singles), string.Empty)">Hide series with one book</a>
+                <a id="series-singles" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Singles), string.Empty)">Hide series with one book</a>
             }
             else if (Model.SinglesHidden > 0)
             {
                 <span class="muted">@Model.SinglesHidden series with one book are hidden.</span>
-                <a id="series-singles" asp-page="/Books/Index" asp-all-route-data="Model.SeriesViewWith(nameof(Model.Singles), Fetchshelf.Web.Pages.Books.IndexModel.ShowSingles)">Show them</a>
+                <a id="series-singles" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Singles), Fetchshelf.Web.Pages.Books.IndexModel.ShowSingles)">Show them</a>
             }
         </p>
     }
@@ -219,7 +234,7 @@ else if (Model.Groups is { } groups)
             }
             : Model.SinglesHidden > 0 ? "Every series here has one book."
             : Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewLists ? "No list has a book in the library yet."
-            : Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves ? "No shelves yet. Make one above, or from a book's details."
+            : Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves ? "No shelves yet. Make one below, or from a book's details."
             : "Nothing here yet.";
         <p id="no-books-message" class="empty">@empty</p>
     }
@@ -376,6 +391,16 @@ else if (Model.Books is { } books)
         </ul>
         @await Html.PartialAsync("_Pager", Model.Pager)
     }
+}
+@* Below the shelves, or alone in an empty library: a shelf can be made before any book is linked. *@
+@if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewShelves)
+{
+    <form id="new-shelf" method="post" asp-page-handler="NewShelf" class="toolbar">
+        @Html.AntiForgeryToken()
+        <input type="text" name="name" placeholder="Name" aria-label="New shelf's name" maxlength="@Fetchshelf.Data.Catalog.ShelfStore.MaxNameLength" required />
+        <button type="submit">New shelf</button>
+        <span>or a <a id="new-magic-shelf" asp-page="/Shelves/Edit">new magic shelf</a>, whose books are chosen by rules</span>
+    </form>
 }
 
 </div>

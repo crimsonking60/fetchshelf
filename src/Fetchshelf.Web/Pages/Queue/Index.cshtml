@@ -99,7 +99,7 @@ else
                             <a class="selection-title" href="@Fetchshelf.Web.Pages.Duplicates.DuplicateViewModel.MamTorrentLink(Model.MamBaseUrl, selection.MamId)"
                                hx-get="@Url.Page("/Queue/Index", "Details", new { id = selection.Id })" hx-target="#hit-dialog-body" hx-swap="innerHTML">@selection.Title</a>
                             @* Who selected it and when, under the title: three columns of plain text were most of the table's width. *@
-                            <div class="sub unclamped">@selection.GrabberName · created <local-time value="selection.CreatedAt" />@if (selection.StartedAt is { } startedAt) { <text> · started <local-time value="startedAt" /></text> }</div>
+                            <div class="sub unclamped">@selection.GrabberLabel · created <local-time value="selection.CreatedAt" />@if (selection.StartedAt is { } startedAt) { <text> · started <local-time value="startedAt" /></text> }</div>
                         </td>
                         <td class="nowrap selection-media-type">@selection.MediaTypeLabel</td>
                         <td class="nowrap selection-size">@(selection.SizeBytes > 0 ? DownloadBudget.FormatBytes(selection.SizeBytes) : "")</td>

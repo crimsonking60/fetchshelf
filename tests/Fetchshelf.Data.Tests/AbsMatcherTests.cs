@@ -69,9 +69,10 @@ public sealed class AbsMatcherTests : IDisposable
     }
 
     private static async Task<TorrentEntity> SeedTorrentAsync(
-        FetchshelfDbContext context, string libraryPath, IReadOnlyList<string>? authors = null, string? absId = null, string id = "hash1")
+        FetchshelfDbContext context, string libraryPath, IReadOnlyList<string>? authors = null, string? absId = null, string id = "hash1",
+        Core.Metadata.MediaType mediaType = Core.Metadata.MediaType.Audiobook)
     {
-        var metadata = OrganizerTestSupport.BuildMetadata(authors: authors);
+        var metadata = OrganizerTestSupport.BuildMetadata(authors: authors) with { MediaType = mediaType };
         var entity = new TorrentEntity
         {
             Id = id,
@@ -173,6 +174,34 @@ public sealed class AbsMatcherTests : IDisposable
         Assert.Equal("item1", torrent.AbsId);
         Assert.Equal(new AbsMatchSummary(Matched: 1, NotFoundYet: 0, Failed: 0), summary);
         Assert.Contains(logger.Messages(LogLevel.Information), m => m.StartsWith("Matched ", StringComparison.Ordinal) && m.EndsWith(" item1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RunAsync_AMediaTypeLeftOut_IsNotMatched_AndOneMatchedBeforeIsLetGo()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await SeedTorrentAsync(context, "/data/books/Leckie/Lantern", ["Ann Leckie"], id: "ebook", mediaType: Core.Metadata.MediaType.Ebook);
+        await SeedTorrentAsync(context, "/data/books/Leckie/Dusk", ["Ann Leckie"], absId: "old-item", id: "matched-ebook", mediaType: Core.Metadata.MediaType.Ebook);
+        await SeedTorrentAsync(context, "/data/books/Leckie/Tide Songs", ["Ann Leckie"], absId: "audio-item", id: "matched-audio");
+        var calledPaths = new List<string>();
+        var absClient = CreateAbsClient(
+            calledPaths,
+            [("f1", "/data/books")],
+            new Dictionary<string, (string, string)> { ["Ann Leckie"] = ("a1", "Ann Leckie") },
+            new Dictionary<string, (string, string)> { ["a1"] = ("item1", "/data/books/Leckie/Lantern") });
+        var logger = new ListLogger<AbsMatcher>();
+        var options = new AbsMatcherOptions(new Dictionary<string, string>(), new HashSet<string> { "Audiobook" });
+        var matcher = new AbsMatcher(context, absClient, logger, options);
+
+        var summary = await matcher.RunAsync();
+
+        var absIds = await context.Torrents.ToDictionaryAsync(t => t.Id, t => t.AbsId);
+        Assert.Null(absIds["ebook"]);
+        Assert.Null(absIds["matched-ebook"]);
+        Assert.Equal("audio-item", absIds["matched-audio"]);
+        Assert.Empty(calledPaths);
+        Assert.Equal(new AbsMatchSummary(0, 0, 0, LeftOut: 1), summary);
+        Assert.Contains(logger.Messages(LogLevel.Information), m => m.Contains("old-item", StringComparison.Ordinal) && m.Contains("Ebook", StringComparison.Ordinal));
     }
 
     [Fact]

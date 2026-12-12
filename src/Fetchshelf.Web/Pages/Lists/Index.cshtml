@@ -30,6 +30,11 @@
     </p>
 }
 
+@if (Model.BookmarksBlocked is { } blocked)
+{
+    <p id="bookmarks-list-blocked" class="muted">@blocked</p>
+}
+
 @if (Model.ConfiguredLists.Count == 0)
 {
     <p id="no-lists-message" class="empty">No lists yet: add one as a [[hardcover_list]], [[file_list]] or [[bookmarks_list]] block in config.toml@(Model.KindsToAdd.Count > 0 ? ", or here" : "").</p>

@@ -42,7 +42,8 @@ public partial class EditModel(PageListStore store, ListCatalog listCatalog, Fet
     {
         PageListBlock.HardcoverList => settings.Hardcover is not null,
         PageListBlock.FileList => true,
-        PageListBlock.BookmarksList => !catalog.Lists.Any(list => list.Entry is BookmarksListEntry)
+        PageListBlock.BookmarksList => ListCatalog.BookmarksAutograb(settings) is null
+            && !catalog.Lists.Any(list => list.Entry is BookmarksListEntry)
             && !catalog.Problems.Any(problem => problem.Kind == PageListBlock.BookmarksList),
         _ => false,
     };

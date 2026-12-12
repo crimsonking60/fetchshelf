@@ -922,6 +922,16 @@ public static partial class ConfigLoader
             throw new ConfigurationException("Invalid configuration: the [audiobookshelf] section is missing 'token', an Audiobookshelf API token.");
         }
 
+        foreach (var name in abs.MediaType)
+        {
+            if (!Enum.GetNames<MediaType>().Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ConfigurationException(
+                    $"Invalid configuration: the [audiobookshelf] section's media_type has an unknown media type '{name}'; known types: "
+                    + string.Join(", ", Enum.GetNames<MediaType>()) + ".");
+            }
+        }
+
         if (abs.PathMapping.Count == 0)
         {
             return;

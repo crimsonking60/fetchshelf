@@ -717,7 +717,7 @@ every book. With it, Fetchshelf also:
 - pushes updated metadata to Audiobookshelf after linking or a refresh;
 - deletes the old Audiobookshelf item when a book is replaced by a better format in another folder, or
   when you **Unlink** it;
-- keeps the shelves marked **In Audiobookshelf** as collections there (see
+- keeps the shelves marked **Show in Audiobookshelf** as collections there (see
   [Shelves in Audiobookshelf](#shelves-in-audiobookshelf)).
 
 1. In Audiobookshelf, open **Settings → API Keys** and create a key for a user that can see your libraries.
@@ -730,11 +730,18 @@ every book. With it, Fetchshelf also:
    interval = 10
    ```
 
-   Set `url` to the address you open Audiobookshelf at in a browser, using the host's IP address or name,
-   not `localhost`. Fetchshelf uses it both to talk to Audiobookshelf and for the **Open in
-   Audiobookshelf** link on a torrent's page, so it must work from the Fetchshelf container and from your
-   browser. A Compose service name such as `http://audiobookshelf:80` works for matching, but the link
-   then only works in a browser that can resolve that name, which is usually not the case outside Docker.
+   Set `url` to an address that works from the Fetchshelf container, not `localhost`. Fetchshelf uses it to
+   talk to Audiobookshelf, and for the **Open in Audiobookshelf** links on the torrent and book pages. A
+   Compose service name such as `http://audiobookshelf:80` works for talking to it, but a browser outside
+   Docker usually can't resolve that name; then add `browser_url`, the address you open Audiobookshelf at in a
+   browser, and the links use that instead:
+
+   ```toml
+   [audiobookshelf]
+   url = "http://audiobookshelf:80"
+   browser_url = "http://192.168.1.10:13378"
+   token = "your-api-key"
+   ```
 
 3. Make Audiobookshelf see your library at the **same path** as Fetchshelf, or tell Fetchshelf how the paths
    differ. Fetchshelf finds a book in Audiobookshelf only if one of the Audiobookshelf library's folders
@@ -853,15 +860,17 @@ Along the top:
   list names, each with its number of books and leading to them: an author's or a narrator's books by series and number,
   a series' books in order (with a link to the series on the **Series** page and its missing books), a list's books in
   the list's order.
+- **Authors** and **Narrators** are sorted **A-Z** or by **Most books**.
 - **Series** hides the series you have only one book of, a later book of a series or a book of a collection, and
   says how many it hides, with **Show them**. Sort it **A-Z** or by **Most books**. A series of one book is still
   found by filtering the list, and from its book.
-- **Lists** has each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with a book in the library, in
-  the configuration's order, with how many of its books are (*2 of 12 books in the library*; a book with both an
-  audiobook and an ebook counts once). A list's own page has the rest. A list's book is the one Fetchshelf found for
-  it: its torrent, the copy in the library it was a duplicate of, or the better copy that replaced it; else, for a
-  format the list found in the library or selected, a book in that format with the same title and one of its authors.
-  Books no longer on the list are left out; books no longer searched for (**Stop searching**) stay.
+- **Lists** has each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]` with a book in the library, with
+  how many of its books are (*2 of 12 books in the library*; a book with both an audiobook and an ebook counts once),
+  sorted **A-Z**, **Newest** (the list Fetchshelf first read most recently on top) or by **Most books** in the
+  library. A list's own page has the rest. A list's book is the one Fetchshelf found for it: its torrent, the copy in
+  the library it was a duplicate of, or the better copy that replaced it; else, for a format the list found in the
+  library or selected, a book in that format with the same title and one of its authors. Books no longer on the list
+  are left out; books no longer searched for (**Stop searching**) stay.
 - **Libraries**, when more than one `[[library]]` has books, lists them A-Z, each leading to its books, newest first.
 - **Shelves** lists the [shelves](#shelves), each with how many of its books are in the library now, and has **New
   shelf** and **New magic shelf**.
@@ -894,9 +903,10 @@ Each book:
   of them.
 - **Covers** come from the book's folder or its file, as in the OPDS catalog, and for audiobooks also from the
   cover inside an m4b, m4a or mp3 file. A book without one shows its title's first letter.
-- **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf**
-  when Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and
-  **Details**, its page under **Torrents**.
+- **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf** when
+  Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and **Torrent
+  details**, its page under **Torrents**. A book on one of the [lists](#lists) has a **Lists** row naming them, each a
+  link to the list's books here, under **Lists**. On a phone the cover shows above the details, with each name above its value.
 - **I have read this**, in a book's details with [`read_status = true`](#marking-books-as-read), marks it as read.
 
 **Downloads.** A book's files, audiobooks included, can be downloaded from it. Like the page, the downloads ask for
@@ -951,10 +961,10 @@ kept in Fetchshelf's database, not in `config.toml`, and backed up with it.
 - **Putting many on:** below the books of any view (all books, an author's, a series', a list's, a library's, another
   shelf's, with the filter box and the choices above it), **Put these on a shelf** puts every book the view shows, all
   pages of it, on the shelf chosen, or on a new one. This is how a whole series goes on a shelf.
-- **A shelf's page** shows its books, the latest put on first, or in the shelf's own order chosen beside its name:
-  *Title*, *Author*, *Series order*, *Recently added to the library* or *First published*. **Sort** and the filters
-  above work on it as on any view. It has **Rename** and **Delete shelf** (the books stay in the library), and each
-  book **Take off this shelf**.
+- **A shelf's page** shows its books, the latest put on first, or in the shelf's own order: *Title*, *Author*,
+  *Series order*, *Recently added to the library* or *First published*. **Sort** and the filters above work on it as on
+  any view. **Configure**, under the shelf's name, opens **Rename**, **Shelf order** and **Delete shelf** (the books
+  stay in the library), and each book has **Take off this shelf**.
 
 A book replaced by a better copy shows on its shelves as that copy. An unlinked one isn't shown, and is back on its
 shelves if it is linked again. **Remove record** takes a book off every shelf. A split collection's books stay on
@@ -989,7 +999,7 @@ page's **Shelves** view and in the OPDS catalog.
 
 #### Shelves in Audiobookshelf
 
-With [`[audiobookshelf]`](#connecting-to-audiobookshelf) set, a shelf's page has **In Audiobookshelf**. Ticked, the
+With [`[audiobookshelf]`](#connecting-to-audiobookshelf) set, a shelf's **Configure** has **Show in Audiobookshelf**. Ticked, the
 **Audiobookshelf** job keeps the shelf as a collection of the same name in Audiobookshelf, plain or magic alike: after
 matching books, each run puts the shelf's books that Audiobookshelf has (those matched to an item) in the collection,
 in the shelf's order, takes out those no longer on the shelf, and follows a rename. An Audiobookshelf collection holds
@@ -1627,6 +1637,10 @@ the same torrents. To switch, replace the autograb with a `[[bookmarks_list]]`; 
 `cost` of a `grab` block, and its filter settings go into that block. See
 [`[[bookmarks_list]]`](configuration.md#bookmarks_list) for every setting.
 
+With [`lists_in_ui`](configuration.md#top-level-settings) on, the Lists page offers **Add the bookmarks list** only while
+config.toml has no bookmarks autograb; with one, it says which autograb to remove first. A bookmarks list already set
+on the page isn't run while config.toml has a bookmarks autograb, and the Lists page says so.
+
 ## Completing series and following authors
 
 The **Series** page lists every series in the library: its authors, the books it has (*1–4, 6*), the books
@@ -1665,10 +1679,10 @@ categories = { ebook = false }
   search result are, has a button above the results for that series or author, as MAM spells it. It is followed to
   begin with: new books are listed, not downloaded. On the
   **Following** page and on each series' or author's own page, **Change to Auto** and **Change to Followed**
-  switch between downloading automatically and only listing. A series' or author's own page also has **Looks for**:
-  *audiobooks and ebooks* (the default), *audiobooks only* or *ebooks only*, where ebooks include comics, manga and
-  periodicals. It narrows what the `[[follow.grab]]` blocks take, for that one series or author: a find in another
-  format isn't listed, counted or downloaded, on *Auto* or not.
+  switch between downloading automatically and only listing. A series' or author's own page also has **Search for**,
+  beside those buttons: *audiobooks and ebooks* (the default), *audiobooks only* or *ebooks only*, where ebooks
+  include comics, manga and periodicals. It narrows what the `[[follow.grab]]` blocks take, for that one series or
+  author: a find in another format isn't listed, counted or downloaded, on *Auto* or not.
 
 > [!WARNING]
 > **Auto** downloads *anything* MAM lists as part of the series, or by the author, that the
@@ -1686,7 +1700,7 @@ download by itself, one line per block, such as "Ebooks in English: free ones, a
 A book on *Auto* that isn't downloaded usually costs more than that.
 
 The **Following** page lists every series and author on *Auto* or followed, one row each: whether it is on
-*Auto* (and *audiobooks only* or *ebooks only* when **Looks for** says so), how many of its finds are to look at, not free, selected and in the library, and when it was last
+*Auto* (and *audiobooks only* or *ebooks only* when **Search for** says so), how many of its finds are to look at, not free, selected and in the library, and when it was last
 searched and will be searched again at the earliest. It can be searched by name, limited to series or authors,
 to those on *Auto* or followed, or to those with books to look at, sorted by name, by what is to look at or by
 when they were searched (click a column heading, as on the **Torrents** page), and paged like it. Each row has the **Change to Auto** or **Change to
@@ -1730,7 +1744,7 @@ authors once a block has `max_authors = 3`, is removed at the follow's next sear
 that reads every page, the first one, one every 30 days and **Search now**, also removes those it didn't return at all,
 such as audiobooks after the blocks were limited to ebooks. So after a block is narrowed, **Search now** clears a
 follow's list of what no longer fits. Dismissed, selected and owned finds stay. A find that fits again after a block is
-widened comes back at the next search that reaches its torrent. A find still waiting in a format **Looks for** leaves
+widened comes back at the next search that reaches its torrent. A find still waiting in a format **Search for** leaves
 out stops being listed at once, and the follow's next search removes it, whether it returns its torrent or not; changed
 back before that search, it is listed again. **Search now** puts a
 series or author first in line, starts the Follow job and waits for it, so the page comes back with what it
@@ -1797,8 +1811,9 @@ Fetchshelf will not start a download that would break these limits.
 | `wedge_buffer` | `0` | Freeleech wedges. Fetchshelf never uses a wedge that would leave you with fewer than this many, so you always keep at least this many for your own use. This also applies to **Wedge download** on the Search page. |
 
 Each autograb with a `name`, each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]`, `[follow]` and `[upgrade]` can override `unsat_buffer` and
-`wedge_buffer` for what it selects. The values are checked when a torrent is downloaded, not when it is queued, so after you change them and restart, they also
-apply to torrents already waiting on the **Queue** page.
+`wedge_buffer` for what it selects, and `[search]` can override both for downloads from the Search page, such as `unsat_buffer = 0` to let them use
+every slot while the jobs keep theirs. The values are checked when a torrent is downloaded, not when it is queued, so after you change them and restart,
+they also apply to torrents already waiting on the **Queue** page.
 
 How a run works out how much it may download:
 
@@ -2415,7 +2430,7 @@ of Search, Torrents, Books and Series, and <kbd>g</kbd> then a letter to a page 
 | **Statistics** | Totals of the library, and what was grabbed month by month and by whom. |
 | **Unsats burndown** | MAM's own count of unsatisfied torrents going forward, hour by hour from when it was read until it gets to 0, with the hours where seeding completes highlighted. Only in the menu with a `[seeding]` section. See [Seeding torrents until MAM counts them as satisfied](#seeding-torrents-until-mam-counts-them-as-satisfied). |
 | **MAM API stats** | Every call Fetchshelf made to MAM, as a chart and a table, to see the pattern behind a 429 (too many requests). Only in the menu when `mam_id` is set. See [MAM API](#mam-api). |
-| **Queue** | Torrents that are chosen and not yet finished downloading, oldest first: the order the Download job starts them in, each with its media type and size. Above them: how many there are and their size, split into those waiting and those downloading, and the queue by cost, by media type and by what picked it; with MAM set up, the account's numbers as on the **Jobs** page, and how many of those waiting they would let the Download job start. Click **Title**, **Media type**, **Size** or **Cost** to sort by them; open the page again for this order. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. |
+| **Queue** | Torrents that are chosen and not yet finished downloading, oldest first: the order the Download job starts them in, each with its media type and size. Above them: how many there are and their size, split into those waiting and those downloading, and the queue by cost, by media type and by what picked it; with MAM set up, the account's numbers as on the **Jobs** page, and how many of those waiting they would let the Download job start. Click **Title**, **Media type**, **Size** or **Cost** to sort by them; open the page again for this order. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. Under each title is what picked it: an autograb by its name, a list as *List: name*, and following as *Follow: name*. |
 | **Torrents** | Every torrent Fetchshelf knows. |
 | **Books** (home) | Every linked book, audiobooks included, to find one and open it in Audiobookshelf or download it. See [Browsing your books](#browsing-your-books). |
 | **Series** | Every series in the library, with its missing books; with a `[follow]` section, buttons to follow it, set it to Auto or ignore it. It lists the series not ignored unless **All series** or **Ignored** is chosen. |
@@ -2459,7 +2474,8 @@ line below gives Fetchshelf's own estimate of which of its torrents those are (s
 - **Selection slots:** how many more torrents an autograb or list may select: the unsatisfied-snatch
   limit − those in use − `unsat_buffer`. An autograb, list, Follow or Upgrade with its own
   `unsat_buffer` or `max_active_downloads` gets a line of its own.
-- **Wedges to spend:** wedges − `wedge_buffer`, and a line for each block with its own `wedge_buffer`.
+- **Wedges to spend:** wedges − `wedge_buffer`, and a line for each block with its own `wedge_buffer`, and for the
+  Search page with `[search] wedge_buffer`.
 - **Queue:** how many torrents wait on the **Queue** page, and how many of them these numbers would let
   the Download job start. An estimate: the Download job also skips torrents that are already in qBittorrent
   or no longer free.

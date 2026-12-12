@@ -65,7 +65,7 @@ public static class SharedFilterConfigMapper
     }
 
     // Enum.TryParse also takes "2" or "Ebook, Manga"; only the names count.
-    private static MediaType ParseMediaType(string name) =>
+    internal static MediaType ParseMediaType(string name) =>
         Enum.GetNames<MediaType>().FirstOrDefault(known => string.Equals(known, name, StringComparison.OrdinalIgnoreCase)) is { } match
         ? Enum.Parse<MediaType>(match)
         : throw new ConfigurationException($"Invalid configuration: unrecognized media type '{name}'.");

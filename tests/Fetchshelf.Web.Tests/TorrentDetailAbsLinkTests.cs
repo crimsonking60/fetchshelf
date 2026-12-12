@@ -29,6 +29,20 @@ public class TorrentDetailAbsLinkTests
     }
 
     [Fact]
+    public async Task Get_WithBrowserUrl_TheLinkUsesIt()
+    {
+        using var fixture = new FetchshelfWebAppFixture(ConfigToml + "\nbrowser_url = \"https://abs.example.net/\"\n");
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1");
+        await SetAbsIdAsync(fixture, "hash1", "item1");
+        var client = fixture.CreateClient();
+
+        var html = await (await client.GetAsync("/torrents/hash1")).Content.ReadAsStringAsync();
+
+        Assert.Contains("https://abs.example.net/audiobookshelf/item/item1", html);
+        Assert.DoesNotContain("http://abs.local/audiobookshelf", html);
+    }
+
+    [Fact]
     public async Task Get_TorrentWithNoStoredAbsId_ShowsNoAudiobookshelfLink()
     {
         using var fixture = new FetchshelfWebAppFixture(ConfigToml);

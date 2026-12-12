@@ -21,7 +21,8 @@ public sealed record CatalogListBook(string ItemId, string BookId);
 /// <param name="Name">The list's name, as the Lists page shows it.</param>
 /// <param name="Books">The list's books that are in the library, in the list's order.</param>
 /// <param name="ItemCount">How many books the list has, in the library or not.</param>
-public sealed record CatalogList(string Id, string Name, IReadOnlyList<CatalogListBook> Books, int ItemCount)
+/// <param name="AddedAt">When Fetchshelf first read the list; null when it is not known.</param>
+public sealed record CatalogList(string Id, string Name, IReadOnlyList<CatalogListBook> Books, int ItemCount, DateTimeOffset? AddedAt = null)
 {
     /// <summary>How many of the list's books are in the library: a book with an audiobook and an ebook counts once.</summary>
     public int BooksInLibrary => Books.Select(book => book.ItemId).Distinct(StringComparer.Ordinal).Count();

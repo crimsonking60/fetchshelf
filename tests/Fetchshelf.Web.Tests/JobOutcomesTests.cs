@@ -304,4 +304,12 @@ public class JobOutcomesTests
             "No linked books waiting to be matched; shelf collections: 1 made, 2 updated, 1 failed, see the log",
             JobOutcomes.Audiobookshelf(new AbsMatchSummary(0, 0, 0), new AbsCollectionSummary(1, 2, 0, 1)).Summary);
     }
+
+    [Fact]
+    public void Audiobookshelf_SaysHowManyBooksWereLetGoForTheirMediaType()
+    {
+        Assert.Equal(
+            "1 book matched; 2 books let go, as media_type leaves out their media type",
+            JobOutcomes.Audiobookshelf(new AbsMatchSummary(1, 0, 0, LeftOut: 2), AbsCollectionSummary.None).Summary);
+    }
 }

@@ -28,6 +28,9 @@ public class DetailModel(
     /// <summary>Whether the book is marked as read.</summary>
     public bool IsRead { get; private set; }
 
+    /// <summary>The lists the book is on, by id and name, in configuration order; empty when it is on none.</summary>
+    public IReadOnlyList<(string Id, string Name)> Lists { get; private set; } = [];
+
     /// <summary>The book's library, as the page names it.</summary>
     public string? LibraryName { get; private set; }
 
@@ -135,9 +138,13 @@ public class DetailModel(
         }
 
         Book = book;
+        Lists = catalog.Lists
+            .Where(list => list.Books.Any(listBook => string.Equals(listBook.BookId, book.Id, StringComparison.OrdinalIgnoreCase)))
+            .Select(list => (list.Id, list.Name))
+            .ToList();
         LibraryName = catalog.Libraries.FirstOrDefault(library => library.Index == book.LibraryIndex)?.Name;
-        AbsLink = book.AbsId is not null && settings.Audiobookshelf?.Url is { } absUrl
-            ? $"{absUrl.TrimEnd('/')}/audiobookshelf/item/{book.AbsId}"
+        AbsLink = book.AbsId is not null && settings.Audiobookshelf is { } abs
+            ? abs.ItemLink(book.AbsId)
             : null;
         await LoadShelvesAsync(cancellationToken);
         IsRead = settings.ReadStatus && await readStatusStore.IsReadAsync(book.Id, cancellationToken);

@@ -51,4 +51,52 @@ public sealed class AudiobookshelfConfigTests : IDisposable
 
         Assert.StartsWith($"Invalid configuration: the [audiobookshelf] section is missing '{missing}'", exception.Message);
     }
+
+    [Theory]
+    [InlineData("", "http://abs.local/audiobookshelf/item/li_1")]
+    [InlineData("browser_url = \"https://abs.example.net/\"\n", "https://abs.example.net/audiobookshelf/item/li_1")]
+    public void ItemLink_IsAtBrowserUrl_OrUrlWithoutIt(string browserUrl, string expected)
+    {
+        File.WriteAllText(ConfigPath, $"mam_id = \"\"\n\n[audiobookshelf]\nurl = \"http://abs.local\"\ntoken = \"t\"\n{browserUrl}");
+
+        Assert.Equal(expected, ConfigLoader.Load(ConfigPath).Audiobookshelf!.ItemLink("li_1"));
+    }
+
+    [Fact]
+    public void Load_ABrowserUrlThatIsNoWebAddress_StopsStartup()
+    {
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\n\n[audiobookshelf]\nurl = \"http://abs.local\"\ntoken = \"t\"\nbrowser_url = \"abs.example.net\"\n");
+
+        var exception = Assert.Throws<ConfigurationException>(() => ConfigLoader.Load(ConfigPath));
+
+        Assert.StartsWith("Invalid configuration: the [audiobookshelf] section's 'browser_url' must be an http or https address", exception.Message);
+    }
+
+    [Fact]
+    public void Load_MediaType_KeepsOnlyThoseTypes_InAnyCase()
+    {
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\n\n[audiobookshelf]\nurl = \"http://abs.local\"\ntoken = \"t\"\nmedia_type = [\"audiobook\", \"PeriodicalAudiobook\"]\n");
+
+        var abs = ConfigLoader.Load(ConfigPath).Audiobookshelf!;
+
+        Assert.Equal(["Audiobook", "PeriodicalAudiobook"], abs.MediaTypeNames()!.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Load_WithoutMediaType_KeepsEveryType()
+    {
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\n\n[audiobookshelf]\nurl = \"http://abs.local\"\ntoken = \"t\"\n");
+
+        Assert.Null(ConfigLoader.Load(ConfigPath).Audiobookshelf!.MediaTypeNames());
+    }
+
+    [Fact]
+    public void Load_AnUnknownMediaType_StopsStartupNamingIt()
+    {
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\n\n[audiobookshelf]\nurl = \"http://abs.local\"\ntoken = \"t\"\nmedia_type = [\"Audiobooks\"]\n");
+
+        var exception = Assert.Throws<ConfigurationException>(() => ConfigLoader.Load(ConfigPath));
+
+        Assert.StartsWith("Invalid configuration: the [audiobookshelf] section's media_type has an unknown media type 'Audiobooks'; known types: Audiobook, Ebook,", exception.Message);
+    }
 }
