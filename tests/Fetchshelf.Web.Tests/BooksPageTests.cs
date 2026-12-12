@@ -761,7 +761,7 @@ public sealed class BooksPageTests : IDisposable
         var onList = WebUtility.HtmlDecode(await client.GetStringAsync("/books/dune"));
         var removed = await client.GetStringAsync("/books/sword");
 
-        Assert.Matches(@"<p id=""book-lists""><span class=""label"">Lists</span><span class=""value""><a href=""/Lists/Detail/file%3AAwards"">Awards</a></span></p>", onList);
+        Assert.Matches(@"<p id=""book-lists""><span class=""label"">Lists</span><span class=""value""><a href=""/Books\?List=file%3AAwards"">Awards</a></span></p>", onList);
         Assert.DoesNotContain("id=\"book-lists\"", removed);
     }
 

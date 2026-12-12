@@ -53,7 +53,7 @@
         {
             <p id="book-lists"><span class="label">Lists</span><span class="value">@for (var i = 0; i < Model.Lists.Count; i++)
                 {
-                    <text>@(i > 0 ? ", " : "")<a asp-page="/Lists/Detail" asp-route-id="@Model.Lists[i].Id">@Model.Lists[i].Name</a></text>
+                    <text>@(i > 0 ? ", " : "")<a asp-page="/Books/Index" asp-route-List="@Model.Lists[i].Id">@Model.Lists[i].Name</a></text>
                 }</span></p>
         }
         @if (Model.ReadStatusOn)
