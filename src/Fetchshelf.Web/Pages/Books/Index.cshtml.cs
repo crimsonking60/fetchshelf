@@ -170,7 +170,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>The Series view's <see cref="ShowSingles"/>: series with one book are listed too; hidden otherwise.</summary>
     public const string ShowSingles = "show";
 
-    /// <summary>The Authors and Series views' <see cref="SortBySize"/>: the names with the most books first; A-Z otherwise.</summary>
+    /// <summary>The Authors, Narrators and Series views' <see cref="SortBySize"/>: the names with the most books first; A-Z otherwise.</summary>
     public const string SortBySize = "size";
 
     /// <summary>On the Series view, <see cref="ShowSingles"/> to list the series with one book as well.</summary>
@@ -178,7 +178,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     public string? Singles { get; set; }
 
     /// <summary>
-    /// For books, a <see cref="CatalogSort"/> order, or empty for the view's own; on the Authors and Series views,
+    /// For books, a <see cref="CatalogSort"/> order, or empty for the view's own; on the Authors, Narrators and Series views,
     /// <see cref="SortBySize"/> for the names with the most books first.
     /// </summary>
     [BindProperty(SupportsGet = true)]
@@ -668,7 +668,12 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         }
         else if (View == ViewNarrators)
         {
-            var narrators = query.Length > 0 ? catalog.FilterNarrators(query) : catalog.Narrators();
+            IEnumerable<CatalogGroup> narrators = query.Length > 0 ? catalog.FilterNarrators(query) : catalog.Narrators();
+            if (Sort == SortBySize)
+            {
+                narrators = narrators.OrderByDescending(group => group.BookCount); // stable: A-Z among the same number
+            }
+
             groups = narrators.Select(group => new BookGroupLink(group.Name, group.BookCount, RouteFor(nameof(Narrator), group.Name))).ToList();
         }
         else if (View == ViewSeries)

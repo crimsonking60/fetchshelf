@@ -205,6 +205,24 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
+    public async Task NarratorsView_SortsByNameOrMostBooks()
+    {
+        using var fixture = await LibraryAsync();
+        await SeedAsync(fixture, "dusk1", "Dusk 1", MediaType.Audiobook, ["Dusk 1.m4b"], narrators: ["Zoe Reader"]);
+        await SeedAsync(fixture, "dusk2", "Dusk 2", MediaType.Audiobook, ["Dusk 2.m4b"], narrators: ["Zoe Reader"]);
+        await SeedAsync(fixture, "tide", "Tide Songs", MediaType.Audiobook, ["Tide Songs.m4b"], narrators: ["Adam Voice"]);
+        var client = fixture.CreateClient();
+
+        var byName = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books?View=narrators"));
+        var bySize = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books?View=narrators&Sort=size"));
+
+        Assert.True(IndexOf(byName, "Adam Voice</a>") < IndexOf(byName, "Zoe Reader</a>"));
+        Assert.True(IndexOf(bySize, "Zoe Reader</a>") < IndexOf(bySize, "Adam Voice</a>")); // 2 books before 1
+        Assert.Contains("id=\"narrators-sort-size\"", byName);
+        Assert.Matches(@"id=""narrators-sort-name"" href=""/Books\?View=narrators[^""]*""", bySize);
+    }
+
+    [Fact]
     public async Task AuthorsAndSeries_ListTheirNames_AndLeadToTheirBooks()
     {
         using var fixture = await LibraryAsync();

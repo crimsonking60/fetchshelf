@@ -171,19 +171,21 @@
 }
 else if (Model.Groups is { } groups)
 {
-    @if (Model.View == Fetchshelf.Web.Pages.Books.IndexModel.ViewAuthors)
+    @if (Model.View is Fetchshelf.Web.Pages.Books.IndexModel.ViewAuthors or Fetchshelf.Web.Pages.Books.IndexModel.ViewNarrators)
     {
-        <p id="authors-options" class="toolbar">
+        @* "authors" or "narrators", for the ids. *@
+        var names = Model.View;
+        <p id="@(names)-options" class="toolbar">
             <span>Sort:
                 @if (Model.Sort == Fetchshelf.Web.Pages.Books.IndexModel.SortBySize)
                 {
-                    <a id="authors-sort-name" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Sort), string.Empty)">A-Z</a>
+                    <a id="@(names)-sort-name" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Sort), string.Empty)">A-Z</a>
                     <strong>Most books</strong>
                 }
                 else
                 {
                     <strong>A-Z</strong>
-                    <a id="authors-sort-size" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Sort), Fetchshelf.Web.Pages.Books.IndexModel.SortBySize)">Most books</a>
+                    <a id="@(names)-sort-size" asp-page="/Books/Index" asp-all-route-data="Model.ViewWith(nameof(Model.Sort), Fetchshelf.Web.Pages.Books.IndexModel.SortBySize)">Most books</a>
                 }
             </span>
         </p>
