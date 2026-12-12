@@ -223,6 +223,7 @@ internal static partial class ConfigValueValidator
             }
         }
 
+        CheckAtLeast("unsat_buffer", settings.Search.UnsatBuffer, 0, "[search]");
         if (settings.Search.WedgeOver is { } wedgeOver)
         {
             settings.Search.WedgeOverBytes = TryParseSize(wedgeOver)

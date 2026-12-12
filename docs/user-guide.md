@@ -1811,8 +1811,9 @@ Fetchshelf will not start a download that would break these limits.
 | `wedge_buffer` | `0` | Freeleech wedges. Fetchshelf never uses a wedge that would leave you with fewer than this many, so you always keep at least this many for your own use. This also applies to **Wedge download** on the Search page. |
 
 Each autograb with a `name`, each `[[hardcover_list]]`, `[[file_list]]` and `[[bookmarks_list]]`, `[follow]` and `[upgrade]` can override `unsat_buffer` and
-`wedge_buffer` for what it selects. The values are checked when a torrent is downloaded, not when it is queued, so after you change them and restart, they also
-apply to torrents already waiting on the **Queue** page.
+`wedge_buffer` for what it selects, and `[search]` can override `unsat_buffer` for downloads from the Search page, such as `unsat_buffer = 0` to let
+them use every slot while the jobs keep theirs. The values are checked when a torrent is downloaded, not when it is queued, so after you change them and restart,
+they also apply to torrents already waiting on the **Queue** page.
 
 How a run works out how much it may download:
 

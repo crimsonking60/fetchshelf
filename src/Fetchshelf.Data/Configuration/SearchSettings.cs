@@ -13,6 +13,12 @@ public sealed class SearchSettings
     /// </summary>
     public bool Covers { get; set; }
 
+    /// <summary>
+    /// `unsat_buffer`: overrides the top-level `unsat_buffer` for the Search page's downloads, as a block's does for what
+    /// it selects; unset, the top-level one applies.
+    /// </summary>
+    public int? UnsatBuffer { get; set; }
+
     /// <summary><see cref="WedgeOver"/> in bytes, read once when the configuration is loaded.</summary>
     [YamlIgnore]
     public long? WedgeOverBytes { get; set; }
