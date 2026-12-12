@@ -101,6 +101,7 @@ exclude_narrator_in_library_dir = false
 # Results bigger than this get the "Wedge download" button highlighted.
 wedge_over = "100 MiB"
 unsat_buffer = 2   # Search page downloads may use slots the jobs leave free
+wedge_buffer = 0   # and every wedge
 covers = false   # a cover in a result's details, from Hardcover, Open Library or Audnexus; never from MAM
 
 # =====================================================================================================

@@ -329,6 +329,7 @@ public sealed class ConfigValidationTests : IDisposable
     public void Load_SearchUnsatBuffer_IsRead()
     {
         Assert.Equal(0, Load("\n[search]\nunsat_buffer = 0\n").Search.UnsatBuffer);
+        Assert.Equal(1, Load("\n[search]\nwedge_buffer = 1\n").Search.WedgeBuffer);
         Assert.Null(Load("\n[search]\ncovers = true\n").Search.UnsatBuffer);
     }
 
@@ -336,6 +337,7 @@ public sealed class ConfigValidationTests : IDisposable
     public void Load_NegativeSearchUnsatBuffer_IsRejected()
     {
         Assert.Contains("must be 0 or more; got -1", Rejected("\n[search]\nunsat_buffer = -1\n"));
+        Assert.Contains("must be 0 or more; got -2", Rejected("\n[search]\nwedge_buffer = -2\n"));
     }
 
     [Fact]

@@ -19,6 +19,9 @@ public sealed class SearchSettings
     /// </summary>
     public int? UnsatBuffer { get; set; }
 
+    /// <summary>`wedge_buffer`: overrides the top-level `wedge_buffer` for the Search page's downloads, as <see cref="UnsatBuffer"/> does.</summary>
+    public int? WedgeBuffer { get; set; }
+
     /// <summary><see cref="WedgeOver"/> in bytes, read once when the configuration is loaded.</summary>
     [YamlIgnore]
     public long? WedgeOverBytes { get; set; }

@@ -153,6 +153,8 @@ public static class RunnerServices
             .Concat(lists.Select(list => new BlockBuffers(list.JobName, list.UnsatBuffer, list.WedgeBuffer)))
             .Concat(settings.Upgrade is { } upgrade ? [new BlockBuffers(JobNames.Upgrade, upgrade.UnsatBuffer, upgrade.WedgeBuffer)] : [])
             .Concat(settings.Follow is { } follow ? [new BlockBuffers(FollowRunner.GrabberPrefix, follow.UnsatBuffer, follow.WedgeBuffer, IsPrefix: true)] : [])
-            .Concat(settings.Search.UnsatBuffer is { } searchUnsat ? [new BlockBuffers(JobNames.ManualSearchGrabber, searchUnsat, null)] : [])
+            .Concat(settings.Search is { UnsatBuffer: not null } or { WedgeBuffer: not null }
+                ? [new BlockBuffers(JobNames.ManualSearchGrabber, settings.Search.UnsatBuffer, settings.Search.WedgeBuffer)]
+                : [])
             .ToList();
 }
