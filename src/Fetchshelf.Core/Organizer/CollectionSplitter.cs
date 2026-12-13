@@ -173,7 +173,8 @@ public static partial class CollectionSplitter
             {
                 seriesName = range.Name;
                 var leading = LeadingNumber(cleaned);
-                title = epub?.Title ?? leading?.Title ?? cleaned;
+                title = (epub?.Title is { } epubTitle ? WithoutSeriesNote(epubTitle, range.Name) : null)
+                    ?? leading?.Title ?? TitleAfterNumber(cleaned) ?? cleaned;
                 number = epub is { SeriesName: { } epubSeries, SeriesNumber: { } epubNumber } && SameName(epubSeries, range.Name) ? epubNumber
                     : leading?.Number ?? numbered[group]?.Number ?? FromList(listed, title);
             }
@@ -502,6 +503,13 @@ public static partial class CollectionSplitter
     /// </summary>
     private static string Clean(string name, IReadOnlyList<string> authors)
     {
+        // "Sarah J Maas - [Lantern 01] - Title": the series and number in brackets, after the author, are read as
+        // "Lantern 01 - Title"; a range, "[Lantern 0.1-0.5]", by its first number.
+        if (BracketedSeriesNumber().Match(name) is { Success: true } bracketed)
+        {
+            name = $"{bracketed.Groups["series"].Value} {bracketed.Groups["number"].Value} - {bracketed.Groups["title"].Value}";
+        }
+
         var underscored = !name.Contains(' ', StringComparison.Ordinal) && name.Contains('_', StringComparison.Ordinal);
         var cleaned = Spaces().Replace(TrailingBracketGroups().Replace(underscored ? name.Replace('_', ' ') : name, ""), " ").Trim();
         if (underscored && UnderscoredIssue().Match(cleaned) is { Success: true } issue)
@@ -559,6 +567,19 @@ public static partial class CollectionSplitter
         WordPattern().Matches(TextFolding.Fold(name).ToLowerInvariant()).Select(m => m.Value).Where(w => !MinorWords.Contains(w)).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>A name such as <c>04 - Mort</c>: its number and the title after it.</summary>
+    /// <summary>The title after a series and its number, as in <c>Lantern 01 - Title</c>; null for a name without one.</summary>
+    private static string? TitleAfterNumber(string name) =>
+        TitleAfterNumberPattern().Match(name) is { Success: true } m ? m.Groups["title"].Value.Trim() : null;
+
+    /// <summary>
+    /// An epub's title without a note of the series at its end, such as <c>Empire of Storms (Throne of Glass)</c> or
+    /// <c>(Throne of Glass, #5)</c>, when the note names <paramref name="series"/>; a subtitle in brackets stays.
+    /// </summary>
+    private static string WithoutSeriesNote(string title, string series) =>
+        SeriesNote().Match(title) is { Success: true } m && m.Index > 0 && SameName(m.Groups["series"].Value, series)
+            ? title[..m.Index].TrimEnd()
+            : title;
+
     private static (decimal Number, string Title)? LeadingNumber(string name) =>
         LeadingNumberPattern().Match(name) is { Success: true } m && Parse(m.Groups["number"].Value) is { } number
             ? (number, m.Groups["title"].Value.Trim())
@@ -634,6 +655,17 @@ public static partial class CollectionSplitter
 
     [GeneratedRegex(@"^(?<number>\d{1,4}(\.\d+)?)\s*[-.:)_]\s*(?<title>\S.*)$")]
     private static partial Regex LeadingNumberPattern();
+
+    // "Author - [Series 01] - Title", "[Series 0.1-0.5] - Title": the author before is optional, a range counts by its first number.
+    [GeneratedRegex(@"^(?:[^\[\]]+?\s+-\s+)?\[(?<series>[^\[\]]*?[^\[\]\s#])\s+#?(?<number>\d{1,4}(?:\.\d+)?)(?:\s*-\s*\d{1,4}(?:\.\d+)?)?\]\s*-\s*(?<title>\S.*)$")]
+    private static partial Regex BracketedSeriesNumber();
+
+    [GeneratedRegex(@"^(?<series>.*?[^.\s#])\s+#?(?<number>\d{1,4}(\.\d+)?)\s+-\s+(?<title>\S.*)$")]
+    private static partial Regex TitleAfterNumberPattern();
+
+    // A series note at a title's end: "(Throne of Glass)", "(Throne of Glass, #5)", "(Throne of Glass Book 5)".
+    [GeneratedRegex(@"\s*\((?<series>[^()]*?[^()\s,#])(?:,?\s*(?:#|book\s+)?\d{1,4}(?:\.\d+)?)?\)\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex SeriesNote();
 
     // A number after a marker (v, vol., volume, #): the series may then end with a digit, as in "Black White Vol 1 #01".
     // A year may follow it ("Shop Notes.Vol.13.1917").

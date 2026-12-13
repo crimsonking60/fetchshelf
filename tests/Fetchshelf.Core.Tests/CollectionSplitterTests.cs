@@ -125,6 +125,45 @@ public class CollectionSplitterTests
     }
 
     [Fact]
+    public void BooksNamedWithTheirSeriesAndNumberInBrackets_GetTheirNumbersAndTitles()
+    {
+        var series = Collection(seriesEntries: "0.5-3") with { Title = "Lantern Series", Authors = ["Ada Quill"], Series = [SeriesParser.Parse("Lantern", "0.5-3")] };
+
+        var books = CollectionSplitter.Split(
+            series,
+            Files(
+                "Lantern Series/Ada Quill - [Lantern 0.1-0.5] - The Ember Tales.epub",
+                "Lantern Series/Ada Quill - [Lantern 01] - Lantern.epub",
+                "Lantern Series/Ada Quill - [Lantern 02] - Saga of Dusk.epub",
+                "Lantern Series/Ada Quill - [Lantern 03] - Nightfall.epub"),
+            EbookTypes)!;
+
+        Assert.Equal(
+            [("The Ember Tales", "0.1"), ("Lantern", "1"), ("Saga of Dusk", "2"), ("Nightfall", "3")],
+            books.Select(b => (b.Metadata.Title, b.Metadata.Series[0].Entries[0].Display)));
+        Assert.All(books, b => Assert.Equal("Lantern", b.Metadata.Series[0].Name));
+    }
+
+    [Theory]
+    [InlineData("Saga of Dusk (Lantern)", "Saga of Dusk")]
+    [InlineData("Saga of Dusk (Lantern, #2)", "Saga of Dusk")]
+    [InlineData("Saga of Dusk (Lantern Book 2)", "Saga of Dusk")]
+    [InlineData("Saga of Dusk (A Tale of Tide Songs)", "Saga of Dusk (A Tale of Tide Songs)")]
+    public void AnEpubTitleWithANoteOfTheSeries_LosesTheNote(string epubTitle, string expected)
+    {
+        var series = Collection(seriesEntries: "1-3") with { Title = "Lantern Series", Authors = ["Ada Quill"], Series = [SeriesParser.Parse("Lantern", "1-3")] };
+
+        var books = CollectionSplitter.Split(
+            series,
+            Files("Lantern Series/Ada Quill - [Lantern 01] - Lantern.epub", "Lantern Series/Ada Quill - [Lantern 02] - Saga of Dusk.epub"),
+            EbookTypes,
+            path => path.Contains("Dusk", StringComparison.Ordinal) ? new EpubInfo(epubTitle, null, null, null, null) : null)!;
+
+        Assert.Equal(expected, books[1].Metadata.Title);
+        Assert.Equal("2", books[1].Metadata.Series[0].Entries[0].Display);
+    }
+
+    [Fact]
     public void VolumesOfARange_GetTheirNumbersFromTheirNames()
     {
         const string Folder = "Reincarnated Into a Game as the Hero's Friend - Running the Kingdom Behind the Scenes v01 - v02";
