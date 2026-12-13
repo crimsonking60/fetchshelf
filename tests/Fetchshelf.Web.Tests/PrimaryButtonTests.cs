@@ -18,7 +18,6 @@ public partial class PrimaryButtonTests
     [InlineData("/search", "Search")]
     [InlineData("/torrents", "Search")]
     [InlineData("/series", "Search")]
-    [InlineData("/jobs/history", "Filter")]
     [InlineData("/librarycheck", "Run the check")]
     public async Task Get_Page_HasOnePrimaryButton_ForItsMainAction(string url, string label)
     {

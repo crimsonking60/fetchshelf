@@ -53,14 +53,13 @@
 @if (Model.HasAnyRows)
 {
     <form method="get" class="toolbar">
-        <select name="Stage" aria-label="Job">
+        <select name="Stage" aria-label="Job" onchange="this.form.requestSubmit()">
             <option value="">All jobs</option>
             @foreach (var stage in Enum.GetValues<Fetchshelf.Data.Entities.ErrorStage>())
             {
                 <option value="@stage" selected="@(Model.Stage == stage)">@ErroredTorrentViewModel.JobName(stage)</option>
             }
         </select>
-        <button type="submit" class="primary">Filter</button>
     </form>
 }
 

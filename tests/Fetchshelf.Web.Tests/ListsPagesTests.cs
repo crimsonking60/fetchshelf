@@ -210,6 +210,7 @@ public class ListsPagesTests
         var client = fixture.CreateNoRedirectClient();
         var url = $"/Lists/Detail/{Uri.EscapeDataString(ListId)}";
         var html = await client.GetStringAsync($"{url}?Show=any");
+        Assert.DoesNotContain(">Filter</button>", html); // Show and the box filter at once
         var token = System.Text.RegularExpressions.Regex.Match(html, @"name=""__RequestVerificationToken"" type=""hidden"" value=""([^""]+)""").Groups[1].Value;
         var form = new Dictionary<string, string> { ["externalId"] = "1", ["__RequestVerificationToken"] = token };
 
