@@ -1611,7 +1611,7 @@ a browser uses to reach Fetchshelf isn't known to the server. `FETCHSHELF_CONF_w
 | `job_failing` | A job's run fails after a run that didn't fail. | "Job Link failed: the connection to qBittorrent failed." |
 | `job_recovered` | A job's run succeeds, or finishes with errors, after failed ones. | "Job Link works again, after 6 failed runs since 08:30 UTC." |
 | `job_errors` | A run finishes with errors after a run that finished without them. Runs that were cancelled, or that Fetchshelf stopped during, don't count. | "Link: 3 torrents linked; 2 could not be linked; see the Errors page" |
-| `grabbed` | A torrent is sent to qBittorrent. | "Grabbed The Way of Kings by Brandon Sanderson (Autograb Freeleech, freeleech)." |
+| `grabbed` | A torrent is sent to qBittorrent. | "Grabbed The Way of Kings by Brandon Sanderson (A) (Autograb Freeleech, freeleech)." (A) is an audiobook, (E) an ebook. |
 | `linked` | A torrent is linked into a library. | "Linked The Way of Kings by Brandon Sanderson into Audiobooks." |
 | `removed_from_mam` | [`mark_removed`](#mark_removed) finds that MAM no longer has a stored torrent. | "MAM no longer has The Way of Kings by Brandon Sanderson." |
 | `hit_and_run` | MAM counts more hit-and-runs ("Not Seeding - H&R - Not Yet Satisfied") than the last count seen. | "MAM counts 1 hit-and-run (Not Seeding - H&R - Not Yet Satisfied). Seed it again to avoid a penalty." |
@@ -1627,7 +1627,8 @@ a browser uses to reach Fetchshelf isn't known to the server. `FETCHSHELF_CONF_w
   that wants `mam_refused` gets that message and not a `job_failing` for each job it stopped; a block that
   doesn't want it still gets the `job_failing` messages. The same goes for a 429 and `rate_limited`.
 - **Grabs and links are merged.** Those within 30 seconds of each other are sent as one message, "Grabbed 4
-  torrents: A, B, C and 1 more.", so a Hardcover list run that selects 20 books sends one message, not 20. A
+  torrents: A, B, C and 1 more.", so a Hardcover list run that selects 20 books sends one message, not 20. A book
+  grabbed in both formats is named once, with both: "Grabbed 2 torrents: Shout by Laurie Halse Anderson (AE)." A
   burst that never pauses is sent after 5 minutes at the latest. Such a message links to the **Events** page,
   and in the `json` format its `fields.items` hold each torrent's own fields.
 - **`hit_and_run`** compares each account read with the last count seen, which is kept in the database, so
