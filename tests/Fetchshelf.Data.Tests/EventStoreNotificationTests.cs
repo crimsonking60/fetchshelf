@@ -75,10 +75,11 @@ public sealed class EventStoreNotificationTests : IDisposable
 
         var notification = Assert.Single(sink.Published);
         Assert.Equal(NotificationEvent.Grabbed, notification.Event);
-        Assert.Equal("Grabbed Book 7 by Brandon Sanderson (Autograb Freeleech, freeleech).", notification.Message);
+        Assert.Equal("Grabbed Book 7 by Brandon Sanderson (A) (Autograb Freeleech, freeleech).", notification.Message);
         Assert.Equal(("/torrents/hash1", "Book 7 by Brandon Sanderson", At), (notification.LinkPath, notification.Item, notification.Time));
         Assert.Equal(7L, notification.Fields!["mam_id"]);
         Assert.Equal("Autograb Freeleech", notification.Fields["grabber"]);
+        Assert.Equal(("A", "Grabbed Book 7 (A)"), (notification.Fields["format"], notification.Title));
     }
 
     [Fact]
@@ -176,7 +177,7 @@ public sealed class EventStoreNotificationTests : IDisposable
         // As the Download job does: the torrent is added to the context, and saved along with the event.
         await new EventStore(context, sink).AppendAsync(new EventEntity { OccurredAt = At, TorrentId = "hash9", MamId = 9, Kind = EventKind.Grabbed });
 
-        Assert.Equal("Grabbed Fresh Book by Brandon Sanderson.", Assert.Single(sink.Published).Message);
+        Assert.Equal("Grabbed Fresh Book by Brandon Sanderson (A).", Assert.Single(sink.Published).Message);
     }
 
     [Fact]

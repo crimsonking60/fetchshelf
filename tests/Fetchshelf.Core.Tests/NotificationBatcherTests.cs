@@ -52,6 +52,26 @@ public class NotificationBatcherTests
         Assert.Equal("/torrents/x", second.LinkPath);
     }
 
+    private static Notification GrabbedAs(string item, string? format) => new(
+        NotificationEvent.Grabbed, $"Grabbed {item}", $"Grabbed {item}.", T0,
+        new Dictionary<string, object?> { [NotificationBatcher.FormatField] = format }, "/torrents/x", Item: item);
+
+    [Fact]
+    public void Merge_ABookGrabbedInBothFormats_IsNamedOnceWithBothLetters()
+    {
+        var message = NotificationBatcher.Merge(
+        [
+            GrabbedAs("Shout by Laurie Halse Anderson", "E"),
+            GrabbedAs("Dune by Frank Herbert", "A"),
+            GrabbedAs("Shout by Laurie Halse Anderson", "A"),
+            GrabbedAs("Torrent 9", null),
+        ]);
+
+        Assert.Equal("Grabbed 4 torrents: Shout by Laurie Halse Anderson (AE), Dune by Frank Herbert (A) and Torrent 9.", message.Message);
+        Assert.Equal(4, message.Fields!["count"]);
+        Assert.Equal(4, ((IReadOnlyList<IReadOnlyDictionary<string, object?>>)message.Fields["items"]!).Count);
+    }
+
     [Fact]
     public void GrabsAndLinks_AreMergedSeparately()
     {

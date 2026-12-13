@@ -85,6 +85,12 @@ public sealed class NotificationBatcher
         return quiet < held ? quiet : held;
     }
 
+    /// <summary>
+    /// A grab's field with its format's letter, "A" or "E", shown after its name. In a merged message the formats of one
+    /// book grabbed in both are shown together: "Shout by Laurie Halse Anderson (AE)".
+    /// </summary>
+    public const string FormatField = "format";
+
     /// <summary>One notification for a burst: the notification itself when it is alone, else a message that names the first few.</summary>
     public static Notification Merge(IReadOnlyList<Notification> burst)
     {
@@ -94,7 +100,7 @@ public sealed class NotificationBatcher
             return first;
         }
 
-        var names = burst.Select(n => n.Item ?? n.Title).ToList();
+        var names = first.Event == NotificationEvent.Grabbed ? GrabNames(burst) : burst.Select(n => n.Item ?? n.Title).ToList();
         var heading = first.Event switch
         {
             NotificationEvent.Grabbed => $"Grabbed {burst.Count} torrents",
@@ -116,6 +122,32 @@ public sealed class NotificationBatcher
             new Dictionary<string, object?> { ["count"] = burst.Count, ["names"] = names, ["items"] = items },
             // No one torrent's page: the Events page, or for seeding the Torrents page filtered, lists them all.
             first.Event == NotificationEvent.UnsatisfiedNotSeeding ? "/Torrents?Seeding=NotSeedingUnsatisfied" : $"/Events?Type={first.Event}");
+    }
+
+    /// <summary>
+    /// The grabbed torrents' names with their formats, in the order grabbed: a book grabbed in both formats once, as
+    /// "Name (AE)"; a name without a format as it is.
+    /// </summary>
+    private static List<string> GrabNames(IReadOnlyList<Notification> burst)
+    {
+        var formats = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        var order = new List<string>();
+        foreach (var notification in burst)
+        {
+            var name = notification.Item ?? notification.Title;
+            if (!formats.TryGetValue(name, out var letters))
+            {
+                formats[name] = letters = new SortedSet<string>(StringComparer.Ordinal);
+                order.Add(name);
+            }
+
+            if (notification.Fields?.GetValueOrDefault(FormatField) is string letter)
+            {
+                letters.Add(letter);
+            }
+        }
+
+        return order.Select(name => formats[name].Count == 0 ? name : $"{name} ({string.Concat(formats[name])})").ToList();
     }
 
     /// <summary>"A and B", "A, B and C" or, past <see cref="NamesShown"/>, "A, B, C and 2 more".</summary>

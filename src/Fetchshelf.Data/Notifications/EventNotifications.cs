@@ -28,12 +28,15 @@ public static class EventNotifications
         {
             case EventKind.Grabbed:
                 var how = string.Join(", ", new[] { @event.GrabberName, DescribeCost(@event.Cost, @event.WedgeUsed) }.Where(part => !string.IsNullOrEmpty(part)));
+                var format = metadata is null ? null : FormatLetter(metadata.MediaType);
+                var tag = format is null ? "" : $" ({format})";
                 fields["grabber"] = @event.GrabberName;
                 fields["cost"] = @event.Cost;
                 fields["wedge_used"] = @event.WedgeUsed;
+                fields[NotificationBatcher.FormatField] = format;
                 return new Notification(
-                    NotificationEvent.Grabbed, $"Grabbed {metadata?.Title ?? name}",
-                    how.Length == 0 ? $"Grabbed {name}." : $"Grabbed {name} ({how}).",
+                    NotificationEvent.Grabbed, $"Grabbed {metadata?.Title ?? name}{tag}",
+                    how.Length == 0 ? $"Grabbed {name}{tag}." : $"Grabbed {name}{tag} ({how}).",
                     @event.OccurredAt, fields, link, Item: name);
             case EventKind.Linked:
                 var library = @event.LinkerName ?? @event.LibraryPath;
@@ -81,6 +84,14 @@ public static class EventNotifications
         Enum.TryParse<BonusPurchaseKind>(spend, out var kind)
             ? new BonusPurchase(kind, uploadGb ?? 0).Description
             : spend ?? "something";
+
+    /// <summary>"A" for an audiobook, "E" for an ebook (comics and manga too), null for another type.</summary>
+    public static string? FormatLetter(MediaType mediaType) => FilterMainTypeMapper.FromMediaType(mediaType) switch
+    {
+        FilterMainType.Audio => "A",
+        FilterMainType.Ebook => "E",
+        _ => null,
+    };
 
     /// <summary>The cost as a reader knows it: "freeleech", "VIP", "wedge used". Null for a cost not recorded.</summary>
     public static string? DescribeCost(string? cost, bool? wedgeUsed) => cost switch
