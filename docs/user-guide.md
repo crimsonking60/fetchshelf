@@ -884,11 +884,12 @@ Below them, where books are shown, a line of choices that apply as soon as one i
 - **Main category**, with [`genres = true`](#sorting-books-by-genre): only fiction, nonfiction or neither.
 - **Media type**, by MAM's names: Audiobook, Ebook, Comic Book / Graphic Novel, Manga, Periodical Ebook and so on. A
   book is of its torrent's media type, so an audiobook with a companion PDF is an audiobook.
+- **Language**, A-Z by name, only when the books shown are in more than one language (or one is chosen).
 - **Genre**, with `genres = true`: only the books of one of MAM's genres, or of none.
 - **Read or not**, with [`read_status = true`](#marking-books-as-read): only the books marked as read, or only the
   others.
 
-**Main category**, **Media type** and **Genre** each offer only what the books shown have, given the other choices and the filter box below, so no choice
+**Main category**, **Media type**, **Language** and **Genre** each offer only what the books shown have, given the other choices and the filter box below, so no choice
 finds nothing; the one in use stays offered.
 
 The box below filters as soon as typing pauses. Where books are shown it keeps those with every word typed in their

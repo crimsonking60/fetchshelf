@@ -44,7 +44,7 @@ public sealed class BooksPageTests : IDisposable
     private async Task SeedAsync(
         FetchshelfWebAppFixture fixture, string hash, string title, MediaType mediaType, string[] files, string author = "Ann Leckie",
         Series? series = null, string? absId = null, DateTimeOffset? createdAt = null, string? description = null, string[]? narrators = null,
-        string[]? authors = null)
+        string[]? authors = null, Language language = Language.English)
     {
         var library = mediaType == MediaType.Audiobook ? Audiobooks : Ebooks;
         var folder = Path.Combine(library, author, title);
@@ -63,6 +63,7 @@ public sealed class BooksPageTests : IDisposable
             Series = series is null ? [] : [series],
             Description = description,
             Narrators = narrators ?? [],
+            Language = language,
         };
         using var scope = fixture.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
@@ -143,6 +144,37 @@ public sealed class BooksPageTests : IDisposable
         Assert.DoesNotContain("Lantern Comics 1", ebooks);
         Assert.Contains("Lantern Comics 1", comics);
         Assert.DoesNotContain("Ancillary Justice", comics);
+    }
+
+    [Fact]
+    public async Task TheLanguageFilter_IsOfferedOnlyWhenTheBooksShownAreInMoreThanOneLanguage_AndNarrowsThem()
+    {
+        using var fixture = await LibraryAsync();
+        await SeedAsync(fixture, "saga", "Lantern Saga", MediaType.Ebook, ["Lantern Saga.epub"], author: "Ada Quill", language: Language.Danish);
+        var client = fixture.CreateClient();
+
+        var all = await client.GetStringAsync("/books");
+        var danish = await client.GetStringAsync("/books?Language=Danish");
+        var audiobooks = await client.GetStringAsync("/books?MediaType=Audiobook");
+        var herbert = await client.GetStringAsync("/books?Author=Frank%20Herbert");
+
+        // The languages of the books shown, A-Z by name.
+        var filter = all[IndexOf(all, "name=\"Language\"")..];
+        filter = filter[..IndexOf(filter, "</select>")];
+        Assert.Equal(
+            ["All languages", "Danish", "English"],
+            System.Text.RegularExpressions.Regex.Matches(filter, "<option[^>]*>([^<]+)</option>").Select(m => m.Groups[1].Value));
+        Assert.Contains("<option value=\"Danish\" selected=\"selected\">Danish</option>", danish);
+        Assert.Contains("Lantern Saga", danish);
+        Assert.DoesNotContain("Dune", danish);
+        Assert.DoesNotContain("Ancillary Justice", danish);
+        // The Danish book is an ebook: the audiobooks are all English, and so is one author's shelf.
+        Assert.DoesNotContain("name=\"Language\"", audiobooks);
+        Assert.DoesNotContain("name=\"Language\"", herbert);
+        // A chosen language stays offered, so it can be undone, even when only its books are left.
+        var danishAudiobooks = await client.GetStringAsync("/books?Language=Danish&MediaType=Audiobook");
+        Assert.Contains("<option value=\"Danish\" selected=\"selected\">Danish</option>", danishAudiobooks);
+        Assert.Contains("Language=Danish", await client.GetStringAsync("/books?Language=Danish&PageSize=1"));
     }
 
     [Theory]

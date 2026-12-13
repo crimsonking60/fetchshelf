@@ -134,6 +134,22 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>The media types the library has, in MAM's order, with their labels: the media type filter's choices.</summary>
     public IReadOnlyList<(string Value, string Label)> MediaTypeOptions { get; private set; } = [];
 
+    /// <summary>A language by its name (<c>English</c>), or empty for every language.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Language { get; set; }
+
+    /// <summary>The languages of the books the other choices show, with the one in use; offered only when there are two or more.</summary>
+    public IReadOnlyList<(string Value, string Label)> LanguageOptions { get; private set; } = [];
+
+    /// <summary>Whether the Language choice is shown: the books shown are in more than one language, or one is chosen.</summary>
+    public bool ShowsLanguageChoice => LanguageOptions.Count > 1 || ChosenLanguage is not null;
+
+    /// <summary>The language chosen, or null for every language (and for a name that isn't one).</summary>
+    public Fetchshelf.Core.Metadata.Language? ChosenLanguage =>
+        Enum.TryParse<Fetchshelf.Core.Metadata.Language>(Language, ignoreCase: true, out var language) && Enum.IsDefined(language) && !int.TryParse(Language, out _)
+            ? language
+            : null;
+
     /// <summary>A genre by MAM's id, or <see cref="GenreFilters.NoGenre"/>. Used only with `genres = true`.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Genre { get; set; }
@@ -372,6 +388,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
             [nameof(Sort)] = Sort ?? string.Empty,
             [nameof(Dir)] = ShowsBooks ? Dir ?? string.Empty : string.Empty,
             [nameof(MediaType)] = ShowsBooks ? MediaType ?? string.Empty : string.Empty,
+            [nameof(Language)] = ShowsBooks ? Language ?? string.Empty : string.Empty,
             [nameof(Genre)] = ShowsBooks && GenresOn ? Genre ?? string.Empty : string.Empty,
             [nameof(Fiction)] = ShowsBooks && GenresOn ? Fiction ?? string.Empty : string.Empty,
             [nameof(Read)] = ShowsBooks && ReadStatusOn ? Read ?? string.Empty : string.Empty,
@@ -634,27 +651,35 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         // choice in use stays offered.
         var chosen = ChosenMediaType;
         bool MediaTypeMatches(CatalogBook book) => chosen is null || book.MediaType == chosen;
+        var chosenLanguage = ChosenLanguage;
+        bool LanguageMatches(CatalogBook book) => chosenLanguage is null || book.Language == chosenLanguage;
         bool FictionMatches(CatalogBook book) => !GenresOn || GenreFilters.Matches(book.GenreCategories, book.FictionCategory, null, Fiction);
         bool GenreMatches(CatalogBook book) => !GenresOn || GenreFilters.Matches(book.GenreCategories, book.FictionCategory, Genre, null);
         var read = ReadStatusOn ? await readStatusStore.ReadAsync(cancellationToken) : null;
         bool ReadMatches(CatalogBook book) => read is null || Read is not (ReadOnly or UnreadOnly) || read.Contains(book.Id) == (Read == ReadOnly);
         books = books.Where(ReadMatches).ToList();
-        MediaTypeOptions = books.Where(book => FictionMatches(book) && GenreMatches(book)).Select(book => book.MediaType)
+        MediaTypeOptions = books.Where(book => LanguageMatches(book) && FictionMatches(book) && GenreMatches(book)).Select(book => book.MediaType)
             .Concat(chosen is { } inUse ? [inUse] : [])
             .Distinct().Order()
             .Select(mediaType => (mediaType.ToString(), MediaTypeLabels.Of(mediaType))).ToList();
+        LanguageOptions = books.Where(book => MediaTypeMatches(book) && FictionMatches(book) && GenreMatches(book)).Select(book => book.Language)
+            .Concat(chosenLanguage is { } languageInUse ? [languageInUse] : [])
+            .Distinct()
+            .Select(language => (language.ToString(), Fetchshelf.Core.Metadata.LanguageNameResolver.DisplayName(language)))
+            .OrderBy(option => option.Item2, StringComparer.Create(CultureInfo.InvariantCulture, ignoreCase: true))
+            .ToList();
         if (GenresOn)
         {
             FictionOptions = GenreFilters.PresentFictionChoices(
-                books.Where(book => MediaTypeMatches(book) && GenreMatches(book)).Select(book => book.FictionCategory), Fiction);
-            var forGenres = books.Where(book => MediaTypeMatches(book) && FictionMatches(book)).ToList();
+                books.Where(book => MediaTypeMatches(book) && LanguageMatches(book) && GenreMatches(book)).Select(book => book.FictionCategory), Fiction);
+            var forGenres = books.Where(book => MediaTypeMatches(book) && LanguageMatches(book) && FictionMatches(book)).ToList();
             GenreOptions = GenreFilters.Options(
                 forGenres.SelectMany(book => book.GenreCategories).Distinct(), Genre, noGenre: forGenres.Any(book => book.GenreCategories.Count == 0));
         }
 
         var libraryNames = all.Libraries.ToDictionary(library => library.Index, library => library.Name);
         books = CatalogSort.Apply(
-            books.Where(book => MediaTypeMatches(book) && FictionMatches(book) && GenreMatches(book)).ToList(), Sort, SortDescending, Series,
+            books.Where(book => MediaTypeMatches(book) && LanguageMatches(book) && FictionMatches(book) && GenreMatches(book)).ToList(), Sort, SortDescending, Series,
             index => libraryNames.GetValueOrDefault(index, string.Empty));
         _allShown = books;
         TotalCount = books.Count;
