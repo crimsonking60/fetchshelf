@@ -2193,9 +2193,12 @@ Whether a collection is split is decided, first that applies:
 
   The Library check's **Collection not split** doesn't log these.
 - **Each book's details.** The collection's authors, language, category and tags; the book's own title, series number,
-  ISBN and description from its epub when it has them, else its title from its folder or file name (trailing groups in
+  ISBN and description from its epub when it has them (a note of the series at the end of the epub's title, such as
+  `(Lantern, #2)`, left out), else its title from its folder or file name (trailing groups in
   brackets, such as a Calibre id `(1019)`, a year `(2014)` or release tags `(Digital)`, and a trailing ` - author` left
-  out, though a part of a story such as `(Part 2)` stays), and its number from a leading number in the name (`04 - Mort`), a
+  out, though a part of a story such as `(Part 2)` stays), and its number from a leading number in the name (`04 - Mort`),
+  the series and number in brackets after the author (`Ada Quill - [Lantern 02] - Saga of Dusk`, a range such as
+  `[Lantern 0.1-0.5]` by its first number), a
   number at its end (`Berserk v07`, `Vol. 7`, `Volume 7`, `#7`), a magazine's month and year (`Popular Mechanics
   10 1927` is #1927.10, so its issues sort by date), or a numbered list in MAM's description, which also
   matches a title cut short there. Names with underscores for spaces are read as spaced ones. A folder that names a
