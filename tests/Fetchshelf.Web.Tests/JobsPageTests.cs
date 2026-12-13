@@ -552,6 +552,9 @@ public partial class JobsPageTests
         Assert.Contains("qBittorrent unreachable", html);
         Assert.Contains(JobRegistry.CancelledSummary, html);
         Assert.Contains(JobRegistry.InterruptedSummary, html);
+        // Ticking or unticking the box filters at once: there is no Filter button.
+        Assert.Contains("name=\"Unsuccessful\" value=\"true\" checked=\"checked\" onchange=\"this.form.requestSubmit()\"", html);
+        Assert.DoesNotContain(">Filter</button>", html);
     }
 
     [Fact]

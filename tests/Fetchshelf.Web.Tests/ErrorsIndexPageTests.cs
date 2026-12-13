@@ -47,6 +47,9 @@ public partial class ErrorsIndexPageTests
         Assert.Contains("Download", html);
         Assert.Contains("stale", html);
         Assert.Contains("MAM id 1", html);
+        // Choosing a job filters at once: there is no Filter button.
+        Assert.Contains("<select name=\"Stage\" aria-label=\"Job\" onchange=\"this.form.requestSubmit()\">", html);
+        Assert.DoesNotContain(">Filter</button>", html);
     }
 
     [Fact]

@@ -2930,8 +2930,8 @@ kind of optional job you have not configured, such as *Hardcover list is not con
 
 Selecting a job's name opens its **history**: its runs, newest first, 50 to a page, each with when it
 started, how long it took, what started it (*Schedule*, *Startup*, *Manual*, *Dry run* or *Another job*), its result and
-its summary. Hover over a summary for its numbers. **Only runs that didn't succeed** leaves out the
-successful ones. The newest 200 runs of each job are kept. The Upgrade and Follow jobs' histories start with
+its summary. Hover over a summary for its numbers. Ticking **Only runs that didn't succeed** leaves out the
+successful ones at once. The newest 200 runs of each job are kept. The Upgrade and Follow jobs' histories start with
 **Coming up**: what the next run searches, what comes due later and by when it should all be searched, and what was
 searched last.
 
