@@ -8,7 +8,7 @@ namespace Fetchshelf.Clients.Hardcover;
 
 /// <summary>
 /// Typed client for Hardcover's GraphQL API. It only reads: the token's user, the books with a reading status,
-/// and the books on one of the user's lists or another user's list. Variables travel in the request body, never inside the query text.
+/// the books on one of the user's lists or another user's list, and the authors and series the user follows. Variables travel in the request body, never inside the query text.
 /// </summary>
 public sealed class HardcoverClient
 {
@@ -42,6 +42,21 @@ public sealed class HardcoverClient
         """;
 
     private const string MeQuery = "query Me { me { id username } }";
+
+    private const string FollowedQuery = """
+        query Followed($userId: bigint!, $limit: Int!, $offset: Int!) {
+          follows(
+            where: {user_id: {_eq: $userId}, followable_type: {_in: ["Author", "Series"]}}
+            order_by: {id: asc}
+            limit: $limit
+            offset: $offset
+          ) {
+            followable_type
+            author { id name }
+            series { id name }
+          }
+        }
+        """;
 
     private const string BooksWithStatusQuery = $$$"""
         query BooksWithStatus($userId: Int!, $statusId: Int!, $limit: Int!, $offset: Int!) {
@@ -137,6 +152,41 @@ public sealed class HardcoverClient
         }
 
         return new HardcoverUser(found.GetProperty("id").GetInt64(), found.GetProperty("username").GetString() ?? string.Empty);
+    }
+
+    /// <summary>
+    /// The authors and series the user follows on Hardcover, in the order they were followed. A follow of one deleted
+    /// on Hardcover (no author or series to it) is left out.
+    /// </summary>
+    public async Task<IReadOnlyList<HardcoverFollow>> GetFollowedAsync(long userId, CancellationToken cancellationToken = default)
+    {
+        var follows = new List<HardcoverFollow>();
+        for (var offset = 0; ; offset += PageSize)
+        {
+            var data = await QueryAsync(FollowedQuery, new { userId, limit = PageSize, offset }, cancellationToken);
+            var rows = 0;
+            foreach (var row in data.GetProperty("follows").EnumerateArray())
+            {
+                rows++;
+                var (kind, property) = row.GetProperty("followable_type").GetString() switch
+                {
+                    "Author" => (HardcoverFollowKind.Author, "author"),
+                    "Series" => (HardcoverFollowKind.Series, "series"),
+                    _ => ((HardcoverFollowKind?)null, string.Empty),
+                };
+                if (kind is { } found
+                    && row.TryGetProperty(property, out var followed) && followed.ValueKind == JsonValueKind.Object
+                    && followed.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } text)
+                {
+                    follows.Add(new HardcoverFollow(found, followed.GetProperty("id").GetInt64(), text.Trim()));
+                }
+            }
+
+            if (rows < PageSize)
+            {
+                return follows;
+            }
+        }
     }
 
     /// <summary>Every book the user has given this reading status, oldest first.</summary>

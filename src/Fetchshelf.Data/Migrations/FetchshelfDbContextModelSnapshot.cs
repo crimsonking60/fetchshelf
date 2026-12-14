@@ -318,6 +318,9 @@ namespace Fetchshelf.Data.Migrations
                     b.Property<DateTimeOffset?>("FullySearchedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("HardcoverId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Kind")
                         .HasColumnType("INTEGER");
 
@@ -332,6 +335,9 @@ namespace Fetchshelf.Data.Migrations
 
                     b.Property<string>("NameKey")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("NothingOnMamAt")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Source")
@@ -823,17 +829,20 @@ namespace Fetchshelf.Data.Migrations
                     b.ToTable("ShelfItems");
                 });
 
-            modelBuilder.Entity("Fetchshelf.Data.Entities.StoppedSeriesEntity", b =>
+            modelBuilder.Entity("Fetchshelf.Data.Entities.StoppedFollowEntity", b =>
                 {
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("NameKey")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("StoppedAt")
                         .HasColumnType("TEXT");
 
-                    b.HasKey("NameKey");
+                    b.HasKey("Kind", "NameKey");
 
-                    b.ToTable("StoppedSeries", (string)null);
+                    b.ToTable("StoppedFollows", (string)null);
                 });
 
             modelBuilder.Entity("Fetchshelf.Data.Entities.TorrentEntity", b =>

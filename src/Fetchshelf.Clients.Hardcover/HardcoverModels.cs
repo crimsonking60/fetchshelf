@@ -3,6 +3,16 @@ namespace Fetchshelf.Clients.Hardcover;
 /// <summary>The Hardcover user a token belongs to.</summary>
 public sealed record HardcoverUser(long Id, string Username);
 
+/// <summary>What a Hardcover follow is of.</summary>
+public enum HardcoverFollowKind
+{
+    Author,
+    Series,
+}
+
+/// <summary>An author or series the user follows on Hardcover: its Hardcover id and name.</summary>
+public sealed record HardcoverFollow(HardcoverFollowKind Kind, long Id, string Name);
+
 /// <summary>A book's place in one of its series; the position is null for unnumbered entries.</summary>
 public sealed record HardcoverSeriesEntry(string Name, double? Position);
 

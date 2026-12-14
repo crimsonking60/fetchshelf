@@ -12,11 +12,28 @@
     @* What the buttons change, refreshed in place after one (InPlaceFormTagHelper); the dialog stays outside, as its script must run once. *@
     <div id="in-place">
     <h2>@follow.DisplayName</h2>
-    <p id="follow-mode" class="muted">@kind, @IndexModel.ModeLabel(follow.Mode).@(follow.Formats != FollowFormats.Both ? $" {IndexModel.FormatsLabel(follow.Formats)}." : "")@(follow.Source == FollowSource.Audiobookshelf ? " Followed from Audiobookshelf." : "")
+    <p id="follow-mode" class="muted">@kind, @IndexModel.ModeLabel(follow.Mode).@(follow.Formats != FollowFormats.Both ? $" {IndexModel.FormatsLabel(follow.Formats)}." : "")@(follow.Source switch { FollowSource.Audiobookshelf => " Followed from Audiobookshelf.", FollowSource.Hardcover => " Followed from Hardcover.", _ => "" })
         <a asp-page="/Torrents/Index" asp-route-Series="@(follow.Kind == FollowKind.Series ? follow.NameKey : null)"
            asp-route-Author="@(follow.Kind == FollowKind.Author ? follow.NameKey : null)"
            asp-route-CollectionBooks="@Pages.Torrents.IndexModel.ShowCollectionBooks">In Torrents</a>
         - <a asp-page="/Following/Index">All followed</a></p>
+
+    @if (follow.NothingOnMamAt is { } nothingAt)
+    {
+        @* The name may be written otherwise on MAM: a pen name, a series named differently, a transliteration. *@
+        <p id="follow-nothing" class="notice">
+            The search on <local-time value="nothingAt" /> read every page and found nothing on MAM under this name. MAM may
+            write it otherwise.
+            @if (follow.Source == FollowSource.Hardcover)
+            {
+                <text>As it comes from Hardcover, a <code>[[follow.hardcover_name]]</code> block in config.toml can name it as MAM has it.</text>
+            }
+            else
+            {
+                <text>Following the name as MAM writes it finds its books.</text>
+            }
+        </p>
+    }
 
     @if (Model.Message is { } message)
     {

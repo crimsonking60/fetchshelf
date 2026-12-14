@@ -375,11 +375,22 @@ dry_run = false
 audiobookshelf_series = "follow"       # "off" (default), "follow" or "auto": follow every series in
                                        # Audiobookshelf in that mode; needs [audiobookshelf]
 audiobookshelf_libraries = ["Audiobooks"] # Audiobookshelf libraries whose series are followed; empty = every book library
+hardcover_authors = "follow"           # "off" (default), "follow" or "auto": follow every author followed on
+hardcover_series = "auto"              # Hardcover, and every series; needs [hardcover]
 
 # One or more grab blocks, tried in order, as for [[hardcover_list]].
 [[follow.grab]]
 cost = "free"
 categories = { audio = true, ebook = false }
+
+# Optional: a Hardcover author or series followed under another name on MAM, when the names differ.
+[[follow.hardcover_name]]
+author = "A. Quill"      # as Hardcover has it (or series = "...")
+mam = "Ada Quill"        # as MAM has it; "" leaves it out
+
+[[follow.hardcover_name]]
+series = "The Lantern Cycle"
+mam = "Lantern"
 
 # =====================================================================================================
 # [upgrade]: optional. Searches MAM for better formats of books in the library (an m4b for an mp3 copy,

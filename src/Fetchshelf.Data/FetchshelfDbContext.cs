@@ -48,7 +48,7 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
 
     public DbSet<AudiobookshelfSeriesBookEntity> AudiobookshelfSeriesBooks => Set<AudiobookshelfSeriesBookEntity>();
 
-    public DbSet<StoppedSeriesEntity> StoppedSeries => Set<StoppedSeriesEntity>();
+    public DbSet<StoppedFollowEntity> StoppedFollows => Set<StoppedFollowEntity>();
 
     public DbSet<BookLookupEntity> BookLookups => Set<BookLookupEntity>();
 
@@ -188,10 +188,10 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
             entity.HasOne<TorrentEntity>().WithOne().HasForeignKey<BookLookupEntity>(l => l.TorrentId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        modelBuilder.Entity<StoppedSeriesEntity>(entity =>
+        modelBuilder.Entity<StoppedFollowEntity>(entity =>
         {
-            entity.ToTable("StoppedSeries");
-            entity.HasKey(s => s.NameKey);
+            entity.ToTable("StoppedFollows");
+            entity.HasKey(s => new { s.Kind, s.NameKey });
         });
 
         modelBuilder.Entity<AudiobookshelfSeriesBookEntity>(entity =>

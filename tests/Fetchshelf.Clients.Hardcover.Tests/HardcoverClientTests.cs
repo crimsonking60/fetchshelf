@@ -151,6 +151,52 @@ public sealed class HardcoverClientTests
     }
 
     [Fact]
+    public async Task GetFollowedAsync_ReadsTheFollowedAuthorsAndSeries_AndSkipsOnesDeletedOnHardcover()
+    {
+        JsonElement? variables = null;
+        string? query = null;
+        var client = CreateClient(request =>
+        {
+            (query, var sent) = ReadBody(request);
+            variables = sent;
+            return Json("""
+                { "data": { "follows": [
+                  { "followable_type": "Author", "author": { "id": 11, "name": " Ada Quill " }, "series": null },
+                  { "followable_type": "Series", "author": null, "series": { "id": 22, "name": "Lantern" } },
+                  { "followable_type": "Author", "author": null, "series": null }
+                ] } }
+                """);
+        });
+
+        var follows = await client.GetFollowedAsync(42);
+
+        Assert.Equal(
+            [new HardcoverFollow(HardcoverFollowKind.Author, 11, "Ada Quill"), new HardcoverFollow(HardcoverFollowKind.Series, 22, "Lantern")],
+            follows);
+        Assert.Equal(42, variables!.Value.GetProperty("userId").GetInt64());
+        Assert.Contains("followable_type: {_in: [\"Author\", \"Series\"]}", query);
+    }
+
+    [Fact]
+    public async Task GetFollowedAsync_ReadsAFullPageAndAsksForTheNext()
+    {
+        var offsets = new List<int>();
+        var client = CreateClient(request =>
+        {
+            var offset = ReadBody(request).Variables.GetProperty("offset").GetInt32();
+            offsets.Add(offset);
+            var count = offset == 0 ? HardcoverClient.PageSize : 1;
+            var rows = string.Join(",", Enumerable.Range(offset, count).Select(i => $$"""{ "followable_type": "Series", "series": { "id": {{i}}, "name": "Series {{i}}" } }"""));
+            return Json($$"""{ "data": { "follows": [ {{rows}} ] } }""");
+        });
+
+        var follows = await client.GetFollowedAsync(42);
+
+        Assert.Equal([0, HardcoverClient.PageSize], offsets);
+        Assert.Equal(HardcoverClient.PageSize + 1, follows.Count);
+    }
+
+    [Fact]
     public async Task GetListBooksAsync_ReadsTheListsBooks()
     {
         JsonElement? variables = null;

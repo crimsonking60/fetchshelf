@@ -276,6 +276,15 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void Follow_AuthorsAndSeriesFromHardcover_AreCounted()
+    {
+        var outcome = JobOutcomes.Follow(new FollowRunSummary(2, 0, 1, 0, AddedFromHardcover: 3));
+
+        Assert.EndsWith("; 3 authors and series added from Hardcover", outcome.Summary);
+        Assert.Equal(3, outcome.Counts!["added_from_hardcover"]);
+    }
+
+    [Fact]
     public void Download_TorrentsThatFailed_PointToTheErrorsPage()
     {
         var failed = Assert.Throws<JobCompletedWithErrorsException>(() => JobOutcomes.Download(new DownloadRunSummary(8, 1, 15, 5, "no slot is free")));

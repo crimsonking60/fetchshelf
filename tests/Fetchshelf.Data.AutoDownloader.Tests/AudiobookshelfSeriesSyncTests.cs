@@ -123,7 +123,7 @@ public sealed class AudiobookshelfSeriesSyncTests : IDisposable
             audiobookshelfSeries: new AudiobookshelfSeriesSync(context, absClient, settings, new Clock())));
     }
 
-    private static FollowSettings Settings(AudiobookshelfSeriesMode mode = AudiobookshelfSeriesMode.Follow, params string[] libraries) => new()
+    private static FollowSettings Settings(FollowSyncMode mode = FollowSyncMode.Follow, params string[] libraries) => new()
     {
         Grab = [new GrabEntry { Cost = ConfiguredCost.Free }],
         AudiobookshelfSeries = mode,
@@ -146,7 +146,7 @@ public sealed class AudiobookshelfSeriesSyncTests : IDisposable
     {
         var harness = CreateHarness();
 
-        var summary = await harness.RunAsync(Settings(AudiobookshelfSeriesMode.Auto));
+        var summary = await harness.RunAsync(Settings(FollowSyncMode.Auto));
 
         var follows = await harness.Context.Follows.OrderBy(f => f.DisplayName).ToListAsync();
         Assert.Equal(["Earthseed", "The Expanse"], follows.Select(f => f.DisplayName));
@@ -160,7 +160,7 @@ public sealed class AudiobookshelfSeriesSyncTests : IDisposable
     {
         var harness = CreateHarness();
 
-        await harness.RunAsync(Settings(AudiobookshelfSeriesMode.Follow));
+        await harness.RunAsync(Settings(FollowSyncMode.Follow));
 
         Assert.All(await harness.Context.Follows.ToListAsync(), f => Assert.Equal(FollowMode.Watch, f.Mode));
     }
@@ -172,7 +172,7 @@ public sealed class AudiobookshelfSeriesSyncTests : IDisposable
         harness.Context.Follows.AddRange(Follow("The Expanse", FollowMode.Ignore), Follow("Earthseed", FollowMode.Download));
         await harness.Context.SaveChangesAsync();
 
-        var summary = await harness.RunAsync(Settings(AudiobookshelfSeriesMode.Follow));
+        var summary = await harness.RunAsync(Settings(FollowSyncMode.Follow));
 
         var follows = await harness.Context.Follows.AsNoTracking().OrderBy(f => f.DisplayName).ToListAsync();
         Assert.Equal([FollowMode.Download, FollowMode.Ignore], follows.Select(f => f.Mode));
@@ -255,7 +255,7 @@ public sealed class AudiobookshelfSeriesSyncTests : IDisposable
             ? $$"""{"perpage":100,"start":0,"total":2,"found":2,"data":[{{Record(101, "Leviathan Wakes", "1")}},{{Record(103, "Abaddon's Gate", "3")}}]}"""
             : """{"perpage":100,"start":0,"total":0,"found":0,"data":[]}""");
 
-        var summary = await harness.RunAsync(Settings(AudiobookshelfSeriesMode.Auto));
+        var summary = await harness.RunAsync(Settings(FollowSyncMode.Auto));
 
         Assert.Equal(1, summary.Selected);
         Assert.Equal(103, (await harness.Context.SelectedTorrents.SingleAsync()).MamId);
@@ -280,7 +280,7 @@ public sealed class AudiobookshelfSeriesSyncTests : IDisposable
         var harness = CreateHarness();
         harness.Abs.Libraries["Comics"] = new() { ["Saga"] = [new("c1", "Saga, Volume 1", "Saga #1", Audio: false, Ebook: true)] };
 
-        await harness.RunAsync(Settings(AudiobookshelfSeriesMode.Follow, "comics", "Nonexistent"));
+        await harness.RunAsync(Settings(FollowSyncMode.Follow, "comics", "Nonexistent"));
 
         Assert.Equal(["Saga"], await harness.Context.Follows.Select(f => f.DisplayName).ToListAsync());
     }
@@ -348,7 +348,7 @@ public sealed class AudiobookshelfSeriesSyncTests : IDisposable
         await service.StopAsync((await harness.Context.Follows.AsNoTracking().SingleAsync(f => f.DisplayName == "The Expanse")).Id);
 
         var again = await service.SetAsync(FollowKind.Series, SeriesNameKey.Of("The Expanse"), "The Expanse", FollowMode.Watch);
-        Assert.Empty(harness.Context.StoppedSeries);
+        Assert.Empty(harness.Context.StoppedFollows);
 
         await service.StopAsync(again.Id);
         harness.Context.ChangeTracker.Clear();

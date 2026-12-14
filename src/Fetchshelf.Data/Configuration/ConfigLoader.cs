@@ -1011,16 +1011,52 @@ public static partial class ConfigLoader
                 "Invalid configuration: the [follow] section has a 'grab' block with a metadata-only 'cost'; the Follow job downloads books.");
         }
 
-        if (follow.AudiobookshelfSeries != AudiobookshelfSeriesMode.Off && settings.Audiobookshelf is null)
+        if (follow.AudiobookshelfSeries != FollowSyncMode.Off && settings.Audiobookshelf is null)
         {
             throw new ConfigurationException(
                 "Invalid configuration: the [follow] section's 'audiobookshelf_series' needs an [audiobookshelf] section to read the series from.");
         }
 
-        if (follow.AudiobookshelfSeries == AudiobookshelfSeriesMode.Off && follow.AudiobookshelfLibraries.Count > 0)
+        if (follow.AudiobookshelfSeries == FollowSyncMode.Off && follow.AudiobookshelfLibraries.Count > 0)
         {
             throw new ConfigurationException(
                 "Invalid configuration: the [follow] section sets 'audiobookshelf_libraries' but not 'audiobookshelf_series', so no library would be read.");
+        }
+
+        if (follow.FollowsFromHardcover && settings.Hardcover is null)
+        {
+            throw new ConfigurationException(
+                "Invalid configuration: the [follow] section's 'hardcover_authors' or 'hardcover_series' needs a [hardcover] section with the token to read the follows with.");
+        }
+
+        if (!follow.FollowsFromHardcover && follow.HardcoverName.Count > 0)
+        {
+            throw new ConfigurationException(
+                "Invalid configuration: the [follow] section has [[follow.hardcover_name]] blocks but neither 'hardcover_authors' nor 'hardcover_series', so no name would be read.");
+        }
+
+        var namesSeen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in follow.HardcoverName)
+        {
+            var (kind, name) = (string.IsNullOrWhiteSpace(entry.Author), string.IsNullOrWhiteSpace(entry.Series)) switch
+            {
+                (false, true) => ("author", entry.Author!),
+                (true, false) => ("series", entry.Series!),
+                _ => throw new ConfigurationException(
+                    "Invalid configuration: a [[follow.hardcover_name]] block must name exactly one of 'author' or 'series', as Hardcover has it."),
+            };
+            if (entry.Mam is null)
+            {
+                throw new ConfigurationException(
+                    $"Invalid configuration: the [[follow.hardcover_name]] block for the {kind} '{name}' needs 'mam': the name to follow on MAM, or \"\" to leave it out.");
+            }
+
+            var key = kind == "author" ? Core.Metadata.PersonNameKey.Of(name) : Core.Metadata.SeriesNameKey.Of(name);
+            if (!namesSeen.Add($"{kind}:{key}"))
+            {
+                throw new ConfigurationException(
+                    $"Invalid configuration: two [[follow.hardcover_name]] blocks are for the {kind} '{name}'.");
+            }
         }
     }
 

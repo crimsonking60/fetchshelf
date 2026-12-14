@@ -112,11 +112,19 @@ public static class RunnerServices
             services.AddSingleton(new FollowRunnerOptions(
                 settings.Languages.Count > 0 && LanguageNameResolver.TryResolve(settings.Languages[0], out var followLanguage) ? followLanguage : null));
             services.AddScoped<FollowRunner>();
-            if (followSettings.AudiobookshelfSeries != AudiobookshelfSeriesMode.Off)
+            if (followSettings.AudiobookshelfSeries != FollowSyncMode.Off)
             {
                 // The Follow job finds it by its optional parameter; [audiobookshelf] is required with it.
                 services.AddScoped<AudiobookshelfSeriesSync>();
             }
+
+            if (followSettings.FollowsFromHardcover)
+            {
+                // Found the same way; [hardcover] is required with it, so its client is registered.
+                services.AddSingleton<IHardcoverFollowSource>(sp => new HardcoverFollowSource(sp.GetRequiredService<Fetchshelf.Clients.Hardcover.HardcoverClient>()));
+                services.AddScoped<HardcoverFollowSync>();
+            }
+
             services.AddScoped<FollowService>();
         }
 

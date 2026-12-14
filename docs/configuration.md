@@ -502,7 +502,8 @@ What it does:
 
 Optional. The token for [Hardcover](https://hardcover.app)'s API, which the
 [`[[hardcover_list]]`](#hardcover_list) entries need. With it, [`covers`](#top-level-settings) and `[search] covers`
-also look for covers on Hardcover. Leave the section out if you don't use Hardcover.
+also look for covers on Hardcover, and `[follow]` can follow the authors and series followed there
+([follows from Hardcover](#follows-from-hardcover)). Leave the section out if you don't use Hardcover.
 
 | Setting | Default | Description |
 |---|---|---|
@@ -1010,6 +1011,9 @@ missing.
 | `grab` | (at least one) | Repeatable `[[follow.grab]]` blocks, tried in order: a [`cost`](#cost) plus the [shared filter](#the-shared-torrent-filter), as in [`[[hardcover_list]]`](#hardcover_list). A book goes to the first block whose filter and `cost` accept it. `metadata_only` costs are not allowed. Blocks without `languages` get the top-level `languages`. |
 | `audiobookshelf_series` | `"off"` | `"follow"` or `"auto"`: follow every series in Audiobookshelf, in that mode, so series from before Fetchshelf are completed too. Needs [`[audiobookshelf]`](#audiobookshelf). See [series from Audiobookshelf](#series-from-audiobookshelf). |
 | `audiobookshelf_libraries` | `[]` | The Audiobookshelf libraries whose series are followed, by name, ignoring case. Empty means every book library. Needs `audiobookshelf_series`. |
+| `hardcover_authors` | `"off"` | `"follow"` or `"auto"`: follow every author followed on Hardcover, in that mode. Needs [`[hardcover]`](#hardcover). See [follows from Hardcover](#follows-from-hardcover). |
+| `hardcover_series` | `"off"` | The same for the series followed on Hardcover. |
+| `hardcover_name` | `[]` | Repeatable `[[follow.hardcover_name]]` blocks: an author or series followed on Hardcover, and the name to follow on MAM instead. See [follows from Hardcover](#follows-from-hardcover). |
 
 ```toml
 [follow]
@@ -1048,6 +1052,51 @@ With the defaults, a run searches at most 10 series or authors, and each series 
 page is searched once a day. A search that fails is recorded on the **Errors** page and waits its turn like one that worked, so it
 doesn't take a search from the others on every run. A run that reaches `max_active_downloads` stops selecting; the follow it was on is searched first
 on the next run.
+
+### Follows from Hardcover
+
+With `hardcover_authors` or `hardcover_series`, each run of the Follow job first reads the authors and series followed
+on Hardcover by the user of the `[hardcover]` token, before it picks the follows that are due. Only the token and the
+user's id (from Hardcover's own `me`) are sent.
+
+- **Each one not followed in any mode is followed**: `"follow"` lists what is found on the **Following** page,
+  `"auto"` selects it. The follow says *from Hardcover*. One already followed, on *Auto* or ignored, keeps its mode,
+  and one no longer followed on Hardcover stays followed. One you stop following isn't followed again from Hardcover;
+  follow it again from a page to take it back.
+- **It is followed under the name MAM has.** Names are compared ignoring case, accents, spaces and punctuation
+  (`J.R.R. Quill` is `J. R. R. Quill`). When the library has the same author or series, its spelling is used, which
+  is MAM's; for an author, also one with the middle initials left out (`Tide Q. Nightfall` is `Tide Nightfall`).
+  Otherwise Hardcover's name is searched for.
+- **When the names differ more** (a pen name, a series called otherwise, a transliteration), a
+  `[[follow.hardcover_name]]` block maps it: exactly one of `author` or `series`, as Hardcover names it, and `mam`,
+  the name to follow on MAM. `mam = ""` leaves that author or series out. A follow added before the block is moved to
+  the new name on the next run: its finds still to look at go, and its next search reads every page. When a follow of
+  the new name exists already, that one stays, in its mode.
+- **A name that finds nothing** shows: once a search that reads every page finds nothing on MAM under a follow's
+  name, the **Following** page says *nothing on MAM under this name* beside it, and its page says what to do. A
+  block naming an author or series not followed on Hardcover is logged as a warning on each run.
+- If Hardcover can't be reached, the run says so in the log and searches the follows it has. A dry run reads
+  Hardcover and says how many it would follow, but follows none.
+
+```toml
+[hardcover]
+token = "..."
+
+[follow]
+hardcover_authors = "follow"
+hardcover_series = "auto"
+
+[[follow.grab]]
+cost = "free"
+
+[[follow.hardcover_name]]
+author = "A. Quill"      # as Hardcover has it
+mam = "Ada Quill"        # as MAM has it
+
+[[follow.hardcover_name]]
+series = "Dusk Collective"
+mam = ""                 # not followed from Hardcover
+```
 
 ### Series from Audiobookshelf
 
