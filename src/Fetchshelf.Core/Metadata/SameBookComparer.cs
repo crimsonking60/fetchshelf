@@ -5,9 +5,8 @@ public static class SameBookComparer
 {
     /// <summary>
     /// Two torrents are the same book only when all hold: media types are equal (except Ebook and
-    /// Comic Book are interchangeable); languages are equal; editions agree (both none, or both
-    /// present with the same number - and if that number is 0, the labels must also match; if
-    /// exactly one has an edition, they are different); they share at least one author; and either
+    /// Comic Book are interchangeable); languages are equal; editions agree (see <see cref="EditionsAgree"/>); they share at
+    /// least one author; and either
     /// both have no narrators or they share at least one narrator. Names are compared by <see cref="PersonNameKey"/>.
     /// </summary>
     public static bool AreSameBook(TorrentMetadata a, TorrentMetadata b)
@@ -30,25 +29,17 @@ public static class SameBookComparer
         return interchangeable.Contains(a) && interchangeable.Contains(b);
     }
 
-    private static bool EditionsAgree(Edition? a, Edition? b)
-    {
-        if (a is null && b is null)
-        {
-            return true;
-        }
+    /// <summary>
+    /// Whether two editions are of one book: only edition numbers keep copies apart, so a 2nd and a 3rd edition differ,
+    /// and so do a 2nd edition and a copy without one. A label without a number (<c>UK Edition</c>, <c>Revised Edition</c>,
+    /// <c>Illustrated Edition</c>, <c>2020 Edition</c>) and an anniversary (<c>30th Anniversary Edition</c>, whose number
+    /// counts years, not editions) are usually the same text, so they agree with each other and with no edition.
+    /// </summary>
+    private static bool EditionsAgree(Edition? a, Edition? b) => EditionNumber(a) == EditionNumber(b);
 
-        if (a is null || b is null)
-        {
-            return false;
-        }
-
-        if (a.Number != b.Number)
-        {
-            return false;
-        }
-
-        return a.Number != 0 || string.Equals(a.Label, b.Label, StringComparison.Ordinal);
-    }
+    /// <summary>The edition's number as far as being the same book goes; 0 for none, a label alone or an anniversary.</summary>
+    private static int EditionNumber(Edition? edition) =>
+        edition is null || edition.Label.Contains("anniversary", StringComparison.OrdinalIgnoreCase) ? 0 : edition.Number;
 
     /// <summary>
     /// Whether the two lists name one person in common, compared by <see cref="PersonNameKey"/>, so spellings that
