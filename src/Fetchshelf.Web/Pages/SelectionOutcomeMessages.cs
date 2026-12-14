@@ -7,8 +7,9 @@ namespace Fetchshelf.Web.Pages;
 /// <summary>What a Download click on the Search or Following page says about the selection it started.</summary>
 public static class SelectionOutcomeMessages
 {
+    /// <param name="paused">Whether the torrent, already selected, waits paused in the queue (<see cref="SelectionQueue.IsPausedAsync"/>).</param>
     public static string Describe(
-        SelectionOutcome outcome, TorrentMetadata metadata, FormatPreferenceLists preferenceLists, bool downloadStarted)
+        SelectionOutcome outcome, TorrentMetadata metadata, FormatPreferenceLists preferenceLists, bool downloadStarted, bool paused = false)
     {
         var title = $"\"{metadata.Title}\"";
         return outcome switch
@@ -19,7 +20,9 @@ public static class SelectionOutcomeMessages
             SelectionOutcome.SelectedAsUpgrade => downloadStarted
                 ? $"Selected {title}, a better copy than the one in the library; the Download job is starting it now. The Clean job retires the old copy once this one is linked."
                 : $"Selected {title}, a better copy than the one in the library; it starts at the next Download run. The Clean job retires the old copy once this one is linked.",
-            SelectionOutcome.RefreshedSelected => $"{title} is already selected.",
+            SelectionOutcome.RefreshedSelected => paused
+                ? $"{title} is already in the queue, paused; Resume on the Queue page lets it download."
+                : $"{title} is already selected.",
             SelectionOutcome.RefreshedLibrary => $"{title} is already downloaded.",
             SelectionOutcome.NoPreferredFormat =>
                 $"{title} was not selected: none of its file types ({string.Join(", ", metadata.FileTypes)}) is in your "

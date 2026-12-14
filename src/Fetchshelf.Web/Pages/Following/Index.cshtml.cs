@@ -268,7 +268,8 @@ public class IndexModel(
             if (result.Outcome is { } outcome && result.Metadata is { } metadata)
             {
                 var started = outcome.IsSelected() && StartDownload();
-                Message = SelectionOutcomeMessages.Describe(outcome, metadata, formatPreferenceLists, started);
+                var paused = outcome == SelectionOutcome.RefreshedSelected && await SelectionQueue.IsPausedAsync(dbContext, metadata.MamId, HttpContext.RequestAborted);
+                Message = SelectionOutcomeMessages.Describe(outcome, metadata, formatPreferenceLists, started, paused);
                 MessageIsError = !outcome.IsSelected();
             }
             else

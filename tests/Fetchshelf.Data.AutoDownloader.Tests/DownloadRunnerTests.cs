@@ -82,6 +82,27 @@ public sealed class DownloadRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_APausedSelection_IsLeft_AndCountedAsPaused()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        var paused = BuildSelected(1, SelectedTorrentCost.Ratio);
+        paused.PausedAt = DateTimeOffset.UtcNow;
+        context.SelectedTorrents.Add(paused);
+        await context.SaveChangesAsync();
+        var mam = DownloadTestSupport.CreateMamClient(DownloadTestSupport.DefaultAccountStateJson, request =>
+            request.RequestUri!.AbsolutePath.Contains("download.php") ? DownloadResponse(TorrentBytes1) : null);
+        var runner = new DownloadRunner(
+            context, new EventStore(context), mam, new MamAccessGate(), [DownloadTestSupport.CreateQBittorrentClient([], [])],
+            new DownloadRunnerOptions(MinRatio: 2, AddTorrentsStopped: false), safetyBuffers: NoBuffers);
+
+        var summary = await runner.RunAsync();
+
+        Assert.Equal((0, 0, 1), (summary.Started, summary.Queued, summary.Paused));
+        Assert.Null(context.SelectedTorrents.Single().StartedAt);
+        Assert.Empty(context.Torrents);
+    }
+
+    [Fact]
     public async Task RunAsync_SelectionForTheSecondClient_IsAddedThereWithItsSavePath()
     {
         using var context = SelectionTestSupport.CreateContext(DbPath);

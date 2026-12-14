@@ -551,7 +551,7 @@ public class IndexModel(
                     {
                         outcome = await selectionRunner.ProcessCandidateAsync(
                             record, MamTorrentMapper.Map(record), [], wedge ? ConfiguredCost.Wedge : ConfiguredCost.Ratio,
-                            placement: new DownloadPlacement(category, client), grabberName: JobNames.ManualSearchGrabber);
+                            placement: new DownloadPlacement(category, client), grabberName: JobNames.ManualSearchGrabber, byHand: true);
                     }
                 }
             }
@@ -562,7 +562,8 @@ public class IndexModel(
                 logger.LogInformation("Manual download of {Torrent}: {Outcome}", metadata.DisplayName(), selection.Describe(dryRun: false));
                 // After the gate is let go: the Download job takes it itself.
                 var downloadStarted = selection.IsSelected() && StartDownload();
-                message = SelectionOutcomeMessages.Describe(selection, metadata, formatPreferenceLists, downloadStarted);
+                var paused = selection == SelectionOutcome.RefreshedSelected && await SelectionQueue.IsPausedAsync(dbContext, record.MamId);
+                message = SelectionOutcomeMessages.Describe(selection, metadata, formatPreferenceLists, downloadStarted, paused);
                 if (selection.IsSelected() && category is not null)
                 {
                     message += $" Category: {category}.";

@@ -89,7 +89,7 @@ public sealed partial class ListService(
         var metadata = MamTorrentMapper.Map(record);
         var outcome = await selectionRunner.ProcessCandidateAsync(
             record, metadata, [], wedge ? ConfiguredCost.Wedge : ConfiguredCost.Ratio, placement: list.Placement,
-            grabberName: list.JobName, cancellationToken: cancellationToken);
+            grabberName: list.JobName, byHand: true, cancellationToken: cancellationToken);
         var newStatus = outcome switch
         {
             SelectionOutcome.Selected or SelectionOutcome.SelectedAsUpgrade or SelectionOutcome.DuplicateOfSelected or SelectionOutcome.RefreshedSelected => ListItemSideStatus.Selected,

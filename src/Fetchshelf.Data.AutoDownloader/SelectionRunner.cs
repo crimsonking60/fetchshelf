@@ -51,6 +51,10 @@ public sealed class SelectionRunner(
     /// The format preference list to rank the candidate with, instead of the global one for its media type: the Upgrade
     /// job passes the list of the copy it upgrades, which the Link job will choose the better copy's format from.
     /// </param>
+    /// <param name="byHand">
+    /// Whether someone picked it (the Search page, a list's or Following's Download): it goes in at the top of the queue,
+    /// a job's selection at the bottom.
+    /// </param>
     public async Task<SelectionOutcome> ProcessCandidateAsync(
         MamTorrentRecord record,
         TorrentMetadata metadata,
@@ -60,9 +64,10 @@ public sealed class SelectionRunner(
         string? grabberName,
         bool dryRun = false,
         IReadOnlyList<string>? formatList = null,
+        bool byHand = false,
         CancellationToken cancellationToken = default)
     {
-        var outcome = await DecideAsync(record, metadata, ignoreTorrents, configuredCost, placement, grabberName, dryRun, formatList, cancellationToken);
+        var outcome = await DecideAsync(record, metadata, ignoreTorrents, configuredCost, placement, grabberName, dryRun, formatList, byHand, cancellationToken);
         AddDetail(outcome, record, metadata, dryRun);
         return outcome;
     }
@@ -130,6 +135,7 @@ public sealed class SelectionRunner(
         string? grabberName,
         bool dryRun,
         IReadOnlyList<string>? formatList,
+        bool byHand,
         CancellationToken cancellationToken)
     {
         if (ignoreTorrents.Contains(record.MamId))
@@ -226,7 +232,8 @@ public sealed class SelectionRunner(
             return selected;
         }
 
-        CreateSelected(record, metadata, cost.Value, resolved, tags, grabberName);
+        var position = await SelectionQueue.NewPositionAsync(dbContext, atTop: byHand, cancellationToken);
+        CreateSelected(record, metadata, cost.Value, resolved, tags, grabberName, position);
         await dbContext.SaveChangesAsync(CancellationToken.None); // a selection being written is written, even if the run is cancelled
         return selected;
     }
@@ -414,7 +421,8 @@ public sealed class SelectionRunner(
         SelectedTorrentCost cost,
         DownloadPlacement placement,
         IReadOnlySet<string> tags,
-        string? grabberName)
+        string? grabberName,
+        double position)
     {
         dbContext.SelectedTorrents.Add(new SelectedTorrentEntity
         {
@@ -429,6 +437,7 @@ public sealed class SelectionRunner(
             MetadataJson = TorrentMetadataSerializer.Serialize(metadata),
             NormalizedTitleKey = TitleNormalizer.Normalize(metadata.Title),
             CreatedAt = DateTimeOffset.UtcNow,
+            Position = position,
         });
     }
 }

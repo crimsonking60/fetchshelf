@@ -31,7 +31,7 @@ public static class DatabaseMigrator
     /// its own table and leaves <c>user_version</c> alone, so it numbers the changes to stored values that a schema
     /// migration can't make, because they need application code (such as recomputing title keys).
     /// </summary>
-    public const int CurrentDataVersion = 9;
+    public const int CurrentDataVersion = 10;
 
     private static void ApplyDataUpgrades(FetchshelfDbContext dbContext, Action<string> log)
     {
@@ -137,6 +137,21 @@ public static class DatabaseMigrator
             {
                 log($"{reread} followed series and authors read every page at their next search, to rate the quality of what they found");
             }
+        }
+
+        if (version < 10)
+        {
+            // Version 10: the queue has an order of its own, which the Queue page changes. The waiting selections are
+            // numbered in the order the Download job took them until now, oldest first.
+            var waiting = dbContext.SelectedTorrents.Where(s => s.StartedAt == null && s.RemovedAt == null).ToList()
+                .OrderBy(s => s.CreatedAt).ThenBy(s => s.Id).ToList();
+            for (var i = 0; i < waiting.Count; i++)
+            {
+                waiting[i].Position = i + 1;
+            }
+
+            dbContext.SaveChanges();
+            dbContext.ChangeTracker.Clear();
         }
 
         dbContext.Database.ExecuteSqlRaw($"PRAGMA user_version = {CurrentDataVersion};");

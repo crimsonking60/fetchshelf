@@ -57,6 +57,20 @@ public sealed class SelectionRunnerTests : IDisposable
         };
 
     [Fact]
+    public async Task ProcessCandidateAsync_AJobsSelection_GoesInAtTheBottom_OneByHand_AtTheTop()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        var runner = CreateRunner(context);
+
+        await Process(runner, Ebook(1, "epub") with { Title = "First" }, ConfiguredCost.Ratio);
+        await Process(runner, Ebook(2, "epub") with { Title = "Second" }, ConfiguredCost.Ratio);
+        var byHand = Ebook(3, "epub") with { Title = "Third" };
+        await runner.ProcessCandidateAsync(byHand, MamTorrentMapper.Map(byHand), [], ConfiguredCost.Ratio, DownloadPlacement.None, "Manual search", byHand: true);
+
+        Assert.Equal([3, 1, 2], (await SelectionQueue.PendingAsync(context)).Select(s => s.MamId));
+    }
+
+    [Fact]
     public async Task ProcessCandidateAsync_AFormatItsLibraryDoesntLink_IsSkipped()
     {
         using var context = SelectionTestSupport.CreateContext(DbPath);

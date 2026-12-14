@@ -56,6 +56,8 @@ setup. If you use one, please report how it went, good or bad (see
 - The **Language** choice on the **Books** page.
 - The quality pill on a follow's finds.
 - The **Events** page's Cost and period filters, and the grabs' sizes and total.
+- The **Queue** page's order: moving rows, pausing and resuming them (one at a time or all matching the filters), and
+  torrents picked by hand going in at the top.
 - `[[hardcover_list]]`: matching by ISBN or ASIN, the weekly search for books MAM doesn't have, and searching again
   for a selection that was removed. Another user's list is confirmed.
 - `[follow] audiobookshelf_series` leaving the books Audiobookshelf has out of the Follow job's finds. Following the
