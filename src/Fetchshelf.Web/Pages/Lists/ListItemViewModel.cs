@@ -3,6 +3,9 @@ namespace Fetchshelf.Web.Pages.Lists;
 /// <summary>What was found for one format of a book, as shown on the list page.</summary>
 public sealed record ListItemSideViewModel(string Text, string? Link)
 {
+    /// <summary>More about the status, shown when the pointer rests on it: why a queued torrent waits.</summary>
+    public string? Hint { get; init; }
+
     /// <summary>"audio" or "ebook", as the buttons post it.</summary>
     public string Side { get; init; } = string.Empty;
 

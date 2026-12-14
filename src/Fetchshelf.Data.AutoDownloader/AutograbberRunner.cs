@@ -49,7 +49,6 @@ public sealed class AutograbberRunner(
     /// </summary>
     public async Task<AutograbRunSummary> RunAsync(
         AutograbEntry entry,
-        int globalUnsatBuffer,
         IReadOnlyList<long> ignoreTorrents,
         CancellationToken cancellationToken = default,
         bool? dryRun = null)
@@ -58,13 +57,12 @@ public sealed class AutograbberRunner(
         var name = entry.Name ?? entry.Type?.Kind ?? "autograb";
         using var _ = await accessGate.AcquireAsync($"Autograb {name}", cancellationToken);
 
-        var account = await mamClient.GetAccountStateAsync(cancellationToken);
-        var unsatBuffer = entry.UnsatBuffer ?? globalUnsatBuffer;
-
+        // The queue is the backlog: only the block's cap on what it has waiting limits a run, 20 for an autograb that
+        // sets none. The Download job weighs the slots, ratio and wedges when it starts each torrent.
+        var cap = entry.MaxActiveDownloads ?? SelectionBudget.DefaultAutograbCap;
         var currentActive = await SelectionQueue.ActiveForAutograbAsync(dbContext, entry, cancellationToken);
-
-        var budget = SelectionBudget.Compute(account.UnsatLimit, account.UnsatCount, unsatBuffer, entry.MaxActiveDownloads, currentActive);
-        var budgetExplanation = SelectionBudget.Explain(account.UnsatLimit, account.UnsatCount, unsatBuffer, entry.MaxActiveDownloads, currentActive);
+        var budget = SelectionBudget.Compute(cap, currentActive);
+        var budgetExplanation = SelectionBudget.Explain(cap, currentActive, isDefault: entry.MaxActiveDownloads is null);
 
         var isMetadataOnlyCost = entry.Cost is ConfiguredCost.MetadataOnly or ConfiguredCost.MetadataOnlyAdd;
         if (budget == 0 && !isMetadataOnlyCost)

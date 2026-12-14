@@ -70,7 +70,7 @@ public sealed class UpgradeRunner(
     private bool _dryRun;
 
     public async Task<UpgradeRunSummary> RunAsync(
-        int unsatBuffer, IReadOnlyList<long> ignoreTorrents, CancellationToken cancellationToken = default, bool? dryRun = null)
+        IReadOnlyList<long> ignoreTorrents, CancellationToken cancellationToken = default, bool? dryRun = null)
     {
         _dryRun = dryRun ?? settings.DryRun;
         if (_dryRun)
@@ -98,15 +98,14 @@ public sealed class UpgradeRunner(
 
         using var _ = await accessGate.AcquireAsync(JobNames.Upgrade, cancellationToken);
 
-        var account = await mamClient.GetAccountStateAsync(cancellationToken);
-        unsatBuffer = settings.UnsatBuffer ?? unsatBuffer;
+        // Only `max_active_downloads` caps a run; the Download job weighs the slots, ratio and wedges.
         var currentActive = settings.MaxActiveDownloads is null
             ? 0
             : await SelectionQueue.ActiveForGrabberAsync(dbContext, JobNames.Upgrade, cancellationToken: cancellationToken);
-        var budget = SelectionBudget.Compute(account.UnsatLimit, account.UnsatCount, unsatBuffer, settings.MaxActiveDownloads, currentActive);
+        var budget = SelectionBudget.Compute(settings.MaxActiveDownloads, currentActive);
         if (budget <= 0)
         {
-            var explanation = SelectionBudget.Explain(account.UnsatLimit, account.UnsatCount, unsatBuffer, settings.MaxActiveDownloads, currentActive);
+            var explanation = SelectionBudget.Explain(settings.MaxActiveDownloads, currentActive);
             var note = $"this run's limit is 0 selections ({explanation})";
             _logger.LogInformation("Nothing searched, {Note}", note);
             return new UpgradeRunSummary(0, 0, 0, _dryRun, Note: note);

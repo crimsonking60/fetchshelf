@@ -154,8 +154,45 @@ public class DetailModel(
         (var page, PageNumber, TotalPages) = Paging.Slice(shown, TotalCount, PageNumber, PageSize);
         var torrentIds = await TorrentIdsByMamIdAsync(page);
         var books = await BooksByItemAsync(id);
-        Items = page.Select(i => ToViewModel(i, torrentIds, books.GetValueOrDefault(i.ExternalId) ?? [], IsBookmarks)).ToList();
+        var queue = await QueuePlacesAsync(HttpContext.RequestAborted);
+        Items = page.Select(i => ToViewModel(i, torrentIds, books.GetValueOrDefault(i.ExternalId) ?? [], IsBookmarks, queue)).ToList();
         return Page();
+    }
+
+    /// <summary>
+    /// Where each torrent in the queue stands, by MAM id: its number among those waiting, paused or not, or that it
+    /// has started; with why it waits, from the account as MAM last gave it, when that is known.
+    /// </summary>
+    private async Task<Dictionary<long, QueuePlace>> QueuePlacesAsync(CancellationToken cancellationToken)
+    {
+        var places = new Dictionary<long, QueuePlace>();
+        var waiting = await SelectionQueue.WaitingAsync(dbContext, cancellationToken);
+        var reasons = new Dictionary<long, string>();
+        if (await accountSummaryBuilder.ForecastQueueAsync(cancellationToken) is { } forecast)
+        {
+            var starting = 0;
+            foreach (var entry in forecast)
+            {
+                reasons[entry.Torrent.MamId] = Queue.QueueWaitText.Line(entry, starting, settings.MinRatio);
+                starting += entry.Wait == QueueWait.Starts ? 1 : 0;
+            }
+        }
+
+        for (var i = 0; i < waiting.Count; i++)
+        {
+            var selection = waiting[i];
+            places[selection.MamId] = new QueuePlace(
+                selection.Id, selection.GrabberName, i + 1, waiting.Count, selection.PausedAt is not null, Started: false,
+                selection.PausedAt is null ? reasons.GetValueOrDefault(selection.MamId) : null);
+        }
+
+        foreach (var started in await dbContext.SelectedTorrents.AsNoTracking()
+            .Where(s => s.StartedAt != null && s.RemovedAt == null).Select(s => new { s.Id, s.MamId, s.GrabberName }).ToListAsync(cancellationToken))
+        {
+            places[started.MamId] = new QueuePlace(started.Id, started.GrabberName, null, waiting.Count, Paused: false, Started: true, null);
+        }
+
+        return places;
     }
 
     public Task<IActionResult> OnPostMarkDoneAsync(string id, string externalId) => SetDoneAsync(id, externalId, DateTimeOffset.UtcNow);
@@ -557,7 +594,8 @@ public class DetailModel(
 
     /// <param name="books">The item's books in the library, which its formats link to.</param>
     /// <param name="isBookmark">A bookmark is a torrent: its link is the torrent's details, and it has no search schedule.</param>
-    private static ListItemViewModel ToViewModel(ListItemEntity entity, Dictionary<long, string> torrentIds, List<CatalogBook> books, bool isBookmark)
+    private static ListItemViewModel ToViewModel(
+        ListItemEntity entity, Dictionary<long, string> torrentIds, List<CatalogBook> books, bool isBookmark, Dictionary<long, QueuePlace> queue)
     {
         string? BookLink(FilterMainType side) =>
             books.FirstOrDefault(book => FilterMainTypeMapper.FromMediaType(book.MediaType) == side) is { } book
@@ -575,10 +613,10 @@ public class DetailModel(
                 : entity.SeriesNumber is { } number ? $"{entity.SeriesName} #{number.ToString(CultureInfo.InvariantCulture)}" : entity.SeriesName,
             CoverUrl = entity.CoverUrl,
             BookUrl = entity.BookUrl,
-            MamSearchUrl = MamSearchUrl(entity, authors),
+            MamSearchUrl = MamSearchUrl(entity, authors, queue),
             TorrentDetailsUrl = isBookmark ? $"/search/{Uri.EscapeDataString(entity.ExternalId)}" : null,
-            Audio = entity.AllowAudio ? Side(entity, FilterMainType.Audio, entity.AudioStatus, entity.AudioMamId, entity.AudioSizeBytes, entity.AudioMatchedByHandAt, torrentIds, BookLink(FilterMainType.Audio)) : null,
-            Ebook = entity.AllowEbook ? Side(entity, FilterMainType.Ebook, entity.EbookStatus, entity.EbookMamId, entity.EbookSizeBytes, entity.EbookMatchedByHandAt, torrentIds, BookLink(FilterMainType.Ebook)) : null,
+            Audio = entity.AllowAudio ? Side(entity, FilterMainType.Audio, entity.AudioStatus, entity.AudioMamId, entity.AudioSizeBytes, entity.AudioMatchedByHandAt, torrentIds, BookLink(FilterMainType.Audio), queue) : null,
+            Ebook = entity.AllowEbook ? Side(entity, FilterMainType.Ebook, entity.EbookStatus, entity.EbookMamId, entity.EbookSizeBytes, entity.EbookMatchedByHandAt, torrentIds, BookLink(FilterMainType.Ebook), queue) : null,
             MarkedDone = entity.MarkedDoneAt is not null,
             Removed = entity.RemovedAt is not null,
             // A format matched by hand isn't searched for, so it alone gives the book no search to schedule.
@@ -594,16 +632,24 @@ public class DetailModel(
     /// The Search page with the query a run would use; while a format can still be matched by hand, with the book along,
     /// so that a result can be matched to it (<see cref="ListMatchTarget"/>).
     /// </summary>
-    private static string MamSearchUrl(ListItemEntity entity, List<string> authors)
+    private static string MamSearchUrl(ListItemEntity entity, List<string> authors, Dictionary<long, QueuePlace> queue)
     {
         var url = $"/search?Q={Uri.EscapeDataString(ListMamQueryBuilder.Build(entity.BookTitle, authors))}";
         var matchable = entity.RemovedAt is null
-            && ((entity.AllowAudio && ListItemSideStatus.CanMatchByHand(entity.AudioStatus))
-                || (entity.AllowEbook && ListItemSideStatus.CanMatchByHand(entity.EbookStatus)));
+            && ((entity.AllowAudio && OpenToMatch(entity.AudioStatus, entity.AudioMamId, queue))
+                || (entity.AllowEbook && OpenToMatch(entity.EbookStatus, entity.EbookMamId, queue)));
         return matchable
             ? $"{url}&ForList={Uri.EscapeDataString(entity.ListId)}&ForBook={Uri.EscapeDataString(entity.ExternalId)}"
             : url;
     }
+
+    /// <summary>
+    /// Whether a format can be matched by hand (<see cref="ListService.IsOpenToMatchAsync"/>): as its status allows, or
+    /// selected while its torrent still waits in the queue.
+    /// </summary>
+    private static bool OpenToMatch(string? status, long? mamId, Dictionary<long, QueuePlace> queue) =>
+        ListItemSideStatus.CanMatchByHand(status)
+        || (status == ListItemSideStatus.Selected && mamId is { } id && queue.TryGetValue(id, out var place) && !place.Started);
 
     /// <summary>Whether the list's runs still search MAM for a format of the book: one missing, and not matched by hand.</summary>
     private static bool SearchedFor(ListItemEntity entity) =>
@@ -624,21 +670,22 @@ public class DetailModel(
     /// <param name="bookLink">The book's page on the Books page, when the format is in the library; else its torrent's page is linked.</param>
     private static ListItemSideViewModel Side(
         ListItemEntity entity, FilterMainType side, string? status, long? mamId, long? sizeBytes, DateTimeOffset? matchedByHandAt,
-        Dictionary<long, string> torrentIds, string? bookLink)
+        Dictionary<long, string> torrentIds, string? bookLink, Dictionary<long, QueuePlace> queue)
     {
-        var view = SideStatus(entity, side, status, mamId, sizeBytes, torrentIds, bookLink);
+        var view = SideStatus(entity, side, status, mamId, sizeBytes, torrentIds, bookLink, queue);
         var open = entity.RemovedAt is null;
         return view with
         {
             Side = side == FilterMainType.Audio ? "audio" : "ebook",
-            CanMatchByHand = open && ListItemSideStatus.CanMatchByHand(status),
+            CanMatchByHand = open && OpenToMatch(status, mamId, queue),
             MatchedByHand = matchedByHandAt is not null,
             CanClearMatch = open && matchedByHandAt is not null && status != ListItemSideStatus.Selected,
         };
     }
 
     private static ListItemSideViewModel SideStatus(
-        ListItemEntity entity, FilterMainType side, string? status, long? mamId, long? sizeBytes, Dictionary<long, string> torrentIds, string? bookLink)
+        ListItemEntity entity, FilterMainType side, string? status, long? mamId, long? sizeBytes, Dictionary<long, string> torrentIds, string? bookLink,
+        Dictionary<long, QueuePlace> queue)
     {
         var format = side == FilterMainType.Audio ? "audiobook" : "ebook";
         var torrentLink = bookLink
@@ -663,6 +710,7 @@ public class DetailModel(
             ListItemSideStatus.Wanted => actions with { Text = "On MAM, but it costs more than the list's grab blocks allow" + Size(sizeBytes) },
             null => new("Not searched for yet", null),
             ListItemSideStatus.Existing => new("In the library", torrentLink),
+            ListItemSideStatus.Selected when torrentLink is null && mamId is { } queued && queue.TryGetValue(queued, out var place) => place.Describe(),
             ListItemSideStatus.Selected => torrentLink is null ? new("Selected for download", "/Queue") : new("In the library", torrentLink),
             ListItemSideStatus.NotWanted => new($"Not wanted: the list prefers the other format to the {format}", null),
             ListItemSideStatus.NotFound => new("Not found on MAM", null),

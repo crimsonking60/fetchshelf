@@ -89,9 +89,9 @@ public partial class AccountPageTests
     }
 
     [Theory]
-    [InlineData("", "no limit")]
-    [InlineData("max_active_downloads = 3\n", "max_active_downloads 3 - 0 already queued; free slots don't limit it")]
-    public async Task AccountPage_FollowsSelectionSlots_AreNotTheFreeSlots(string followSettings, string expected)
+    [InlineData("", false)]
+    [InlineData("max_active_downloads = 3\n", true)]
+    public async Task AccountPage_RoomInTheQueue_IsEachBlocksCap_AndEveryAutograbHasOne(string followSettings, bool followHasRoom)
     {
         var config = ConfigToml + "\n\n[follow]\nsearch_interval = 0\n" + followSettings + "\n[[follow.grab]]\ncost = \"free\"\n";
         using var fixture = Fixture(MamAccountFixture.Json, configToml: config);
@@ -99,7 +99,12 @@ public partial class AccountPageTests
 
         var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Account"));
 
-        Assert.Contains(expected, html);
+        Assert.Contains("max_active_downloads 20 (an autograb's default) - 0 already queued", html);
+        Assert.Equal(followHasRoom, html.Contains("<th>Room in the queue<br /><span class=\"muted\">Follow</span></th>", StringComparison.Ordinal));
+        if (followHasRoom)
+        {
+            Assert.Contains("max_active_downloads 3 - 0 already queued", html);
+        }
     }
 
     [Fact]

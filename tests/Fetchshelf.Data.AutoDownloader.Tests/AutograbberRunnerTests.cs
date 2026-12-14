@@ -102,7 +102,7 @@ public sealed class AutograbberRunnerTests : IDisposable
         var runner = new AutograbberRunner(
             client, new MamAccessGate(), new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists), context);
 
-        var summary = await runner.RunAsync(Entry(minSeeders: 8), globalUnsatBuffer: 0, ignoreTorrents: []);
+        var summary = await runner.RunAsync(Entry(minSeeders: 8), ignoreTorrents: []);
 
         Assert.Equal(1, summary.SelectedForDownload);
         var selected = Assert.Single(context.SelectedTorrents);
@@ -110,18 +110,29 @@ public sealed class AutograbberRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task RunAsync_ZeroBudget_PerformsNoSearch()
+    public async Task RunAsync_AnUnnamedAutograbsDefaultCapReached_PerformsNoSearch()
     {
         using var context = SelectionTestSupport.CreateContext(DbPath);
-        // unsat count already at the limit minus buffer => budget 0.
+        // The autograbs without a name share the default cap of 20 waiting selections, which carry no grabber name.
+        context.SelectedTorrents.AddRange(Enumerable.Range(1000, SelectionBudget.DefaultAutograbCap).Select(id => new Fetchshelf.Data.Entities.SelectedTorrentEntity
+        {
+            MamId = id,
+            DownloadLink = $"dl{id}",
+            CostDecision = "Ratio",
+            MetadataJson = Fetchshelf.Core.Organizer.TorrentMetadataSerializer.Serialize(MamTorrentMapper.Map(SelectionTestSupport.BuildRecord(mamId: id))),
+            NormalizedTitleKey = $"book {id}",
+            CreatedAt = DateTimeOffset.UtcNow,
+        }));
+        await context.SaveChangesAsync();
         var (client, searchRequestPaths) = CreateFakeClient(SearchResponseWithTwoTorrents());
         var runner = new AutograbberRunner(
             client, new MamAccessGate(), new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists), context);
 
-        var summary = await runner.RunAsync(Entry(), globalUnsatBuffer: 20, ignoreTorrents: []);
+        var summary = await runner.RunAsync(Entry(), ignoreTorrents: []);
 
         Assert.Equal(0, summary.SelectedForDownload);
         Assert.Empty(searchRequestPaths);
+        Assert.Equal("this run's limit is 0 selections (max_active_downloads 20 (an autograb's default) - 20 already queued)", summary.Note);
     }
 
     [Fact]
@@ -133,16 +144,16 @@ public sealed class AutograbberRunnerTests : IDisposable
         var runner = new AutograbberRunner(
             client, new MamAccessGate(), new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists), context,
             logger);
+        var entry = Entry();
+        (entry.Name, entry.MaxActiveDownloads) = ("Careful", 1);
 
-        // Unsat limit 20, none in use, buffer 19 => a limit of 1.
-        var summary = await runner.RunAsync(Entry(), globalUnsatBuffer: 19, ignoreTorrents: []);
+        var summary = await runner.RunAsync(entry, ignoreTorrents: []);
 
         Assert.Equal(1, summary.SelectedForDownload);
         Assert.Contains(
             logger.Messages(LogLevel.Information),
             m => m.EndsWith(
-                "2 search results, 1 selected; stopped at this run's limit of 1 selections "
-                + "(unsatisfied-snatch slots: 20 allowed - 0 in use - unsat_buffer 19)",
+                "2 search results, 1 selected; stopped at this run's limit of 1 selections (max_active_downloads 1 - 0 already queued)",
                 StringComparison.Ordinal));
     }
 
@@ -159,7 +170,7 @@ public sealed class AutograbberRunnerTests : IDisposable
         entry.Name = "Bookmarks";
         entry.DryRun = true;
 
-        var summary = await runner.RunAsync(entry, globalUnsatBuffer: 0, ignoreTorrents: []);
+        var summary = await runner.RunAsync(entry, ignoreTorrents: []);
 
         Assert.Equal(0, summary.SelectedForDownload);
         Assert.Equal((2, 2, true), (summary.ResultCount, summary.Selected, summary.DryRun));
@@ -181,7 +192,7 @@ public sealed class AutograbberRunnerTests : IDisposable
         var entry = Entry();
         entry.Name = "Bookmarks";
 
-        var summary = await runner.RunAsync(entry, globalUnsatBuffer: 0, ignoreTorrents: [], dryRun: true);
+        var summary = await runner.RunAsync(entry, ignoreTorrents: [], dryRun: true);
 
         Assert.Equal((0, 2, true), (summary.SelectedForDownload, summary.Selected, summary.DryRun));
         Assert.Empty(context.SelectedTorrents);
@@ -200,7 +211,7 @@ public sealed class AutograbberRunnerTests : IDisposable
             client, new MamAccessGate(), new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists), context,
             logger);
 
-        var summary = await runner.RunAsync(Entry(minSeeders: 8), globalUnsatBuffer: 0, ignoreTorrents: []);
+        var summary = await runner.RunAsync(Entry(minSeeders: 8), ignoreTorrents: []);
 
         Assert.Equal(1, summary.SelectedForDownload);
         Assert.Contains(logger.Messages(LogLevel.Information), m => m.Contains("2 search results, 1 selected"));
@@ -257,7 +268,7 @@ public sealed class AutograbberRunnerTests : IDisposable
         // None passes the filter, so the budget never stops the reading.
         var entry = new AutograbEntry { Type = AutograbType.Bookmarks, Cost = ConfiguredCost.Ratio, MinSeeders = 1000, MaxPages = maxPages };
 
-        var summary = await runner.RunAsync(entry, globalUnsatBuffer: 0, ignoreTorrents: []);
+        var summary = await runner.RunAsync(entry, ignoreTorrents: []);
 
         Assert.Equal(
             perPages,

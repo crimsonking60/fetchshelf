@@ -90,8 +90,8 @@ public sealed class ConfigCheckTests : IDisposable
         Assert.Matches(@"Link\s+every 5 min", output);
         Assert.Matches(@"Clean\s+after every Link run", output);
         Assert.Matches(@"Audiobookshelf\s+every 10 min", output);
-        Assert.Matches(@"Bookmarks\s+autograb bookmarks, cost free, every 20 min", output);
-        Assert.Matches(@"autograb\[1\]\s+autograb uploader 42, cost try_wedge, only from the Jobs page, dry run", output);
+        Assert.Matches(@"Bookmarks\s+autograb bookmarks, cost free, every 20 min, at most \d+ waiting", output);
+        Assert.Matches(@"autograb\[1\]\s+autograb uploader 42, cost try_wedge, only from the Jobs page, at most 20 waiting \(the default\), dry run", output);
         Assert.Matches(@"Want to read\s+Hardcover want_to_read, 1 grab block, every 20 min", output);
         Assert.Matches(@"Download\s+every 20 min, and after selections", output);
         Assert.Contains("Tag rules: 1", output);

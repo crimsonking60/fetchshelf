@@ -37,7 +37,11 @@ public sealed record AccountSummary
 
     public DerivedNumber? RatioBudget { get; init; }
 
+    /// <summary>The unsatisfied-snatch slots the Download job may still fill, for everything and per `unsat_buffer`.</summary>
     public IReadOnlyList<DerivedNumber> SelectionSlots { get; init; } = [];
+
+    /// <summary>How many more each block with a `max_active_downloads` (every autograb) may queue.</summary>
+    public IReadOnlyList<DerivedNumber> QueueRoom { get; init; } = [];
 
     public IReadOnlyList<DerivedNumber> Wedges { get; init; } = [];
 
@@ -103,7 +107,8 @@ public sealed partial class AccountSummaryBuilder(
             return summary with
             {
                 RatioBudget = DescribeRatioBudget(account, inFlight, ratioBudgetBytes),
-                SelectionSlots = await DescribeSelectionSlotsAsync(account, cancellationToken),
+                SelectionSlots = DescribeSelectionSlots(account),
+                QueueRoom = await DescribeQueueRoomAsync(cancellationToken),
                 Wedges = DescribeWedges(account),
                 Queued = pending.Count,
                 Startable = startable,
@@ -117,7 +122,14 @@ public sealed partial class AccountSummaryBuilder(
     /// last gave it and the queue ahead of it; nothing is asked of MAM. Null when no account read is at hand, when the
     /// torrent isn't waiting (the Download job may have started it already), or when the queue can't be read.
     /// </summary>
-    public async Task<QueueForecastEntry?> ForecastAsync(long mamId, CancellationToken cancellationToken = default)
+    public async Task<QueueForecastEntry?> ForecastAsync(long mamId, CancellationToken cancellationToken = default) =>
+        (await ForecastQueueAsync(cancellationToken))?.FirstOrDefault(e => e.Torrent.MamId == mamId);
+
+    /// <summary>
+    /// What the next Download run would do with each waiting selection, in queue order, by the account as MAM last gave
+    /// it; nothing is asked of MAM. Null when no account read is at hand or the queue can't be read.
+    /// </summary>
+    public async Task<IReadOnlyList<QueueForecastEntry>?> ForecastQueueAsync(CancellationToken cancellationToken = default)
     {
         if (mamClient.LastAccountState?.State is not { } account)
         {
@@ -130,12 +142,11 @@ public sealed partial class AccountSummaryBuilder(
             var ratioBudgetBytes = DownloadBudget.ComputeRatioBudgetBytes(account.UploadedBytes, account.DownloadedBytes, inFlight, settings.MinRatio);
             var pending = await SelectionQueue.PendingAsync(dbContext, cancellationToken);
             return DownloadQueueForecast.Explain(
-                    ReadableQueue(pending), new DownloadRunBudget(account.UnsatLimit, account.UnsatCount, account.Wedges, ratioBudgetBytes), safetyBuffers)
-                .FirstOrDefault(e => e.Torrent.MamId == mamId);
+                ReadableQueue(pending), new DownloadRunBudget(account.UnsatLimit, account.UnsatCount, account.Wedges, ratioBudgetBytes), safetyBuffers);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Could not work out whether a new selection can start: {Error}", ex.Message);
+            logger.LogWarning(ex, "Could not work out what the Download job would start: {Error}", ex.Message);
             return null;
         }
     }
@@ -231,7 +242,7 @@ public sealed partial class AccountSummaryBuilder(
     }
 
     /// <summary>A block with buffers or a cap of its own, and how its selections are told apart: by their grabber name.</summary>
-    private sealed record OwnBudgets(string Label, string GrabberName, bool IsPrefix, int? UnsatBuffer, int? WedgeBuffer, int? MaxActiveDownloads);
+    private sealed record OwnBudgets(string Label, string GrabberName, bool IsPrefix, int? UnsatBuffer, int? WedgeBuffer, int? MaxActiveDownloads, bool IsAutograb = false);
 
     /// <summary>
     /// Every block that can have buffers or a cap of its own. Only a named autograb can: the configuration requires the
@@ -240,7 +251,7 @@ public sealed partial class AccountSummaryBuilder(
     /// </summary>
     private IEnumerable<OwnBudgets> BlocksWithOwnBudgets() =>
         settings.Autograb.Where(a => !string.IsNullOrWhiteSpace(a.Name))
-            .Select(a => new OwnBudgets($"Autograb {a.Name}", a.Name!, false, a.UnsatBuffer, a.WedgeBuffer, a.MaxActiveDownloads))
+            .Select(a => new OwnBudgets($"Autograb {a.Name}", a.Name!, false, a.UnsatBuffer, a.WedgeBuffer, a.MaxActiveDownloads, IsAutograb: true))
             .Concat(listCatalog.Lists
                 .Select(l => new OwnBudgets($"{l.ListType} list {l.JobName}", l.JobName, false, l.UnsatBuffer, l.WedgeBuffer, l.MaxActiveDownloads)))
             .Concat(settings.Follow is { } follow
@@ -250,31 +261,53 @@ public sealed partial class AccountSummaryBuilder(
                 ? [new OwnBudgets("Upgrade", JobNames.Upgrade, false, upgrade.UnsatBuffer, upgrade.WedgeBuffer, upgrade.MaxActiveDownloads)]
                 : []);
 
-    private async Task<List<DerivedNumber>> DescribeSelectionSlotsAsync(MamAccountState account, CancellationToken cancellationToken)
+    /// <summary>
+    /// The unsatisfied-snatch slots the Download job may still fill: for everything, and for each block with an
+    /// `unsat_buffer` of its own. They limit when a torrent starts, not what is selected.
+    /// </summary>
+    private List<DerivedNumber> DescribeSelectionSlots(MamAccountState account)
     {
-        var lines = new List<DerivedNumber> { SelectionSlots("Everything else", settings.UnsatBuffer, maxActive: null, active: 0) };
-        foreach (var block in BlocksWithOwnBudgets().Where(b => b.UnsatBuffer is not null || b.MaxActiveDownloads is not null || b.GrabberName == FollowRunner.GrabberPrefix))
+        var lines = new List<DerivedNumber> { Slots("Everything else", settings.UnsatBuffer) };
+        lines.AddRange(BlocksWithOwnBudgets().Where(b => b.UnsatBuffer is not null).Select(b => Slots(b.Label, b.UnsatBuffer!.Value)));
+        if (settings.Search.UnsatBuffer is { } searchBuffer)
         {
-            var active = block.MaxActiveDownloads is null
-                ? 0
-                : await SelectionQueue.ActiveForGrabberAsync(dbContext, block.GrabberName, block.IsPrefix, cancellationToken);
-            lines.Add(block.GrabberName == FollowRunner.GrabberPrefix
-                ? FollowSlots(block.MaxActiveDownloads, active)
-                : SelectionSlots(block.Label, block.UnsatBuffer ?? settings.UnsatBuffer, block.MaxActiveDownloads, active));
+            lines.Add(Slots("Search page", searchBuffer));
         }
 
         return lines;
 
-        // The Follow job selects whatever the free slots; only max_active_downloads caps it, and the Download job waits for a slot.
-        static DerivedNumber FollowSlots(int? maxActive, int active) => maxActive is { } cap
-            ? new("Follow", Math.Max(0, cap - active).ToString("N0", CultureInfo.InvariantCulture),
-                $"max_active_downloads {cap} - {active} already queued; free slots don't limit it, the Download job waits for one")
-            : new("Follow", "no limit", "free slots don't limit what it selects; the Download job waits for one");
-
-        DerivedNumber SelectionSlots(string label, int unsatBuffer, int? maxActive, int active) => new(
+        DerivedNumber Slots(string label, int unsatBuffer) => new(
             label,
-            SelectionBudget.Compute(account.UnsatLimit, account.UnsatCount, unsatBuffer, maxActive, active).ToString("N0", CultureInfo.InvariantCulture),
-            SelectionBudget.Explain(account.UnsatLimit, account.UnsatCount, unsatBuffer, maxActive, active));
+            SelectionBudget.FreeSlots(account.UnsatLimit, account.UnsatCount, unsatBuffer).ToString("N0", CultureInfo.InvariantCulture),
+            SelectionBudget.ExplainFreeSlots(account.UnsatLimit, account.UnsatCount, unsatBuffer));
+    }
+
+    /// <summary>
+    /// How many more each block may queue: its `max_active_downloads` less what it has waiting. Every autograb has one,
+    /// 20 when it sets none; the unnamed autograbs share theirs. Read from the queue alone.
+    /// </summary>
+    private async Task<List<DerivedNumber>> DescribeQueueRoomAsync(CancellationToken cancellationToken)
+    {
+        var lines = new List<DerivedNumber>();
+        foreach (var block in BlocksWithOwnBudgets().Where(b => b.MaxActiveDownloads is not null || b.IsAutograb))
+        {
+            var cap = block.MaxActiveDownloads ?? SelectionBudget.DefaultAutograbCap;
+            var active = await SelectionQueue.ActiveForGrabberAsync(dbContext, block.GrabberName, block.IsPrefix, cancellationToken);
+            lines.Add(Room(block.Label, cap, active, isDefault: block.MaxActiveDownloads is null));
+        }
+
+        if (settings.Autograb.Any(a => string.IsNullOrWhiteSpace(a.Name)))
+        {
+            var active = await SelectionQueue.ActiveForUnnamedAutograbsAsync(dbContext, cancellationToken);
+            lines.Add(Room("Autograbs without a name", SelectionBudget.DefaultAutograbCap, active, isDefault: true));
+        }
+
+        return lines;
+
+        static DerivedNumber Room(string label, int cap, int active, bool isDefault) => new(
+            label,
+            SelectionBudget.Compute(cap, active).ToString("N0", CultureInfo.InvariantCulture),
+            SelectionBudget.Explain(cap, active, isDefault));
     }
 
     private List<DerivedNumber> DescribeWedges(MamAccountState account)

@@ -190,7 +190,9 @@ public static class ConfigSummary
             var entry = settings.Autograb[i];
             var type = entry.Type?.ToString();
             rows.Add((AutoDownloaderJobNames.Autograb(entry, i),
-                $"autograb {type}, cost {Underscored(entry.Cost.ToString())}, {Schedule(entry.SearchInterval ?? settings.SearchInterval)}{DryRun(entry.DryRun)}"));
+                $"autograb {type}, cost {Underscored(entry.Cost.ToString())}, {Schedule(entry.SearchInterval ?? settings.SearchInterval)}, "
+                + $"at most {entry.MaxActiveDownloads ?? Fetchshelf.Core.AutoDownloader.SelectionBudget.DefaultAutograbCap} waiting"
+                + (entry.MaxActiveDownloads is null ? " (the default)" : "") + DryRun(entry.DryRun)));
         }
 
         for (var i = 0; i < settings.HardcoverList.Count; i++)

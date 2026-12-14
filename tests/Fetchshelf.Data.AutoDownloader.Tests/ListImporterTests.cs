@@ -98,10 +98,10 @@ public sealed class ListImporterTests : IDisposable
         public List<string> Searches => searches;
 
         public Task<ListRunSummary> RunAsync(HardcoverListEntry entry) =>
-            createImporter(context).RunAsync(ListDefinition.ForHardcover(entry, 0), books, unsatBuffer: 0, ignoreTorrents: []);
+            createImporter(context).RunAsync(ListDefinition.ForHardcover(entry, 0), books, ignoreTorrents: []);
 
         public Task<ListRunSummary> RunAsync(ListDefinition list, IListBookSource source) =>
-            createImporter(context).RunAsync(list, source, unsatBuffer: 0, ignoreTorrents: []);
+            createImporter(context).RunAsync(list, source, ignoreTorrents: []);
     }
 
     /// <summary>A harness whose MAM search answers with <paramref name="searchResponse"/> for each search text.</summary>
@@ -677,8 +677,10 @@ public sealed class ListImporterTests : IDisposable
     }
 
     [Fact]
-    public async Task RunAsync_ListsOwnUnsatBuffer_LowersTheRunsLimit()
+    public async Task RunAsync_NoFreeSlot_StillSelects_TheDownloadJobWeighsTheSlots()
     {
+        // A list queues behind what is already there: with no slot free beyond its buffer it selects all the same, and
+        // its selection waits in the queue until the Download job can start it.
         var harness = CreateHarness(_ => Results(Record(11, "Dune", "Frank Herbert")));
         harness.Books.Books = [Book(1, "Dune")];
         var entry = Entry(grab: AudioOnly());
@@ -686,11 +688,9 @@ public sealed class ListImporterTests : IDisposable
 
         var summary = await harness.RunAsync(entry);
 
-        Assert.Equal((0, 0), (summary.Selected, summary.Searched));
-        Assert.Empty(harness.Searches);
-        Assert.Equal("this run's limit is 0 selections (unsatisfied-snatch slots: 20 allowed - 0 in use - unsat_buffer 20)", summary.Note);
-        // The books are read and stored all the same, to be searched once there is room.
-        Assert.Null(Item(harness, 1).AudioStatus);
+        Assert.Equal((1, 1), (summary.Selected, summary.Searched));
+        Assert.Null(summary.Note);
+        Assert.Single(harness.Context.SelectedTorrents);
     }
 
     [Fact]

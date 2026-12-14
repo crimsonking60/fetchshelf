@@ -61,7 +61,7 @@ public sealed class UpgradeRunnerTests : IDisposable
         public List<string> Searches => searches;
 
         public Task<UpgradeRunSummary> RunAsync(UpgradeSettings? settings = null, IReadOnlyList<long>? ignoreTorrents = null) =>
-            create(settings ?? Settings()).RunAsync(unsatBuffer: 0, ignoreTorrents: ignoreTorrents ?? []);
+            create(settings ?? Settings()).RunAsync(ignoreTorrents: ignoreTorrents ?? []);
     }
 
     private Harness CreateHarness(Func<string, HttpResponseMessage> searchResponse, int unsatLimit = 20, ListLogger<UpgradeRunner>? logger = null)
@@ -187,17 +187,16 @@ public sealed class UpgradeRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task ItsOwnUnsatBuffer_LowersTheRunsLimit()
+    public async Task TheFreeSlots_DontLimitWhatItSelects_TheDownloadJobWeighsThem()
     {
-        var harness = CreateHarness(Results(Record(2, filetype: "m4b")));
+        var harness = CreateHarness(Results(Record(2, filetype: "m4b")), unsatLimit: 1);
         Add(harness, Copy("hash1"));
         var settings = Settings();
-        settings.UnsatBuffer = 20; // the account has 20 slots, none in use
+        settings.UnsatBuffer = 20; // more than the account's one slot
 
         var summary = await harness.RunAsync(settings);
 
-        Assert.Equal((0, 0), (summary.Searched, summary.Selected));
-        Assert.Empty(harness.Searches);
+        Assert.Equal((1, 1), (summary.Searched, summary.Selected));
     }
 
     [Fact]
@@ -337,7 +336,7 @@ public sealed class UpgradeRunnerTests : IDisposable
         var summary = await new UpgradeRunner(
             harness.Context, new MamClient(new HttpClient(new FakeHttpMessageHandler(_ => throw new InvalidOperationException("no MAM call expected"))), new MamClientOptions { MamId = "cookie" }),
             new MamAccessGate(), new SelectionRunner(harness.Context, new EventStore(harness.Context), [], lists),
-            Settings(), Libraries, lists, new Clock(Now), delay: (_, _) => Task.CompletedTask).RunAsync(0, []);
+            Settings(), Libraries, lists, new Clock(Now), delay: (_, _) => Task.CompletedTask).RunAsync([]);
 
         Assert.Equal(0, summary.Searched);
     }
@@ -405,10 +404,12 @@ public sealed class UpgradeRunnerTests : IDisposable
             Content = new StringContent(body.Contains("Messiah", StringComparison.Ordinal)
                 ? Results(Record(4, title: "Dune Messiah", filetype: "m4b"))
                 : Results(Record(2, filetype: "m4b"))),
-        }, unsatLimit: 1);
+        });
         Add(harness, Copy("hash1"), Copy("hash2", title: "Dune Messiah"));
+        var settings = Settings();
+        settings.MaxActiveDownloads = 1;
 
-        var summary = await harness.RunAsync();
+        var summary = await harness.RunAsync(settings);
 
         Assert.Equal((1, 1), (summary.Searched, summary.Selected));
         Assert.Null(Stored(harness, "hash2").UpgradeSearchedAt);

@@ -1,39 +1,33 @@
 namespace Fetchshelf.Core.AutoDownloader;
 
-/// <summary>Computes an autograbber run's selection budget.</summary>
+/// <summary>
+/// How many torrents a selecting job's run may select. Only the block's `max_active_downloads` caps it: the free
+/// unsatisfied-snatch slots, `unsat_buffer`, the ratio and the wedges are the Download job's to weigh, when it starts each
+/// torrent, in the queue's order.
+/// </summary>
 public static class SelectionBudget
 {
-    /// <summary>
-    /// Budget = unsat limit − unsat count − buffer, floored at 0, further capped by
-    /// (`maxActiveDownloads` − currently active for this grabber) when `maxActiveDownloads` is set.
-    /// </summary>
-    public static long Compute(
-        long unsatLimit, long unsatCount, long unsatBuffer, long? maxActiveDownloads, long currentActiveForGrabber)
-    {
-        var budget = Math.Max(0, unsatLimit - unsatCount - unsatBuffer);
+    /// <summary>The `max_active_downloads` of an `[[autograb]]` that sets none: a broad filter would otherwise queue everything it matches.</summary>
+    public const int DefaultAutograbCap = 20;
 
-        if (maxActiveDownloads is { } cap)
-        {
-            var remainingCap = Math.Max(0, cap - currentActiveForGrabber);
-            budget = Math.Min(budget, remainingCap);
-        }
+    /// <summary>`max_active_downloads` − the block's selections already waiting, floored at 0; no cap means no limit.</summary>
+    public static long Compute(long? maxActiveDownloads, long currentActiveForGrabber) =>
+        maxActiveDownloads is { } cap ? Math.Max(0, cap - currentActiveForGrabber) : long.MaxValue;
 
-        return budget;
-    }
+    /// <summary>Where <see cref="Compute"/>'s number comes from, for log lines and run summaries.</summary>
+    /// <param name="isDefault">Whether the cap is <see cref="DefaultAutograbCap"/>, as the block sets none.</param>
+    public static string Explain(long? maxActiveDownloads, long currentActiveForGrabber, bool isDefault = false) =>
+        maxActiveDownloads is { } cap
+            ? $"max_active_downloads {cap}{(isDefault ? " (an autograb's default)" : "")} - {currentActiveForGrabber} already queued"
+            : "no max_active_downloads";
 
     /// <summary>
-    /// Where <see cref="Compute"/>'s number comes from, for log lines: the free unsatisfied-snatch slots, or
-    /// `max_active_downloads` when that is the tighter cap.
+    /// The unsatisfied-snatch slots the Download job may still fill for a block: unsat limit − unsat count −
+    /// `unsat_buffer`, floored at 0.
     /// </summary>
-    public static string Explain(
-        long unsatLimit, long unsatCount, long unsatBuffer, long? maxActiveDownloads, long currentActiveForGrabber)
-    {
-        var unsatBudget = Math.Max(0, unsatLimit - unsatCount - unsatBuffer);
-        if (maxActiveDownloads is { } cap && Math.Max(0, cap - currentActiveForGrabber) < unsatBudget)
-        {
-            return $"max_active_downloads {cap} - {currentActiveForGrabber} already queued";
-        }
+    public static long FreeSlots(long unsatLimit, long unsatCount, long unsatBuffer) => Math.Max(0, unsatLimit - unsatCount - unsatBuffer);
 
-        return $"unsatisfied-snatch slots: {unsatLimit} allowed - {unsatCount} in use - unsat_buffer {unsatBuffer}";
-    }
+    /// <summary>Where <see cref="FreeSlots"/>'s number comes from.</summary>
+    public static string ExplainFreeSlots(long unsatLimit, long unsatCount, long unsatBuffer) =>
+        $"unsatisfied-snatch slots: {unsatLimit} allowed - {unsatCount} in use - unsat_buffer {unsatBuffer}";
 }
