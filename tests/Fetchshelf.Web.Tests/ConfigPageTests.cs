@@ -138,6 +138,37 @@ public class ConfigPageTests
     }
 
     [Fact]
+    public async Task Get_ConfigPage_GrabBlocks_ShowTheirCostAndTheFilterPartsThatAreSet()
+    {
+        using var fixture = new FetchshelfWebAppFixture("""
+            mam_id = ""
+
+            [follow]
+
+            [[follow.grab]]
+            cost = "ratio"
+            max_size = "100 MiB"
+            max_authors = 3
+
+            [[follow.grab]]
+            cost = "wedge"
+
+            [[follow.grab]]
+            cost = "try_wedge"
+            media_type = ["Audiobook"]
+            categories = { ebook = false }
+            """);
+
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/config"));
+
+        Assert.Contains("<th>Grab blocks</th>", html);
+        // As in effect: the top-level languages and min_seeders included.
+        Assert.Contains("ratio: Languages: any; Size: at most 100 MiB; Seeders: at least 1; Authors: at most 3<br />", html);
+        Assert.Contains(" wedge: Languages: any; Seeders: at least 1<br />", html);
+        Assert.Contains("try_wedge: Categories: audio (all); Media types: Audiobook; Languages: any; Seeders: at least 1<br />", html);
+    }
+
+    [Fact]
     public async Task Get_ConfigPage_ListsHardcoverLists_ButNeverTheToken()
     {
         using var fixture = new FetchshelfWebAppFixture("""

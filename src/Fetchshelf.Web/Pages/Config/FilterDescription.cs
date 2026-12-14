@@ -46,6 +46,20 @@ public static class FilterDescription
     }
 
     /// <summary>
+    /// A `grab` block of a list, `[follow]` or `[upgrade]` on one line: its cost, then each part of its filter that is set,
+    /// such as "ratio: Size: at most 100 MiB; Authors: at most 3". The categories are left out while they are the default.
+    /// </summary>
+    public static string DescribeGrab(GrabEntry grab)
+    {
+        var parts = Describe(grab).Where(line => line != DefaultCategories).ToList();
+        var cost = EnumYamlConverter.NameOf(grab.Cost);
+        return parts.Count == 0 ? cost : $"{cost}: {string.Join("; ", parts)}";
+    }
+
+    /// <summary>What <see cref="Categories"/> says for the default categories: audiobooks and ebooks of every category.</summary>
+    private static readonly string DefaultCategories = Categories(new CategoriesConfig());
+
+    /// <summary>
     /// The main types a torrent may be, with their categories: "Categories: audio (all), ebook (Fantasy, Science
     /// Fiction)". Musicology and radio are left out unless allowed, as they are by default.
     /// </summary>

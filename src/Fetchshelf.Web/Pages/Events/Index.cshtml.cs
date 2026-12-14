@@ -1,4 +1,5 @@
 using System.Globalization;
+using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data;
 using Fetchshelf.Data.Entities;
@@ -21,6 +22,49 @@ public class IndexModel(FetchshelfDbContext dbContext) : PageModel
 
     [BindProperty(SupportsGet = true)]
     public string? Field { get; set; }
+
+    /// <summary>A grab's cost, as events record it (<c>Ratio</c>, <c>UseWedge</c>...): only the grabs paid for that way.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Cost { get; set; }
+
+    /// <summary>Only the events of the last this many days; unset for any time.</summary>
+    [BindProperty(SupportsGet = true)]
+    public int? Days { get; set; }
+
+    /// <summary>The choices of the period dropdown, in days.</summary>
+    public static IReadOnlyList<(int Days, string Label)> DaysOptions { get; } =
+        [(1, "Last 24 hours"), (7, "Last 7 days"), (30, "Last 30 days"), (90, "Last 90 days")];
+
+    /// <summary>The costs grabs were recorded with, for the Cost dropdown, in the order of <see cref="SelectedTorrentCost"/>.</summary>
+    public IReadOnlyList<string> CostOptions { get; private set; } = [];
+
+    /// <summary>A cost as the Cost dropdown names it.</summary>
+    public static string CostLabel(string cost) =>
+        Enum.TryParse<SelectedTorrentCost>(cost, out var parsed)
+            ? parsed switch
+            {
+                SelectedTorrentCost.Vip => "VIP",
+                SelectedTorrentCost.PersonalFreeleech => "Personal freeleech",
+                SelectedTorrentCost.GlobalFreeleech => "Global freeleech",
+                SelectedTorrentCost.UseWedge => "Wedge",
+                SelectedTorrentCost.TryWedge => "Wedge if one is left",
+                _ => "Ratio",
+            }
+            : cost;
+
+    /// <summary>
+    /// Whether only grabs are shown (the Grabbed type, or a cost chosen), so each shows its size and the page their total:
+    /// what a cost paid for, such as the ratio.
+    /// </summary>
+    public bool ShowsGrabSizes => Type == EventKind.Grabbed || !string.IsNullOrWhiteSpace(Cost);
+
+    /// <summary>The total size of the grabs shown, on every page, and how many have no size known.</summary>
+    public (long Bytes, int Unknown) GrabTotal { get; private set; }
+
+    private IReadOnlyDictionary<long, long> _sizes = new Dictionary<long, long>();
+
+    /// <summary>A grab's size as MAM gave it, from its torrent or its selection; null when neither is still kept.</summary>
+    public long? GrabSize(EventEntity e) => e.MamId is { } mamId && _sizes.TryGetValue(mamId, out var size) ? size : null;
 
     /// <summary>"OccurredAt" (the default) or "Type".</summary>
     [BindProperty(SupportsGet = true)]
@@ -53,7 +97,7 @@ public class IndexModel(FetchshelfDbContext dbContext) : PageModel
 
     /// <summary>Whether any filter is set, so the page offers to clear them.</summary>
     public bool HasFilters => Type is not null || !string.IsNullOrWhiteSpace(Grabber) || !string.IsNullOrWhiteSpace(Linker)
-        || (FiltersByField && !string.IsNullOrWhiteSpace(Field));
+        || (FiltersByField && !string.IsNullOrWhiteSpace(Field)) || !string.IsNullOrWhiteSpace(Cost) || Days is not null;
 
     /// <summary>The route values without any filter: the page size stays.</summary>
     public Dictionary<string, string> ClearedRouteValues() => new() { [nameof(PageSize)] = PageSize.ToString(CultureInfo.InvariantCulture) };
@@ -74,6 +118,8 @@ public class IndexModel(FetchshelfDbContext dbContext) : PageModel
             [nameof(Grabber)] = Grabber ?? string.Empty,
             [nameof(Linker)] = Linker ?? string.Empty,
             [nameof(Field)] = FiltersByField ? Field ?? string.Empty : string.Empty,
+            [nameof(Cost)] = Cost ?? string.Empty,
+            [nameof(Days)] = Days?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
             [nameof(PageSize)] = PageSize.ToString(CultureInfo.InvariantCulture),
             [nameof(Sort)] = Sort,
             [nameof(Dir)] = Dir,
@@ -102,6 +148,36 @@ public class IndexModel(FetchshelfDbContext dbContext) : PageModel
     public string TorrentLabel(EventEntity e) =>
         e.TorrentId is { } id && _titles.TryGetValue(id, out var title) ? title : e.TorrentId ?? string.Empty;
 
+    private sealed class MamIdSize
+    {
+        public long MamId { get; set; }
+
+        public long? Size { get; set; }
+    }
+
+    /// <summary>
+    /// The size of every grabbed torrent by MAM id, from its torrent, or from its selection when it never got that far.
+    /// Read from the stored metadata in SQL, as the metadata of thousands of torrents is too much to load.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<long, long>> GrabSizesAsync()
+    {
+        var grabbed = (int)EventKind.Grabbed;
+        var rows = await dbContext.Database.SqlQuery<MamIdSize>($"""
+            SELECT MamId, MAX(json_extract(MetadataJson, '$.TotalSizeBytes')) AS Size FROM Torrents
+            WHERE MamId IN (SELECT MamId FROM Events WHERE Kind = {grabbed}) GROUP BY MamId
+            UNION ALL
+            SELECT MamId, MAX(json_extract(MetadataJson, '$.TotalSizeBytes')) AS Size FROM SelectedTorrents
+            WHERE MamId IN (SELECT MamId FROM Events WHERE Kind = {grabbed}) GROUP BY MamId
+            """).ToListAsync();
+        var sizes = new Dictionary<long, long>();
+        foreach (var row in rows.Where(row => row.Size is > 0))
+        {
+            sizes.TryAdd(row.MamId, row.Size!.Value); // the torrent's first, as UNION ALL keeps the order
+        }
+
+        return sizes;
+    }
+
     public async Task OnGetAsync()
     {
         PageSize = PageSizeCookie.Apply(HttpContext, "events", PageSize);
@@ -129,13 +205,35 @@ public class IndexModel(FetchshelfDbContext dbContext) : PageModel
             query = query.Where(e => e.FieldChangesJson != null && e.FieldChangesJson.Contains(fieldJson));
         }
 
+        if (!string.IsNullOrWhiteSpace(Cost))
+        {
+            query = query.Where(e => e.Kind == EventKind.Grabbed && e.Cost == Cost);
+        }
+
+        var costs = await DistinctNamesAsync(dbContext.Events.Where(e => e.Kind == EventKind.Grabbed).Select(e => e.Cost));
+        CostOptions = WithCurrent(
+            costs.OrderBy(cost => Enum.TryParse<SelectedTorrentCost>(cost, out var parsed) ? (int)parsed : int.MaxValue).ToList(), Cost);
         GrabberOptions = WithCurrent(await DistinctNamesAsync(dbContext.Events.Select(e => e.GrabberName)), Grabber);
         LinkerOptions = WithCurrent(await DistinctNamesAsync(dbContext.Events.Select(e => e.LinkerName)), Linker);
 
         // Sorted and paged in memory: the SQLite EF Core provider cannot translate ORDER BY over a
         // DateTimeOffset column (see the same note in Pages/Torrents/Index.cshtml.cs).
         var matched = await query.ToListAsync();
+        if (Days is { } days and > 0)
+        {
+            // In memory too, as the provider can't compare DateTimeOffset columns either.
+            var since = DateTimeOffset.UtcNow.AddDays(-days);
+            matched = matched.Where(e => e.OccurredAt >= since).ToList();
+        }
+
         TotalCount = matched.Count;
+        if (ShowsGrabSizes)
+        {
+            _sizes = await GrabSizesAsync();
+            var sizes = matched.Select(GrabSize).ToList();
+            GrabTotal = (sizes.Sum(size => size ?? 0), sizes.Count(size => size is null));
+        }
+
         // Rows with the same time or type are kept newest first, whichever way the list is sorted.
         var newestFirst = matched.OrderByDescending(e => e.OccurredAt);
         var ordered = Sort == "Type" ? SortState.Apply(newestFirst, e => EventLabels.For(e.Kind)) : SortState.Apply(matched, e => e.OccurredAt);

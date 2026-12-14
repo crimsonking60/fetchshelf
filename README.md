@@ -55,6 +55,7 @@ setup. If you use one, please report how it went, good or bad (see
 - `[search] unsat_buffer` and `wedge_buffer`.
 - The **Language** choice on the **Books** page.
 - The quality pill on a follow's finds.
+- The **Events** page's Cost and period filters, and the grabs' sizes and total.
 - `[[hardcover_list]]`: matching by ISBN or ASIN, the weekly search for books MAM doesn't have, and searching again
   for a selection that was removed. Another user's list is confirmed.
 - `[follow] audiobookshelf_series` leaving the books Audiobookshelf has out of the Follow job's finds. Following the

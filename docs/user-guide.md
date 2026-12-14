@@ -2673,8 +2673,11 @@ edited by hand or came from MAM (an autograb, list or Follow coming across a tor
 180 characters and **... more**, which opens the whole text over the page. Events are never edited, so you can
 use them to see why something happened. Filter
 the list with the dropdowns above it: by event type, by the job that grabbed a torrent (an autograb, a list,
-Follow, Upgrade or the Search page), or by the library that linked it. With the type set to *Updated*, a
-further dropdown filters by the field an update changed. A choice applies straight away; **Clear filters** shows the whole list again. Pages hold 25 events; choose 50, 100, 500 or *All* under *Per page* below the list. Your
+Follow, Upgrade or the Search page), by what a grab cost (*Ratio*, *Wedge*, *VIP*, a freeleech...), by when (the last
+24 hours, 7, 30 or 90 days), or by the library that linked it. With the type set to *Updated*, a
+further dropdown filters by the field an update changed. With the type set to *Grabbed*, or a cost chosen, each grab
+shows its size and a line above the list says how many grabs there are and what they took in all, on every page:
+*Ratio* with *Last 30 days* says how much of the ratio the last month's downloads cost, and the job that grabbed them. A choice applies straight away; **Clear filters** shows the whole list again. Pages hold 25 events; choose 50, 100, 500 or *All* under *Per page* below the list. Your
 browser remembers the choice for this list. Use the page numbers, **Prev** and **Next** to move between
 pages.
 

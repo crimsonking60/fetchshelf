@@ -263,7 +263,7 @@
     else
     {
         <table class="phone-cards phone-labels">
-            <thead><tr><th class="phone-title">Name</th><th>Books</th><th>Preferred format</th><th>Grab costs</th><th>Category</th>@Html.Raw(BudgetHeaders)<th>Dry run</th></tr></thead>
+            <thead><tr><th class="phone-title">Name</th><th>Books</th><th>Preferred format</th><th>Grab blocks</th><th>Category</th>@Html.Raw(BudgetHeaders)<th>Dry run</th></tr></thead>
             <tbody>
                 @foreach (var entry in settings.HardcoverList)
                 {
@@ -271,7 +271,7 @@
                         <td>@entry.Name</td>
                         <td>@(entry.List is { } slug ? $"list {slug}" : $"status {entry.Status}")</td>
                         <td>@(entry.PreferFormat?.ToString() ?? "-")</td>
-                        <td>@string.Join(", ", entry.Grab.Select(g => g.Cost))</td>
+                        <td class="grab-blocks">@foreach (var grab in entry.Grab) { @Fetchshelf.Web.Pages.Config.FilterDescription.DescribeGrab(grab)<br /> }</td>
                         <td>@entry.Category</td>
                         <td>@Buffer(entry.UnsatBuffer, settings.UnsatBuffer)</td>
                         <td>@Buffer(entry.WedgeBuffer, settings.WedgeBuffer)</td>
@@ -293,7 +293,7 @@
     else
     {
         <table id="file-lists" class="phone-cards phone-labels">
-            <thead><tr><th class="phone-title">Name</th><th>File</th><th>Shelf</th><th>Preferred format</th><th>Grab costs</th><th>Category</th>@Html.Raw(BudgetHeaders)<th>Dry run</th></tr></thead>
+            <thead><tr><th class="phone-title">Name</th><th>File</th><th>Shelf</th><th>Preferred format</th><th>Grab blocks</th><th>Category</th>@Html.Raw(BudgetHeaders)<th>Dry run</th></tr></thead>
             <tbody>
                 @for (var i = 0; i < settings.FileList.Count; i++)
                 {
@@ -303,7 +303,7 @@
                         <td><code>@entry.Path</code></td>
                         <td>@(entry.Shelf ?? "-")</td>
                         <td>@(entry.PreferFormat?.ToString() ?? "-")</td>
-                        <td>@string.Join(", ", entry.Grab.Select(g => g.Cost))</td>
+                        <td class="grab-blocks">@foreach (var grab in entry.Grab) { @Fetchshelf.Web.Pages.Config.FilterDescription.DescribeGrab(grab)<br /> }</td>
                         <td>@entry.Category</td>
                         <td>@Buffer(entry.UnsatBuffer, settings.UnsatBuffer)</td>
                         <td>@Buffer(entry.WedgeBuffer, settings.WedgeBuffer)</td>
@@ -325,11 +325,11 @@
     else
     {
         <table id="bookmarks-list" class="phone-cards phone-labels">
-            <thead><tr><th class="phone-title">Name</th><th>Grab costs</th><th>Category</th>@Html.Raw(BudgetHeaders)<th>Dry run</th></tr></thead>
+            <thead><tr><th class="phone-title">Name</th><th>Grab blocks</th><th>Category</th>@Html.Raw(BudgetHeaders)<th>Dry run</th></tr></thead>
             <tbody>
                 <tr>
                     <td>@AutoDownloaderJobNames.BookmarksList(bookmarks)</td>
-                    <td>@string.Join(", ", bookmarks.Grab.Select(g => g.Cost))</td>
+                    <td class="grab-blocks">@foreach (var grab in bookmarks.Grab) { @Fetchshelf.Web.Pages.Config.FilterDescription.DescribeGrab(grab)<br /> }</td>
                     <td>@bookmarks.Category</td>
                     <td>@Buffer(bookmarks.UnsatBuffer, settings.UnsatBuffer)</td>
                     <td>@Buffer(bookmarks.WedgeBuffer, settings.WedgeBuffer)</td>
@@ -350,14 +350,14 @@
     else
     {
         <table id="follow-settings" class="phone-cards phone-labels">
-            <thead><tr><th>Searches per run</th><th>Search again after</th><th>Interval</th><th>Preferred format</th><th>Grab costs</th><th>Category</th>@Html.Raw(BudgetHeaders)<th>Dry run</th><th>Audiobookshelf series</th></tr></thead>
+            <thead><tr><th>Searches per run</th><th>Search again after</th><th>Interval</th><th>Preferred format</th><th>Grab blocks</th><th>Category</th>@Html.Raw(BudgetHeaders)<th>Dry run</th><th>Audiobookshelf series</th></tr></thead>
             <tbody>
                 <tr>
                     <td>@follow.SearchesPerRun</td>
                     <td>@follow.SearchAgainAfter hours</td>
                     <td>@(follow.SearchInterval is { } interval ? $"{interval} minutes" : "global")</td>
                     <td>@(follow.PreferFormat?.ToString() ?? "-")</td>
-                    <td>@string.Join(", ", follow.Grab.Select(g => g.Cost))</td>
+                    <td class="grab-blocks">@foreach (var grab in follow.Grab) { @Fetchshelf.Web.Pages.Config.FilterDescription.DescribeGrab(grab)<br /> }</td>
                     <td>@follow.Category</td>
                     <td>@Buffer(follow.UnsatBuffer, settings.UnsatBuffer)</td>
                     <td>@Buffer(follow.WedgeBuffer, settings.WedgeBuffer)</td>
@@ -381,14 +381,14 @@
     else
     {
         <table id="upgrade-settings" class="phone-cards phone-labels">
-            <thead><tr><th>Searches per run</th><th>Search again after</th><th>Interval</th><th>Libraries</th><th>Grab costs</th>@Html.Raw(BudgetHeaders)<th>Dry run</th></tr></thead>
+            <thead><tr><th>Searches per run</th><th>Search again after</th><th>Interval</th><th>Libraries</th><th>Grab blocks</th>@Html.Raw(BudgetHeaders)<th>Dry run</th></tr></thead>
             <tbody>
                 <tr>
                     <td>@upgrade.SearchesPerRun</td>
                     <td>@upgrade.SearchAgainAfter days</td>
                     <td>@(upgrade.SearchInterval is { } interval ? $"{interval} minutes" : "global")</td>
                     <td>@(upgrade.Libraries.Count == 0 ? "all" : string.Join(", ", upgrade.Libraries))</td>
-                    <td>@string.Join(", ", upgrade.Grab.Select(g => g.Cost))</td>
+                    <td class="grab-blocks">@foreach (var grab in upgrade.Grab) { @Fetchshelf.Web.Pages.Config.FilterDescription.DescribeGrab(grab)<br /> }</td>
                     <td>@Buffer(upgrade.UnsatBuffer, settings.UnsatBuffer)</td>
                     <td>@Buffer(upgrade.WedgeBuffer, settings.WedgeBuffer)</td>
                     <td>@Cap(upgrade.MaxActiveDownloads)</td>
