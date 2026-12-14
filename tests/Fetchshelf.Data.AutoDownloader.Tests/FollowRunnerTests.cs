@@ -635,6 +635,9 @@ public sealed class FollowRunnerTests : IDisposable
         Assert.Empty(harness.Context.SelectedTorrents.AsNoTracking());
         var find = Assert.Single(Finds(harness));
         Assert.Equal((5L, FollowFindStatus.New, null, (long?)(100L * 1024 * 1024)), (find.MamId, find.Status, find.SeriesDisplay, find.SizeBytes));
+        // Its file types and how complete its metadata is, for the Quality pill on the list of finds.
+        Assert.Equal(("m4b", "Poor"), (find.FileTypes, find.MetadataQuality));
+        Assert.Equal(["description", "cover", "genres", "narrator", "ISBN or ASIN"], find.MetadataMissing!.Split('\n'));
         Assert.Contains("\"srchIn\":[\"author\"]", Assert.Single(harness.Searches));
 
         // Searched again later, a find already listed is not listed twice.
@@ -645,21 +648,23 @@ public sealed class FollowRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task AFindAlreadyListedWithoutASize_GetsItWhenSearchedAgain()
+    public async Task AFindAlreadyListedWithoutASizeOrQuality_GetsThemWhenSearchedAgain()
     {
         var harness = CreateHarness(Results(Record(5, "Tiamat's Wrath")));
         AddFollows(harness, Follow(FollowKind.Author, "James S. A. Corey"));
         await harness.RunAsync();
 
-        // As a find listed before sizes were kept: it stays listed as it is, and only its size changes.
+        // As a find listed before sizes and quality were kept: it stays listed as it is, and only they change.
         var listed = harness.Context.FollowFinds.Single();
         (listed.SizeBytes, listed.StatusAt) = (null, DateTimeOffset.UnixEpoch);
+        (listed.FileTypes, listed.MetadataQuality, listed.MetadataMissing) = (null, null, null);
         harness.Context.Follows.Single().LastSearchedAt = null;
         harness.Context.SaveChanges();
         await harness.RunAsync();
 
         var find = Assert.Single(Finds(harness));
         Assert.Equal((FollowFindStatus.New, DateTimeOffset.UnixEpoch, (long?)(100L * 1024 * 1024)), (find.Status, find.StatusAt, find.SizeBytes));
+        Assert.Equal(("m4b", "Poor"), (find.FileTypes, find.MetadataQuality));
     }
 
     /// <summary>

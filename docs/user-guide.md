@@ -1711,7 +1711,9 @@ Followed**, **Search now** and **Stop following** buttons.
 
 A series' or author's name opens its own page, with the same buttons and what was found for it: each torrent's
 format, as MAM's media type (*Comic Book / Graphic Novel*, *Periodical Ebook* and the like, as on the **Search**
-page; a find recorded before media types were kept shows *Audiobook* or *Ebook* until a search sees it again), its size, and,
+page; a find recorded before media types were kept shows *Audiobook* or *Ebook* until a search sees it again) with the
+[quality pill](#finding-and-downloading-books) under it (the information as MAM had it when last found, the formats
+against the format lists as they are now; a find recorded before this has none until the next search of its series or author), its size, and,
 for a series, its book number. The **Format** filter still has only audiobooks and ebooks. It lists all of it to begin with; the counts at the top, or the
 *Show* filter, list instead what is to look at (with what was downloaded from it until it is in the library), what is
 not free, selected, in the library, or dismissed.

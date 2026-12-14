@@ -31,7 +31,7 @@ public static class DatabaseMigrator
     /// its own table and leaves <c>user_version</c> alone, so it numbers the changes to stored values that a schema
     /// migration can't make, because they need application code (such as recomputing title keys).
     /// </summary>
-    public const int CurrentDataVersion = 8;
+    public const int CurrentDataVersion = 9;
 
     private static void ApplyDataUpgrades(FetchshelfDbContext dbContext, Action<string> log)
     {
@@ -123,6 +123,19 @@ public static class DatabaseMigrator
             if (reread > 0)
             {
                 log($"{reread} followed series and authors on Auto read every page at their next search, to select what they found to look at");
+            }
+        }
+
+        if (version < 9)
+        {
+            // Version 9: a find keeps its file types and metadata rating for its Quality pill, and a find already listed
+            // gets them when a search sees it again. A follow searched in full only reads new uploads, so each with finds
+            // from before reads every page at its next search, once.
+            var reread = dbContext.Database.ExecuteSqlRaw(
+                "UPDATE Follows SET FullySearchedAt = NULL WHERE FullySearchedAt IS NOT NULL AND EXISTS (SELECT 1 FROM FollowFinds WHERE FollowFinds.FollowId = Follows.Id AND FollowFinds.MetadataQuality IS NULL);");
+            if (reread > 0)
+            {
+                log($"{reread} followed series and authors read every page at their next search, to rate the quality of what they found");
             }
         }
 

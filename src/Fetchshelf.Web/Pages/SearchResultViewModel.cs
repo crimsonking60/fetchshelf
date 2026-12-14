@@ -53,27 +53,8 @@ public sealed record SearchResultViewModel(
     /// </summary>
     public FormatQualityRating? FormatQuality { get; init; }
 
-    /// <summary>The Quality pill's grade: the worse of the metadata's and the formats'.</summary>
-    public MetadataQualityGrade? QualityGrade => MetadataQuality is not { } metadata ? null
-        : FormatQuality is { } format ? Core.Metadata.FormatQuality.Worse(metadata.Grade, format.Grade)
-        : metadata.Grade;
-
-    /// <summary>The pill's word for <see cref="QualityGrade"/>.</summary>
-    public string? QualityLabel => QualityGrade switch
-    {
-        MetadataQualityGrade.Good => "Good",
-        MetadataQualityGrade.Lacking => "Lacking",
-        MetadataQualityGrade.Poor => "Poor",
-        _ => null,
-    };
-
-    /// <summary>The tooltip's first line, what is wrong with the formats; null when nothing is.</summary>
-    public string? FormatQualityDetail => FormatQuality?.Issue;
-
-    /// <summary>The tooltip's metadata line: what is missing, or that nothing is.</summary>
-    public string? MetadataQualityDetail => MetadataQuality is not { } rating ? null
-        : rating.Missing.Count == 0 ? "Author, file types, description, cover, genres and ISBN or ASIN are all there."
-        : $"Missing: {string.Join(", ", rating.Missing)}.";
+    /// <summary>The Quality pill; null without a metadata rating.</summary>
+    public QualityPillViewModel? QualityPill => MetadataQuality is { } metadata ? new QualityPillViewModel(metadata, FormatQuality) : null;
 
     public static SearchResultViewModel From(
         MamTorrentRecord record, long sizeBytes, long? wedgeOverBytes, MamResultStatus status, FormatPreferenceLists? preferenceLists = null) => new(
@@ -85,7 +66,7 @@ public sealed record SearchResultViewModel(
         {
             MamMediaTypeId = MamTorrentMapper.EffectiveMediaTypeId(record),
             Authors = record.Authors.OrderBy(kv => kv.Key).Select(kv => kv.Value).ToList(),
-            MetadataQuality = RateMetadata(record),
+            MetadataQuality = MamMetadataQuality.Rate(record),
             FormatQuality = preferenceLists is null ? null : RateFormats(record, preferenceLists),
             IsSnatchedByMe = record.IsSnatchedByMe,
             CannotDownloadReason = preferenceLists is null ? null : CannotDownloadReasonFor(record, preferenceLists),
@@ -131,17 +112,6 @@ public sealed record SearchResultViewModel(
                 mediaType, preferenceLists.SettingNameFor(mediaType))
             : null;
     }
-
-    /// <summary>Rates the metadata MAM returned for the torrent; see <see cref="Core.Metadata.MetadataQuality"/>.</summary>
-    public static MetadataQualityRating RateMetadata(MamTorrentRecord record) => Core.Metadata.MetadataQuality.Rate(new MetadataQualityFacts(
-        HasAuthor: record.Authors.Values.Any(author => !string.IsNullOrWhiteSpace(author)),
-        Description: record.Description,
-        HasCover: !string.IsNullOrWhiteSpace(record.PosterType),
-        HasGenres: record.GenreCategoryIds.Count > 0,
-        IsAudio: MamTorrentMapper.EffectiveMediaTypeId(record) is 1 or 8,
-        HasNarrator: record.Narrators.Values.Any(narrator => !string.IsNullOrWhiteSpace(narrator)),
-        HasIdentifier: !string.IsNullOrWhiteSpace(record.Isbn),
-        HasFileTypes: !string.IsNullOrWhiteSpace(record.FileTypesRaw)));
 
     /// <summary>Authors longer than this are cut for the Search table (anthologies can list dozens); the full list stays in <see cref="AuthorsDisplay"/>.</summary>
     public const int MaxAuthorsLength = 40;

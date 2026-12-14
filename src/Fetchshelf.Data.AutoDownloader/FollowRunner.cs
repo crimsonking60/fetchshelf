@@ -305,13 +305,14 @@ public sealed class FollowRunner(
         var ofFollow = candidates.Count;
         var finds = await dbContext.FollowFinds.Where(f => f.FollowId == follow.Id).ToDictionaryAsync(f => f.MamId, cancellationToken);
 
-        // Finds already listed are mostly left as they are below, so their sizes are brought up to date here, from every
-        // result: also those that are owned by now, or dismissed. So is a missing language.
+        // Finds already listed are mostly left as they are below, so their sizes and quality are brought up to date here,
+        // from every result: also those that are owned by now, or dismissed.
         foreach (var record in records)
         {
-            if (finds.TryGetValue(record.MamId, out var listed) && SizeOf(record) is { } size)
+            if (finds.TryGetValue(record.MamId, out var listed))
             {
-                listed.SizeBytes = size;
+                listed.SizeBytes = SizeOf(record) ?? listed.SizeBytes;
+                KeepQuality(listed, record);
             }
         }
 
@@ -437,6 +438,15 @@ public sealed class FollowRunner(
     /// <summary>The torrent's size from MAM's listing; null when MAM gives none or one that can't be read, as it is only shown.</summary>
     private static long? SizeOf(MamTorrentRecord record) => MamSizeParser.ParseOrNull(record.SizeRaw);
 
+    /// <summary>Keeps the torrent's file types and metadata rating on its find, for the Quality pill on the list of finds.</summary>
+    private static void KeepQuality(FollowFindEntity find, MamTorrentRecord record)
+    {
+        var rating = MamMetadataQuality.Rate(record);
+        find.FileTypes = record.FileTypesRaw;
+        find.MetadataQuality = rating.Grade.ToString();
+        find.MetadataMissing = string.Join('\n', rating.Missing);
+    }
+
     /// <summary>Adds or updates the follow's find for the torrent. In a dry run nothing is kept: the run discards it.</summary>
     private void Record(FollowEntity follow, Candidate candidate, FollowFindStatus status, Dictionary<long, FollowFindEntity> finds, DateTimeOffset now)
     {
@@ -456,6 +466,7 @@ public sealed class FollowRunner(
                 FoundAt = now,
                 StatusAt = now,
             };
+            KeepQuality(find, candidate.Record);
             finds[find.MamId] = find;
             dbContext.FollowFinds.Add(find);
             return;

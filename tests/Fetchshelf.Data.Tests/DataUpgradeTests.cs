@@ -227,6 +227,7 @@ public sealed class DataUpgradeTests : IDisposable
                     Status = FollowFindStatus.New,
                     FoundAt = fully,
                     StatusAt = fully,
+                    MetadataQuality = "Good", // rated already, so version 9 leaves them alone
                 });
             }
 
@@ -243,6 +244,57 @@ public sealed class DataUpgradeTests : IDisposable
         Assert.Equal(fully, fullySearched["Auto Without"]);
         Assert.Equal(fully, fullySearched["Watched With A Find"]);
         Assert.Contains("1 followed series and authors on Auto read every page at their next search, to select what they found to look at", messages);
+        Assert.Equal(DatabaseMigrator.CurrentDataVersion, DatabaseMigrator.ReadDataVersion(context));
+    }
+
+    [Fact]
+    public void Migrate_DatabaseAtDataVersion8_HasFollowsWithUnratedFindsReadEveryPage()
+    {
+        var fully = DateTimeOffset.UtcNow.AddDays(-3);
+        using (var old = CreateContext())
+        {
+            DatabaseMigrator.Migrate(old);
+            foreach (var name in new[] { "Unrated Find", "Rated Find", "No Finds" })
+            {
+                old.Follows.Add(new FollowEntity
+                {
+                    Kind = FollowKind.Author,
+                    NameKey = name,
+                    DisplayName = name,
+                    Mode = FollowMode.Watch,
+                    CreatedAt = fully,
+                    LastSearchedAt = fully,
+                    FullySearchedAt = fully,
+                });
+            }
+
+            old.SaveChanges();
+            var ids = old.Follows.ToDictionary(f => f.DisplayName, f => f.Id);
+            FollowFindEntity Find(string follow, long mamId, string? quality) => new()
+            {
+                FollowId = ids[follow],
+                MamId = mamId,
+                Title = "A Book",
+                MediaSide = "Audio",
+                Status = FollowFindStatus.Dismissed,
+                FoundAt = fully,
+                StatusAt = fully,
+                MetadataQuality = quality,
+            };
+            old.FollowFinds.AddRange(Find("Unrated Find", 1, null), Find("Rated Find", 2, "Good"));
+            old.SaveChanges();
+            old.Database.ExecuteSqlRaw("PRAGMA user_version = 8;");
+        }
+
+        var messages = new List<string>();
+        using var context = CreateContext();
+        DatabaseMigrator.Migrate(context, log: messages.Add);
+
+        var fullySearched = context.Follows.AsNoTracking().ToDictionary(f => f.DisplayName, f => f.FullySearchedAt);
+        Assert.Null(fullySearched["Unrated Find"]);
+        Assert.Equal(fully, fullySearched["Rated Find"]);
+        Assert.Equal(fully, fullySearched["No Finds"]);
+        Assert.Contains("1 followed series and authors read every page at their next search, to rate the quality of what they found", messages);
         Assert.Equal(DatabaseMigrator.CurrentDataVersion, DatabaseMigrator.ReadDataVersion(context));
     }
 

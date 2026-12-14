@@ -1,3 +1,5 @@
+using Fetchshelf.Core.AutoDownloader;
+using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data;
 using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Entities;
@@ -68,6 +70,27 @@ public sealed class FindListViewModel
         Statuses.TryGetValue(find.MamId, out var status) && status != MamResultStatus.None
             ? new SearchResultStatusViewModel(find.MamId, status)
             : null;
+
+    /// <summary>
+    /// The find's Quality pill, as the Search page shows it for the torrent: its metadata as last found, and its file types
+    /// against the format list for its media type as the settings are now. Null for a find recorded before its quality
+    /// was kept.
+    /// </summary>
+    public static QualityPillViewModel? QualityPill(FollowFindEntity find, FormatPreferenceLists preferenceLists)
+    {
+        if (!Enum.TryParse<MetadataQualityGrade>(find.MetadataQuality, out var grade) || !Enum.IsDefined(grade))
+        {
+            return null;
+        }
+
+        var missing = string.IsNullOrEmpty(find.MetadataMissing) ? [] : find.MetadataMissing.Split('\n');
+        var format = Enum.TryParse<MediaType>(find.MediaType, out var mediaType) && Enum.IsDefined(mediaType) && find.FileTypes is { } fileTypes
+            ? FormatQuality.Rate(
+                preferenceLists.For(mediaType), fileTypes.Split(' ', StringSplitOptions.RemoveEmptyEntries), mediaType,
+                preferenceLists.SettingNameFor(mediaType))
+            : null;
+        return new QualityPillViewModel(new MetadataQualityRating(grade, missing), format);
+    }
 
     /// <summary>Whether a find can still be downloaded or dismissed.</summary>
     public static bool IsWaiting(FollowFindEntity find) => find.Status is FollowFindStatus.New or FollowFindStatus.Wanted;

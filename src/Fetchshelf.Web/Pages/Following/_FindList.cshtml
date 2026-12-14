@@ -1,6 +1,7 @@
 @model Fetchshelf.Web.Pages.Following.FindListViewModel
 @using Fetchshelf.Data.AutoDownloader
 @using Fetchshelf.Web.Pages.Following
+@inject Fetchshelf.Core.AutoDownloader.FormatPreferenceLists PreferenceLists
 @{
     var query = Model.Query;
     var sortRoute = Model.RouteValuesFor(query);
@@ -109,7 +110,12 @@ else
                     {
                         <td class="find-follow"><a asp-page="/Following/Detail" asp-route-id="@follow.Id">@follow.DisplayName</a></td>
                     }
-                    <td class="find-format">@Fetchshelf.Web.Pages.MediaTypeLabels.OfFind(find.MediaType, find.MediaSide)</td>
+                    <td class="find-format">@Fetchshelf.Web.Pages.MediaTypeLabels.OfFind(find.MediaType, find.MediaSide)
+                        @if (FindListViewModel.QualityPill(find, PreferenceLists) is { } pill)
+                        {
+                            <div class="sub unclamped"><partial name="_QualityPill" model="pill" /></div>
+                        }
+                    </td>
                     @if (Model.ShowsLanguage)
                     {
                         <td class="find-language">@(Enum.TryParse<Fetchshelf.Core.Metadata.Language>(find.Language, out var findLanguage) ? Fetchshelf.Core.Metadata.LanguageNameResolver.DisplayName(findLanguage) : "")</td>
