@@ -43,7 +43,7 @@ public class SameBookComparerTests
     }
 
     [Fact]
-    public void AreSameBook_OnlyOneHasEdition_AreNotSameBook()
+    public void AreSameBook_ANumberedEditionAndNone_AreNotSameBook()
     {
         var a = Build(edition: new Edition("2nd Edition", 2));
         var b = Build(edition: null);
@@ -51,14 +51,39 @@ public class SameBookComparerTests
         Assert.False(SameBookComparer.AreSameBook(a, b));
     }
 
-    [Fact]
-    public void AreSameBook_EditionNumberZeroWithDifferentLabels_ReturnsFalse()
+    [Theory]
+    [InlineData("UK Edition", "US Edition")]
+    [InlineData("Revised Edition", null)]
+    [InlineData("Illustrated Edition", null)]
+    [InlineData("2020 Edition", "Deluxe Edition")]
+    [InlineData("Tenth Anniversary Edition", null)]
+    [InlineData("30th Anniversary Edition", "UK Edition")]
+    public void AreSameBook_EditionLabelsWithoutAnEditionNumber_AreSameBook(string label, string? otherLabel)
     {
-        var a = Build(edition: new Edition("UK Edition", 0));
-        var b = Build(edition: new Edition("US Edition", 0));
+        static Edition? EditionOf(string? label) => label is null ? null : new Edition(label, EditionNumberIn(label));
+        var a = Build(edition: EditionOf(label));
+        var b = Build(edition: EditionOf(otherLabel));
+
+        Assert.True(SameBookComparer.AreSameBook(a, b));
+        Assert.True(SameBookComparer.AreSameBook(b, a));
+    }
+
+    [Fact]
+    public void AreSameBook_ANumberedEditionAndALabelOnly_AreNotSameBook()
+    {
+        var a = Build(edition: new Edition("2nd Edition", 2));
+        var b = Build(edition: new Edition("UK Edition", 0));
 
         Assert.False(SameBookComparer.AreSameBook(a, b));
     }
+
+    /// <summary>The number an anniversary's label carries, as the edition extractor gives it ("30th" is 30).</summary>
+    private static int EditionNumberIn(string label) => label switch
+    {
+        "Tenth Anniversary Edition" => 10,
+        "30th Anniversary Edition" => 30,
+        _ => 0,
+    };
 
     [Fact]
     public void AreSameBook_EditionNumberZeroWithMatchingLabel_AreSameBook()

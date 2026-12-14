@@ -2296,7 +2296,11 @@ recording, or one may be missing files. The Clean job logs them on each run, and
 one out by hand.
 
 Two torrents count as **the same book** when their titles match, they have the same media type (ebooks and
-comics count as one), language and edition, they share an author, and they share a narrator or both have none.
+comics count as one), language and edition number, they share an author, and they share a narrator or both have none.
+Only edition numbers keep copies apart: a *2nd Edition* and a *3rd Edition* are two books, and so are a *2nd Edition*
+and a copy without an edition. An edition without a number, such as *UK Edition*, *Revised Edition*, *Illustrated
+Edition* or *2020 Edition*, and an anniversary edition, such as *30th Anniversary Edition*, count as the same book as
+each other and as a copy without an edition, so Clean keeps the better of them.
 Titles are compared ignoring case, accents on Latin letters, punctuation, a leading *The*, *A* or *An*, and the
 words *Volume* and *Vol*; titles in other scripts, such as Cyrillic, Greek, Arabic, Hebrew, Chinese, Japanese or
 Korean, are compared letter for letter. Author and narrator names are compared ignoring case, spacing,
