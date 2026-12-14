@@ -468,6 +468,10 @@ public sealed class DownloadRunnerTests : IDisposable
         var summary = await runner.RunAsync();
 
         Assert.Equal((1, 1), (summary.Started, summary.Failed));
+        var failed = context.SelectedTorrents.AsNoTracking().Single(s => s.StartedAt == null);
+        Assert.Equal(SelectedTorrentEntity.FailedOutcome, failed.LastOutcome);
+        Assert.False(string.IsNullOrEmpty(failed.LastOutcomeDetail));
+        Assert.Null(context.SelectedTorrents.AsNoTracking().Single(s => s.StartedAt != null).LastOutcome);
         Assert.StartsWith("Could not download T by Some Author: ", Assert.Single(logger.Messages(LogLevel.Error)), StringComparison.Ordinal);
         var selections = await context.SelectedTorrents.AsNoTracking().OrderBy(s => s.MamId).ToListAsync();
         Assert.Null(selections[0].StartedAt);
@@ -779,6 +783,10 @@ public sealed class DownloadRunnerTests : IDisposable
         Assert.Equal(1, downloads);
         Assert.All(context.SelectedTorrents, s => Assert.Null(s.RemovedAt));
         Assert.Empty(context.ErroredTorrents);
+        var outcomes = context.SelectedTorrents.AsNoTracking().OrderBy(s => s.MamId).Select(s => new { s.LastOutcome, s.LastOutcomeDetail }).ToList();
+        Assert.Equal(SelectedTorrentEntity.FailedOutcome, outcomes[0].LastOutcome);
+        Assert.Equal(SelectedTorrentEntity.NotReachedOutcome, outcomes[1].LastOutcome);
+        Assert.StartsWith("the run stopped at ", outcomes[1].LastOutcomeDetail);
     }
 
     [Fact]
@@ -913,6 +921,10 @@ public sealed class DownloadRunnerTests : IDisposable
         var started = (await runner.RunAsync()).Started;
 
         Assert.Equal(0, started);
+        // Kept for the Queue page, as written past the run's tracked changes.
+        var kept = context.SelectedTorrents.AsNoTracking().Single();
+        Assert.Equal((nameof(DownloadOutcome.NoUnsatSlot), (string?)null), (kept.LastOutcome, kept.LastOutcomeDetail));
+        Assert.NotNull(kept.LastOutcomeAt);
     }
 
     [Fact]

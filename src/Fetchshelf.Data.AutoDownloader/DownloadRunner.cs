@@ -103,6 +103,8 @@ public sealed class DownloadRunner(
         string? stopReason = null;
         // Why selections wait, as it stood when the first of each kind was held back: later torrents change the budget.
         string? ratioLimit = null, slotLimit = null;
+        // What each selection came to, for the Queue page; written once the run is through (WriteOutcomesAsync).
+        var outcomes = new Dictionary<int, (string? Outcome, string? Detail)>();
         foreach (var selected in pending)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -119,6 +121,12 @@ public sealed class DownloadRunner(
                 failedCount++;
                 stoppedByMam = true;
                 stopReason = ex.Message;
+                outcomes[selected.Id] = (SelectedTorrentEntity.FailedOutcome, ex.Message);
+                foreach (var after in pending.SkipWhile(p => p.Id != selected.Id).Skip(1))
+                {
+                    outcomes[after.Id] = (SelectedTorrentEntity.NotReachedOutcome, $"the run stopped at {name}: {ex.Message}");
+                }
+
                 break;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -137,10 +145,14 @@ public sealed class DownloadRunner(
 
                 dbContext.DiscardPendingChanges();
                 await RecordFailureAsync(selected, name, $"{ex.Message} It stays queued for the next run.", cancellationToken);
+                outcomes[selected.Id] = (SelectedTorrentEntity.FailedOutcome, ex.Message);
                 continue;
             }
 
             LogOutcome(selected, name, outcome, wedgeSpent);
+            outcomes[selected.Id] = outcome is DownloadOutcome.Started or DownloadOutcome.AlreadyDownloadingInClient
+                ? (null, null)
+                : (outcome.ToString(), null);
             if (outcome is DownloadOutcome.LinkStillStaleAfterRefresh or DownloadOutcome.NoLongerOnMam)
             {
                 failedCount++;
@@ -176,10 +188,38 @@ public sealed class DownloadRunner(
             }
         }
 
+        await WriteOutcomesAsync(outcomes);
         var limits = new[] { ratioLimit, slotLimit }.OfType<string>().ToList();
         return new DownloadRunSummary(
             startedCount, failedCount, pending.Count, overRatio + noSlot, limits.Count == 0 ? null : string.Join("; ", limits), stoppedByMam, stopReason,
             paused);
+    }
+
+    /// <summary>
+    /// Keeps what each selection came to, which the Queue page shows for what only this run could find out (no longer
+    /// free, a failure, not reached). Written apart from the run's own changes, which a failure may have discarded, and
+    /// not to be lost to a cancellation; a selection removed meanwhile is left alone.
+    /// </summary>
+    private async Task WriteOutcomesAsync(Dictionary<int, (string? Outcome, string? Detail)> outcomes)
+    {
+        var at = DateTimeOffset.UtcNow;
+        try
+        {
+            foreach (var (id, (outcome, detail)) in outcomes)
+            {
+                await dbContext.SelectedTorrents
+                    .Where(s => s.Id == id && s.RemovedAt == null)
+                    .ExecuteUpdateAsync(
+                        u => u.SetProperty(s => s.LastOutcome, outcome)
+                            .SetProperty(s => s.LastOutcomeDetail, detail)
+                            .SetProperty(s => s.LastOutcomeAt, outcome == null ? null : at),
+                        CancellationToken.None);
+            }
+        }
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            _logger.LogWarning("Could not keep what the run found for the Queue page: {Error}", ex.Message);
+        }
     }
 
     private void LogOutcome(SelectedTorrentEntity selected, string name, DownloadOutcome outcome, bool wedgeSpent)

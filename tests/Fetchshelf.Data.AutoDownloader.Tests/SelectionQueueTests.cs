@@ -151,4 +151,28 @@ public sealed class SelectionQueueTests : IDisposable
         Assert.Null(waiting.PausedAt);
         Assert.False(await SelectionQueue.IsPausedAsync(context, 1));
     }
+
+    [Fact]
+    public async Task MovingOrResuming_ForgetsWhatTheLastDownloadRunFound()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        var (moved, resumed, other) = (
+            Selection(1, SelectedTorrentCost.Ratio, started: false, position: 2),
+            Selection(2, SelectedTorrentCost.Ratio, started: false, position: 3, paused: true),
+            Selection(3, SelectedTorrentCost.Ratio, started: false, position: 1));
+        foreach (var selection in new[] { moved, resumed, other })
+        {
+            (selection.LastOutcome, selection.LastOutcomeAt) = ("NoLongerFree", DateTimeOffset.UtcNow);
+        }
+
+        context.SelectedTorrents.AddRange(moved, resumed, other);
+        await context.SaveChangesAsync();
+
+        await SelectionQueue.MoveAsync(context, [moved.Id], QueueMove.Top);
+        await SelectionQueue.SetPausedAsync(context, [resumed.Id], paused: false, DateTimeOffset.UtcNow);
+
+        Assert.Equal((null, null), (moved.LastOutcome, moved.LastOutcomeAt));
+        Assert.Null(resumed.LastOutcome);
+        Assert.Equal("NoLongerFree", other.LastOutcome);
+    }
 }

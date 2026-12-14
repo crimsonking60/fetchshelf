@@ -44,4 +44,22 @@ public sealed class SelectedTorrentEntity
 
     /// <summary>When it was paused on the Queue page: the Download job leaves it until it is resumed. Null when not paused.</summary>
     public DateTimeOffset? PausedAt { get; set; }
+
+    /// <summary>
+    /// What the last Download run that looked at it and didn't start it found: a <c>DownloadOutcome</c> name, or
+    /// <see cref="FailedOutcome"/> or <see cref="NotReachedOutcome"/>. Null until then, once started, and after a move,
+    /// a resume or an Update on the Queue page, which may change what the next run finds.
+    /// </summary>
+    public string? LastOutcome { get; set; }
+
+    /// <summary>The failure's message, or for <see cref="NotReachedOutcome"/> where and why the run stopped.</summary>
+    public string? LastOutcomeDetail { get; set; }
+
+    public DateTimeOffset? LastOutcomeAt { get; set; }
+
+    /// <summary><see cref="LastOutcome"/> for a selection whose download failed and stays queued.</summary>
+    public const string FailedOutcome = "Failed";
+
+    /// <summary><see cref="LastOutcome"/> for a selection after the one where MAM stopped the run.</summary>
+    public const string NotReachedOutcome = "NotReached";
 }

@@ -2440,7 +2440,7 @@ of Search, Torrents, Books and Series, and <kbd>g</kbd> then a letter to a page 
 | **Statistics** | Totals of the library, and what was grabbed month by month and by whom. |
 | **Unsats burndown** | MAM's own count of unsatisfied torrents going forward, hour by hour from when it was read until it gets to 0, with the hours where seeding completes highlighted. Only in the menu with a `[seeding]` section. See [Seeding torrents until MAM counts them as satisfied](#seeding-torrents-until-mam-counts-them-as-satisfied). |
 | **MAM API stats** | Every call Fetchshelf made to MAM, as a chart and a table, to see the pattern behind a 429 (too many requests). Only in the menu when `mam_id` is set. See [MAM API](#mam-api). |
-| **Queue** | Torrents that are chosen and not yet finished downloading, in the queue's order: those downloading first, then those waiting, numbered in the order the Download job starts them, each with its media type and size. Above them: how many there are and their size, split into those waiting, those paused and those downloading, and the queue by cost, by media type and by what picked it; with MAM set up, the account's numbers as on the **Jobs** page, and how many of those waiting they would let the Download job start. **Picked by** and **State** (*Waiting*, *Paused*, *Downloading*) show only some of the rows, 100 to a page. Click **#** for the queue's order, or **Title**, **Media type**, **Size** or **Cost** to sort by them. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. Under each title is what picked it: an autograb by its name, a list as *List: name*, and following as *Follow: name*. See [The queue's order](#the-queues-order). |
+| **Queue** | Torrents that are chosen and not yet finished downloading, in the queue's order: those downloading first, then those waiting, numbered in the order the Download job starts them, each with its media type and size. Above them: how many there are and their size, split into those waiting, those paused and those downloading, and the queue by cost, by media type and by what picked it; with MAM set up, the account's numbers as on the **Jobs** page, and how many of those waiting they would let the Download job start. **Picked by** and **State** (*Waiting*, *Paused*, *Downloading*) show only some of the rows, 100 to a page. With a MAM account, **Why it waits** says what the next Download run would do with each waiting row (see [Why a torrent waits](#why-a-torrent-waits)). Click **#** for the queue's order, or **Title**, **Media type**, **Size** or **Cost** to sort by them. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. Under each title is what picked it: an autograb by its name, a list as *List: name*, and following as *Follow: name*. See [The queue's order](#the-queues-order). |
 | **Torrents** | Every torrent Fetchshelf knows. |
 | **Books** (home) | Every linked book, audiobooks included, to find one and open it in Audiobookshelf or download it. See [Browsing your books](#browsing-your-books). |
 | **Series** | Every series in the library, with its missing books; with a `[follow]` section, buttons to follow it, set it to Auto or ignore it. It lists the series not ignored unless **All series** or **Ignored** is chosen. |
@@ -2576,6 +2576,32 @@ at the top, as someone is waiting for it; one a job picks goes in at the bottom.
   **All … matching the filters**, and press **Pause**.
 
 A torrent that has started is in qBittorrent, and is paused or resumed there.
+
+#### Why a torrent waits
+
+With a MAM account (`mam_id`), the **Why it waits** column says what the next Download run would do with each
+waiting torrent. It goes through the queue from number 1 with the Download job's own checks, against the account as
+MAM last gave it; nothing is asked of MAM for it.
+
+- *Starts at the next Download run.*
+- *Waits: no unsatisfied-snatch slot is free (38 of 40 in use, unsat_buffer 10).* A slot frees up when a torrent
+  reaches its seeding time. The `unsat_buffer` named is that of the block that picked the torrent.
+- *Waits: the ratio budget left is 1.2 GiB, less than the 3.4 GiB it needs (min_ratio 2).* The budget grows with
+  what the account uploads; a wedge cost (**Update**) downloads it without spending ratio.
+- *Waits: no freeleech wedge to spare (2 left, wedge_buffer 3).*
+- *Waits behind the 3 above it that start first; after them, …*: by the account alone it would start, but the
+  torrents above it take what is left. Moving it up lets it go first.
+- *Paused*, until **Resume**.
+
+The numbers are those a torrent meets once the torrents above it have taken their share, so two rows waiting for the
+same reason can show different numbers. Before the first account read since Fetchshelf started, the column says so;
+while MAM calls are paused, it says until when.
+
+Below the reason, a row shows what the last Download run found that only MAM or qBittorrent could say: that the
+torrent is *no longer free on MAM* (it waits until it is free again, or until its cost is changed with **Update**),
+that it *failed* (with a link to the **Errors** page), or that it was *not reached* because MAM stopped the run at a
+torrent above it. Moving, resuming or updating the row clears it, as the next run may find otherwise. Click **Why it
+waits** to sort the rows by their reason.
 
 ### Torrents
 

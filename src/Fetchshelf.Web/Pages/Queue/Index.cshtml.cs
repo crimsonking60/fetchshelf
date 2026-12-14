@@ -19,7 +19,7 @@ public class IndexModel(
 {
     /// <summary>
     /// "Queue" (the default: the queue's order, the downloading ones first, then those waiting in the order the Download
-    /// job starts them), "Title", "MediaType", "Size" or "Cost".
+    /// job starts them), "Title", "MediaType", "Size", "Cost" or "Wait" (by why each waits).
     /// </summary>
     [BindProperty(SupportsGet = true)]
     public string Sort { get; set; } = QueueSort;
@@ -123,10 +123,27 @@ public class IndexModel(
     public PagerViewModel Pager =>
         new("/Queue/Index", new Dictionary<string, string>(RouteValues()), PageNumber, TotalPages, Selections.Count, TotalCount, PageSize, "queue-pager", "Queue pages");
 
+    /// <summary>Whether the page says why each waiting row waits: with the background jobs, whose Download job it is about.</summary>
+    public bool ShowsWhy => Account is not null;
+
+    /// <summary>
+    /// What stands for every row's reason when the account's numbers can't give one: no account read yet, or MAM calls
+    /// paused (then <see cref="AccountSummary.Pause"/> says until when); null when they can.
+    /// </summary>
+    public string? WhyUnknown => Account switch
+    {
+        null => null,
+        { Pause: not null } => "paused",
+        { Snapshot: null } => "No account read yet: the reasons follow the next Download run",
+        _ => null,
+    };
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         PageSize = PageSizeCookie.Apply(HttpContext, "queue", PageSize);
-        var rows = await RowsAsync(cancellationToken);
+        // Read from what MAM last said, never asking it again.
+        Account = settings.BackgroundJobsEnabled ? await accountSummaryBuilder.BuildAsync(cancellationToken) : null;
+        var rows = WithReasons(await RowsAsync(cancellationToken));
         var kindOf = StatisticsView.GrabberKinds(listCatalog.Settings);
         SourceOptions = rows
             .Where(r => !string.IsNullOrEmpty(r.GrabberName))
@@ -144,9 +161,10 @@ public class IndexModel(
             "MediaType" => SortState.Apply(inQueueOrder, r => r.MediaTypeLabel),
             "Size" => SortState.Apply(inQueueOrder, r => r.SizeBytes),
             "Cost" => SortState.Apply(inQueueOrder, r => r.CostDecision),
+            "Wait" => SortState.Apply(inQueueOrder, r => r.WaitOrder),
             _ => SortState.Descending ? inQueueOrder.Reverse() : inQueueOrder,
         };
-        if (Sort is not ("Title" or "MediaType" or "Size" or "Cost"))
+        if (Sort is not ("Title" or "MediaType" or "Size" or "Cost" or "Wait"))
         {
             Sort = QueueSort;
         }
@@ -158,9 +176,34 @@ public class IndexModel(
         {
             Summary = QueueSummary.Of(rows, kindOf);
         }
+    }
 
-        // Read from what MAM last said, never asking it again.
-        Account = settings.BackgroundJobsEnabled ? await accountSummaryBuilder.BuildAsync(cancellationToken) : null;
+    /// <summary>
+    /// The rows with what the next Download run would do with each waiting one (<see cref="AccountSummary.Forecast"/>),
+    /// and how many ahead of it start, for one that waits only behind them.
+    /// </summary>
+    private List<SelectedTorrentViewModel> WithReasons(List<SelectedTorrentViewModel> rows)
+    {
+        if (Account is not { } account)
+        {
+            return rows;
+        }
+
+        var lines = new Dictionary<long, (string Line, int Order)>();
+        var starting = 0;
+        foreach (var entry in account.Forecast)
+        {
+            lines[entry.Torrent.MamId] = (QueueWaitText.Line(entry, starting, settings.MinRatio), (int)entry.Wait + 1);
+            starting += entry.Wait == QueueWait.Starts ? 1 : 0;
+        }
+
+        return rows.Select(r => r switch
+        {
+            { StartedAt: not null } => r,
+            { IsPaused: true } => r with { WaitLine = "Paused: the Download job leaves it until it is resumed", WaitOrder = 10 },
+            _ when lines.TryGetValue(r.MamId, out var line) => r with { WaitLine = line.Line, WaitOrder = line.Order },
+            _ => r with { WaitOrder = 9 },
+        }).ToList();
     }
 
     /// <summary>Every selection in the queue, with the waiting ones numbered in the queue's order.</summary>
@@ -315,6 +358,8 @@ public class IndexModel(
             {
                 entity.CostDecision = cost;
             }
+
+            SelectionQueue.ForgetLastOutcome(entity);
 
             await dbContext.SaveChangesAsync();
         }

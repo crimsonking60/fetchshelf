@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
+using Fetchshelf.Clients.Mam;
 using Fetchshelf.Data;
 using Fetchshelf.Data.Entities;
+using Fetchshelf.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Fetchshelf.Web.Tests;
@@ -477,6 +479,61 @@ public partial class QueuePageTests
 
         Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal($"/Queue?Sort=Size&Dir=desc#selection-{entity.Id}", response.Headers.Location!.OriginalString);
+    }
+
+    // A MAM account, so the page has the account to say why rows wait; no timers, so no job reaches MAM on its own.
+    private const string MamConfigToml = """
+        mam_id = "test-mam-id"
+        search_interval = 0
+        link_interval = 0
+        unsat_buffer = 4
+        min_ratio = 1
+        """;
+
+    private static FetchshelfWebAppFixture FixtureWithAccount() =>
+        new(MamConfigToml, mamHandler: request => new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new System.Net.Http.StringContent(request.RequestUri!.AbsolutePath.Contains("jsonLoad.php") ? MamAccountFixture.Json : "{}"),
+        });
+
+    [Fact]
+    public async Task Get_WithoutAnAccountRead_SaysTheReasonsFollowTheNextDownloadRun()
+    {
+        using var fixture = FixtureWithAccount();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, position: 1);
+
+        var html = await fixture.CreateClient().GetStringAsync("/queue");
+
+        Assert.Contains(">Why it waits<", html);
+        Assert.Contains("No account read yet: the reasons follow the next Download run", html);
+    }
+
+    [Fact]
+    public async Task Get_SaysWhyEachRowWaits_AndWhatTheLastRunFoundThatOnlyMamCouldSay()
+    {
+        using var fixture = FixtureWithAccount();
+        var client = fixture.CreateClient();
+        await client.GetAsync("/jobs");
+        // 14 of 20 slots in use and unsat_buffer 4: two start, the third waits behind them.
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, position: 1);
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 2, position: 2);
+        var third = await SeedSelectedAsync(fixture, "Tide Songs", mamId: 3, position: 3);
+        await SeedSelectedAsync(fixture, "Saga", mamId: 4, position: 4, pausedAt: DateTimeOffset.UtcNow);
+        using (var scope = fixture.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<MamClient>().GetAccountStateAsync();
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            var entity = await dbContext.SelectedTorrents.FindAsync(third.Id);
+            (entity!.LastOutcome, entity.LastOutcomeDetail, entity.LastOutcomeAt) = (SelectedTorrentEntity.FailedOutcome, "qBittorrent didn't answer", DateTimeOffset.UtcNow);
+            await dbContext.SaveChangesAsync();
+        }
+
+        var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/queue"));
+
+        Assert.Equal(2, Regex.Matches(html, "Starts at the next Download run").Count);
+        Assert.Contains("Waits behind the 2 above it that start first; after them, no unsatisfied-snatch slot is free (16 of 20 in use, unsat_buffer 4)", html);
+        Assert.Contains("Paused: the Download job leaves it until it is resumed", html);
+        Assert.Matches("Last Download run, <time class=\"local-time\"[^>]*>[^<]*</time>: failed: qBittorrent didn't answer \\(<a href=\"/Errors\">Errors</a>\\)", html);
     }
 
     private static List<long> PositionsInOrder(FetchshelfWebAppFixture fixture)

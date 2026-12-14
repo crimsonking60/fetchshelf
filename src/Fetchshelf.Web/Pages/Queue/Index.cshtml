@@ -125,6 +125,10 @@ else
                     <th class="phone-title" sort-by="Title" sort-state="Model.SortState" sort-page="/Queue/Index" sort-route="@Model.SortRouteValues()">Title</th>
                     <th class="col-fit" sort-by="MediaType" sort-state="Model.SortState" sort-page="/Queue/Index" sort-route="@Model.SortRouteValues()">Media type</th>
                     <th class="col-fit" sort-by="Size" sort-first-descending="true" sort-state="Model.SortState" sort-page="/Queue/Index" sort-route="@Model.SortRouteValues()">Size</th>
+                    @if (Model.ShowsWhy)
+                    {
+                        <th sort-by="Wait" sort-state="Model.SortState" sort-page="/Queue/Index" sort-route="@Model.SortRouteValues()">Why it waits</th>
+                    }
                     <th class="col-fit" sort-by="Cost" sort-state="Model.SortState" sort-page="/Queue/Index" sort-route="@Model.SortRouteValues()">Cost</th>
                     <th>Category</th>
                     <th>Tags</th>
@@ -146,6 +150,37 @@ else
                         </td>
                         <td class="nowrap selection-media-type">@selection.MediaTypeLabel</td>
                         <td class="nowrap selection-size">@(selection.SizeBytes > 0 ? DownloadBudget.FormatBytes(selection.SizeBytes) : "")</td>
+                        @if (Model.ShowsWhy)
+                        {
+                            @* What the next Download run would do with it, from the account as MAM last gave it, and below it what the
+                               last run found that only MAM or qBittorrent could say. *@
+                            <td class="selection-why">
+                                @if (selection.StartedAt is not null)
+                                {
+                                    <span class="muted">Downloading</span>
+                                }
+                                else if (selection.IsPaused)
+                                {
+                                    <span class="selection-why-line">@selection.WaitLine</span>
+                                }
+                                else if (Model.WhyUnknown == "paused" && Model.Account?.Pause is { } pause)
+                                {
+                                    <span class="selection-why-line">MAM calls are paused until <local-time value="pause.Until" /></span>
+                                }
+                                else if (Model.WhyUnknown is { } unknown)
+                                {
+                                    <span class="selection-why-line muted">@unknown</span>
+                                }
+                                else if (selection.WaitLine is { } line)
+                                {
+                                    <span class="selection-why-line @(selection.WaitOrder == 1 ? "selection-starts" : null)">@line</span>
+                                }
+                                @if (selection.LastRunLine is { } lastRun && selection.LastRunAt is { } lastRunAt)
+                                {
+                                    <div class="sub unclamped selection-last-run">Last Download run, <local-time value="lastRunAt" />: @lastRun@if (selection.LastRunFailed) { <text> (</text><a asp-page="/Errors/Index">Errors</a><text>)</text> }</div>
+                                }
+                            </td>
+                        }
                         @if (selection.StartedAt is null)
                         {
                             <td class="col-fit">

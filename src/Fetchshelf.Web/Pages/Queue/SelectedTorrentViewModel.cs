@@ -25,6 +25,20 @@ public sealed record SelectedTorrentViewModel(
     /// <summary>The place among the waiting selections, paused ones too, from 1; null once it has started.</summary>
     public int? QueueNumber { get; init; }
 
+    /// <summary>What the next Download run would do with it, by the account's numbers (<see cref="QueueWaitText.Line"/>); null when not known.</summary>
+    public string? WaitLine { get; init; }
+
+    /// <summary>Sorts the rows by <see cref="WaitLine"/>'s kind: those that start first, then each reason, paused last.</summary>
+    public int WaitOrder { get; init; }
+
+    /// <summary>What the last Download run found that the forecast can't see (<see cref="QueueWaitText.LastRun"/>).</summary>
+    public string? LastRunLine { get; init; }
+
+    public DateTimeOffset? LastRunAt { get; init; }
+
+    /// <summary>Whether the last run failed it, so the row links the Errors page.</summary>
+    public bool LastRunFailed { get; init; }
+
     /// <summary>Paused on the Queue page: waiting, but left by the Download job.</summary>
     public bool IsPaused => StartedAt is null && PausedAt is not null;
 
@@ -49,12 +63,16 @@ public sealed record SelectedTorrentViewModel(
     {
         var metadata = TorrentMetadataSerializer.Deserialize(entity.MetadataJson);
         var tags = entity.TagsJson is null ? [] : JsonSerializer.Deserialize<List<string>>(entity.TagsJson) ?? [];
+        var lastRun = entity.StartedAt is null ? QueueWaitText.LastRun(entity.LastOutcome, entity.LastOutcomeDetail) : null;
         return new SelectedTorrentViewModel(
             entity.Id, entity.MamId, metadata.Title, entity.CostDecision, entity.Category, tags,
             entity.GrabberName, entity.CreatedAt, entity.StartedAt, entity.ClientName, entity.SavePath, metadata.MediaType, metadata.TotalSizeBytes,
             entity.PausedAt)
         {
             GrabberKind = entity.GrabberName is { } name ? kindOf?.Invoke(name) : null,
+            LastRunLine = lastRun,
+            LastRunAt = lastRun is null ? null : entity.LastOutcomeAt,
+            LastRunFailed = lastRun is not null && entity.LastOutcome == SelectedTorrentEntity.FailedOutcome,
         };
     }
 }

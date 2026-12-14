@@ -97,6 +97,12 @@ public static class SelectionQueue
             byId[order[i]].Position = i + 1;
         }
 
+        // In a new place the next run may find something else: what the last one found no longer applies.
+        foreach (var id in ids.Where(byId.ContainsKey))
+        {
+            ForgetLastOutcome(byId[id]);
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -113,6 +119,10 @@ public static class SelectionQueue
         foreach (var selection in selections)
         {
             selection.PausedAt = paused ? now : null;
+            if (!paused)
+            {
+                ForgetLastOutcome(selection);
+            }
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -127,4 +137,8 @@ public static class SelectionQueue
     /// <summary>How many waiting selections are paused, which the Download job leaves.</summary>
     public static Task<int> PausedCountAsync(FetchshelfDbContext dbContext, CancellationToken cancellationToken = default) =>
         dbContext.SelectedTorrents.CountAsync(s => s.StartedAt == null && s.RemovedAt == null && s.PausedAt != null, cancellationToken);
+
+    /// <summary>Clears what the last Download run found, once a change on the Queue page may make the next one find something else.</summary>
+    public static void ForgetLastOutcome(Entities.SelectedTorrentEntity selection) =>
+        (selection.LastOutcome, selection.LastOutcomeDetail, selection.LastOutcomeAt) = (null, null, null);
 }

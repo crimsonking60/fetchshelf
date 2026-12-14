@@ -691,6 +691,15 @@ namespace Fetchshelf.Data.Migrations
                     b.Property<string>("GrabberName")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("LastOutcome")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastOutcomeAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastOutcomeDetail")
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("MamId")
                         .HasColumnType("INTEGER");
 

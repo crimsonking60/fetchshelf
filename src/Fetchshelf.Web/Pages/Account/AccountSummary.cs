@@ -47,6 +47,9 @@ public sealed record AccountSummary
     /// <summary>How many of <see cref="Queued"/> the current numbers would let the Download job start.</summary>
     public int Startable { get; init; }
 
+    /// <summary>What the current numbers would have the Download job do with each waiting selection, in queue order.</summary>
+    public IReadOnlyList<QueueForecastEntry> Forecast { get; init; } = [];
+
     public DateTimeOffset? LastSuccessAt { get; init; }
 
     public PauseNotice? Pause { get; init; }
@@ -94,8 +97,9 @@ public sealed partial class AccountSummaryBuilder(
             var inFlight = await SelectionQueue.InFlightBytesAsync(dbContext, cancellationToken);
             var ratioBudgetBytes = DownloadBudget.ComputeRatioBudgetBytes(account.UploadedBytes, account.DownloadedBytes, inFlight, settings.MinRatio);
             var pending = await SelectionQueue.PendingAsync(dbContext, cancellationToken);
-            var startable = DownloadQueueForecast.CountStartable(
+            var forecast = DownloadQueueForecast.Explain(
                 ReadableQueue(pending), new DownloadRunBudget(account.UnsatLimit, account.UnsatCount, account.Wedges, ratioBudgetBytes), safetyBuffers);
+            var startable = forecast.Count(e => e.Wait == QueueWait.Starts);
             return summary with
             {
                 RatioBudget = DescribeRatioBudget(account, inFlight, ratioBudgetBytes),
@@ -103,6 +107,7 @@ public sealed partial class AccountSummaryBuilder(
                 Wedges = DescribeWedges(account),
                 Queued = pending.Count,
                 Startable = startable,
+                Forecast = forecast,
             };
         });
     }
@@ -143,20 +148,7 @@ public sealed partial class AccountSummaryBuilder(
     /// Why a selection waits, as the pages say it after a Download: "no unsatisfied-snatch slot is free (40 of 40 in
     /// use, unsat_buffer 10)". Null for one that would start.
     /// </summary>
-    public string? WaitReason(QueueForecastEntry entry)
-    {
-        var reason = entry.Wait switch
-        {
-            QueueWait.NoUnsatSlot => string.Create(CultureInfo.InvariantCulture,
-                $"no unsatisfied-snatch slot is free ({entry.UnsatCount} of {entry.UnsatLimit} in use, unsat_buffer {entry.UnsatBuffer})"),
-            QueueWait.OverRatioBudget => string.Create(CultureInfo.InvariantCulture,
-                $"the ratio budget left is {DownloadBudget.FormatBytes(Math.Max(entry.RatioBudgetBytes, 0))}, less than the {DownloadBudget.FormatBytes(entry.Torrent.SizeBytes)} it needs (min_ratio {settings.MinRatio})"),
-            QueueWait.NoWedge => string.Create(CultureInfo.InvariantCulture,
-                $"no freeleech wedge to spare ({entry.WedgesAvailable} left, wedge_buffer {entry.WedgeBuffer})"),
-            _ => null,
-        };
-        return reason is not null && entry.Behind ? $"the torrents ahead of it in the queue come first, and after them {reason}" : reason;
-    }
+    public string? WaitReason(QueueForecastEntry entry) => Queue.QueueWaitText.MessageReason(entry, settings.MinRatio);
 
     /// <summary>
     /// What the Jobs page's strip shows: the last read, the pause and the ratio budget. It leaves out the snatches, the
