@@ -32,6 +32,7 @@ public class DetailModel(
     IJobRegistry jobRegistry,
     FormatPreferenceLists formatPreferenceLists,
     MamClientOptions mamOptions,
+    Account.AccountSummaryBuilder accountSummaryBuilder,
     ILogger<DetailModel> logger) : PageModel
 {
     /// <summary><see cref="Show"/>'s value for the books with a format found, waiting to be downloaded or dismissed.</summary>
@@ -178,8 +179,9 @@ public class DetailModel(
             var result = await listService.DownloadAsync(id, externalId, format, wedge, HttpContext.RequestAborted);
             if (result.Outcome is { } outcome && result.Metadata is { } metadata)
             {
+                var forecast = outcome.IsSelected() ? await accountSummaryBuilder.DownloadForecastAsync(metadata.MamId, HttpContext.RequestAborted) : null;
                 var started = outcome.IsSelected() && StartDownload();
-                Message = SelectionOutcomeMessages.Describe(outcome, metadata, formatPreferenceLists, started);
+                Message = SelectionOutcomeMessages.Describe(outcome, metadata, formatPreferenceLists, started, forecast);
                 MessageIsError = !outcome.IsSelected();
             }
             else

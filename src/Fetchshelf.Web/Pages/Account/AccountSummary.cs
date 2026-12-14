@@ -108,6 +108,57 @@ public sealed partial class AccountSummaryBuilder(
     }
 
     /// <summary>
+    /// What the next Download run would do with the waiting selection of <paramref name="mamId"/>, by the account as MAM
+    /// last gave it and the queue ahead of it; nothing is asked of MAM. Null when no account read is at hand, when the
+    /// torrent isn't waiting (the Download job may have started it already), or when the queue can't be read.
+    /// </summary>
+    public async Task<QueueForecastEntry?> ForecastAsync(long mamId, CancellationToken cancellationToken = default)
+    {
+        if (mamClient.LastAccountState?.State is not { } account)
+        {
+            return null;
+        }
+
+        try
+        {
+            var inFlight = await SelectionQueue.InFlightBytesAsync(dbContext, cancellationToken);
+            var ratioBudgetBytes = DownloadBudget.ComputeRatioBudgetBytes(account.UploadedBytes, account.DownloadedBytes, inFlight, settings.MinRatio);
+            var pending = await SelectionQueue.PendingAsync(dbContext, cancellationToken);
+            return DownloadQueueForecast.Explain(
+                    ReadableQueue(pending), new DownloadRunBudget(account.UnsatLimit, account.UnsatCount, account.Wedges, ratioBudgetBytes), safetyBuffers)
+                .FirstOrDefault(e => e.Torrent.MamId == mamId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not work out whether a new selection can start: {Error}", ex.Message);
+            return null;
+        }
+    }
+
+    /// <summary>What a page says after a Download of <paramref name="mamId"/>; null when the account doesn't say (no read yet).</summary>
+    public async Task<DownloadForecast?> DownloadForecastAsync(long mamId, CancellationToken cancellationToken = default) =>
+        await ForecastAsync(mamId, cancellationToken) is { } entry ? new DownloadForecast(WaitReason(entry)) : null;
+
+    /// <summary>
+    /// Why a selection waits, as the pages say it after a Download: "no unsatisfied-snatch slot is free (40 of 40 in
+    /// use, unsat_buffer 10)". Null for one that would start.
+    /// </summary>
+    public string? WaitReason(QueueForecastEntry entry)
+    {
+        var reason = entry.Wait switch
+        {
+            QueueWait.NoUnsatSlot => string.Create(CultureInfo.InvariantCulture,
+                $"no unsatisfied-snatch slot is free ({entry.UnsatCount} of {entry.UnsatLimit} in use, unsat_buffer {entry.UnsatBuffer})"),
+            QueueWait.OverRatioBudget => string.Create(CultureInfo.InvariantCulture,
+                $"the ratio budget left is {DownloadBudget.FormatBytes(Math.Max(entry.RatioBudgetBytes, 0))}, less than the {DownloadBudget.FormatBytes(entry.Torrent.SizeBytes)} it needs (min_ratio {settings.MinRatio})"),
+            QueueWait.NoWedge => string.Create(CultureInfo.InvariantCulture,
+                $"no freeleech wedge to spare ({entry.WedgesAvailable} left, wedge_buffer {entry.WedgeBuffer})"),
+            _ => null,
+        };
+        return reason is not null && entry.Behind ? $"the torrents ahead of it in the queue come first, and after them {reason}" : reason;
+    }
+
+    /// <summary>
     /// What the Jobs page's strip shows: the last read, the pause and the ratio budget. It leaves out the snatches, the
     /// slots and the queue, so a Jobs page load reads only the selections in flight.
     /// </summary>
@@ -173,7 +224,7 @@ public sealed partial class AccountSummaryBuilder(
                 continue;
             }
 
-            yield return new QueuedTorrent(cost, size, selection.GrabberName);
+            yield return new QueuedTorrent(cost, size, selection.GrabberName, selection.MamId);
         }
     }
 
