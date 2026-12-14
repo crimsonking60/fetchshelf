@@ -11,7 +11,7 @@ public partial class QueuePageTests
         FetchshelfWebAppFixture fixture, string title = "The Way of Kings", long mamId = 1, DateTimeOffset? startedAt = null,
         string? clientName = null, string? savePath = null, DateTimeOffset? createdAt = null, string cost = "Ratio",
         Fetchshelf.Core.Metadata.MediaType mediaType = Fetchshelf.Core.Metadata.MediaType.Audiobook, long sizeBytes = 0,
-        string? grabberName = null)
+        string? grabberName = null, double position = 0, DateTimeOffset? pausedAt = null)
     {
         using var scope = fixture.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
@@ -29,6 +29,8 @@ public partial class QueuePageTests
             ClientName = clientName,
             SavePath = savePath,
             GrabberName = grabberName,
+            Position = position,
+            PausedAt = pausedAt,
         };
         dbContext.SelectedTorrents.Add(entity);
         await dbContext.SaveChangesAsync();
@@ -361,7 +363,8 @@ public partial class QueuePageTests
 
         var html = await client.GetStringAsync("/queue");
 
-        var options = Regex.Matches(html, "<option value=\"([A-Za-z]+)\"").Select(m => m.Groups[1].Value).ToList();
+        var costSelect = Regex.Match(html, "<select form=\"update-\\d+\" name=\"cost\".*?</select>", RegexOptions.Singleline).Value;
+        var options = Regex.Matches(costSelect, "<option value=\"([A-Za-z]+)\"").Select(m => m.Groups[1].Value).ToList();
         Assert.Equal(["Ratio", "TryWedge", "UseWedge"], options);
     }
 
@@ -474,6 +477,122 @@ public partial class QueuePageTests
 
         Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal($"/Queue?Sort=Size&Dir=desc#selection-{entity.Id}", response.Headers.Location!.OriginalString);
+    }
+
+    private static List<long> PositionsInOrder(FetchshelfWebAppFixture fixture)
+    {
+        using var scope = fixture.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+        return dbContext.SelectedTorrents.AsEnumerable().OrderBy(s => s.Position).Select(s => s.MamId).ToList();
+    }
+
+    [Fact]
+    public async Task Get_ListsTheQueueInItsOrder_Numbered_WithPausedRowsMarked()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, position: 2);
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 2, position: 1, pausedAt: DateTimeOffset.UtcNow);
+        await SeedSelectedAsync(fixture, "Tide Songs", mamId: 3, position: 3);
+        await SeedSelectedAsync(fixture, "Saga", mamId: 4, startedAt: DateTimeOffset.UtcNow);
+        var client = fixture.CreateClient();
+
+        var html = await client.GetStringAsync("/queue");
+
+        var titles = Regex.Matches(html, "class=\"selection-title\"[^>]*>([^<]+)</a>").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(["Saga", "Dusk", "Lantern", "Tide Songs"], titles);
+        var numbers = Regex.Matches(html, "<td class=\"col-fit num selection-number\">(\\d*)</td>").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(["", "1", "2", "3"], numbers);
+        Assert.Contains("class=\"selection-paused\"", html);
+        Assert.Contains("<span class=\"selection-paused-note\">paused", html);
+        Assert.Contains("id=\"queue-paused\"", html);
+        Assert.Contains("value=\"resume\"", html);
+    }
+
+    [Fact]
+    public async Task Post_RowMove_FromHtmx_MovesItInTheQueue_AndReturnsTheList()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, position: 1);
+        var second = await SeedSelectedAsync(fixture, "Dusk", mamId: 2, position: 2);
+        await SeedSelectedAsync(fixture, "Tide Songs", mamId: 3, position: 3);
+        var client = fixture.CreateClient();
+        var token = ExtractAntiforgeryToken(await client.GetStringAsync("/queue"));
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["rowAction"] = "down",
+            ["__RequestVerificationToken"] = token,
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/queue?handler=Row&id={second.Id}") { Content = form };
+        request.Headers.Add("HX-Request", "true");
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("id=\"queue-list\"", await response.Content.ReadAsStringAsync());
+        Assert.Equal([1, 3, 2], PositionsInOrder(fixture));
+    }
+
+    [Fact]
+    public async Task Post_BulkPause_AllMatching_PausesEveryRowTheFilterMatches_AndKeepsTheFilter()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, grabberName: "Nightfall", position: 1);
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 2, grabberName: "Nightfall", position: 2);
+        await SeedSelectedAsync(fixture, "Tide Songs", mamId: 3, grabberName: "Follow: Saga", position: 3);
+        var client = fixture.CreateNoRedirectClient();
+        var token = ExtractAntiforgeryToken(await client.GetStringAsync("/queue?Source=Nightfall"));
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["bulkAction"] = "pause",
+            ["allMatching"] = "true",
+            ["__RequestVerificationToken"] = token,
+        });
+        var response = await client.PostAsync("/queue?Source=Nightfall&handler=Bulk", form);
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/Queue?Source=Nightfall", response.Headers.Location!.OriginalString);
+        using var scope = fixture.CreateScope();
+        var paused = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().SelectedTorrents
+            .Where(s => s.PausedAt != null).Select(s => s.MamId).OrderBy(id => id).ToList();
+        Assert.Equal([1, 2], paused);
+    }
+
+    [Fact]
+    public async Task Post_BulkMoveToTop_MovesTheTickedRows_InTheirOrder()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, position: 1);
+        var second = await SeedSelectedAsync(fixture, "Dusk", mamId: 2, position: 2);
+        var third = await SeedSelectedAsync(fixture, "Tide Songs", mamId: 3, position: 3);
+        var client = fixture.CreateNoRedirectClient();
+        var token = ExtractAntiforgeryToken(await client.GetStringAsync("/queue"));
+
+        using var form = new FormUrlEncodedContent(
+        [
+            new("bulkAction", "top"),
+            new("selectedIds", third.Id.ToString()),
+            new("selectedIds", second.Id.ToString()),
+            new("__RequestVerificationToken", token),
+        ]);
+        await client.PostAsync("/queue?handler=Bulk", form);
+
+        Assert.Equal([2, 3, 1], PositionsInOrder(fixture));
+    }
+
+    [Fact]
+    public async Task Get_StateFilter_ShowsOnlyThePausedOnes()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, position: 1);
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 2, position: 2, pausedAt: DateTimeOffset.UtcNow);
+        var client = fixture.CreateClient();
+
+        var html = await client.GetStringAsync("/queue?State=paused");
+
+        Assert.Contains(">Dusk</a>", html);
+        Assert.DoesNotContain(">Lantern</a>", html);
+        Assert.Contains("All 1 matching the filters", html);
     }
 
     [GeneratedRegex(@"<input[^>]*name=""__RequestVerificationToken""[^>]*>")]

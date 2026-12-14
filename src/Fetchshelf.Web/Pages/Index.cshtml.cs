@@ -551,7 +551,7 @@ public class IndexModel(
                     {
                         outcome = await selectionRunner.ProcessCandidateAsync(
                             record, MamTorrentMapper.Map(record), [], wedge ? ConfiguredCost.Wedge : ConfiguredCost.Ratio,
-                            placement: new DownloadPlacement(category, client), grabberName: JobNames.ManualSearchGrabber);
+                            placement: new DownloadPlacement(category, client), grabberName: JobNames.ManualSearchGrabber, byHand: true);
                     }
                 }
             }
@@ -564,7 +564,8 @@ public class IndexModel(
                 // Before the Download job is started, so the selection is still waiting.
                 var forecast = selection.IsSelected() ? await accountSummaryBuilder.DownloadForecastAsync(record.MamId) : null;
                 var downloadStarted = selection.IsSelected() && StartDownload();
-                message = SelectionOutcomeMessages.Describe(selection, metadata, formatPreferenceLists, downloadStarted, forecast);
+                var paused = selection == SelectionOutcome.RefreshedSelected && await SelectionQueue.IsPausedAsync(dbContext, record.MamId);
+                message = SelectionOutcomeMessages.Describe(selection, metadata, formatPreferenceLists, downloadStarted, forecast, paused);
                 if (selection.IsSelected() && category is not null)
                 {
                     message += $" Category: {category}.";

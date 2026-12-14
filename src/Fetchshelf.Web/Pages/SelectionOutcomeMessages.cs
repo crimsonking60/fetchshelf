@@ -17,9 +17,10 @@ public static class SelectionOutcomeMessages
     /// Whether the account allows the selection to start, by the last account read; null when that isn't known (no read
     /// yet), and the message then doesn't promise a start.
     /// </param>
+    /// <param name="paused">Whether the torrent, already selected, waits paused in the queue (<see cref="SelectionQueue.IsPausedAsync"/>).</param>
     public static string Describe(
         SelectionOutcome outcome, TorrentMetadata metadata, FormatPreferenceLists preferenceLists, bool downloadStarted,
-        DownloadForecast? forecast = null)
+        DownloadForecast? forecast = null, bool paused = false)
     {
         var title = $"\"{metadata.Title}\"";
         var when = forecast is { WaitsBecause: { } reason }
@@ -32,7 +33,9 @@ public static class SelectionOutcomeMessages
             SelectionOutcome.Selected => $"Selected {title}; {when}",
             SelectionOutcome.SelectedAsUpgrade =>
                 $"Selected {title}, a better copy than the one in the library; {when} The Clean job retires the old copy once this one is linked.",
-            SelectionOutcome.RefreshedSelected => $"{title} is already selected.",
+            SelectionOutcome.RefreshedSelected => paused
+                ? $"{title} is already in the queue, paused; Resume on the Queue page lets it download."
+                : $"{title} is already selected.",
             SelectionOutcome.RefreshedLibrary => $"{title} is already downloaded.",
             SelectionOutcome.NoPreferredFormat =>
                 $"{title} was not selected: none of its file types ({string.Join(", ", metadata.FileTypes)}) is in your "

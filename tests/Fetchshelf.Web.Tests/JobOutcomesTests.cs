@@ -255,6 +255,18 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void Download_PausedSelections_AreSaidApart()
+    {
+        Assert.Equal(
+            "2 of 3 queued torrents added to qBittorrent; 4 paused, not started",
+            JobOutcomes.Download(new DownloadRunSummary(2, 0, 3, Paused: 4)).Summary);
+        Assert.Equal(
+            "No selected torrents waiting to be downloaded; 4 paused, not started",
+            JobOutcomes.Download(new DownloadRunSummary(0, 0, Paused: 4)).Summary);
+        Assert.Equal(4, JobOutcomes.Download(new DownloadRunSummary(0, 0, Paused: 4)).Counts!["paused"]);
+    }
+
+    [Fact]
     public void Download_TorrentsThatFailed_PointToTheErrorsPage()
     {
         var failed = Assert.Throws<JobCompletedWithErrorsException>(() => JobOutcomes.Download(new DownloadRunSummary(8, 1, 15, 5, "no slot is free")));

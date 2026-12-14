@@ -2440,7 +2440,7 @@ of Search, Torrents, Books and Series, and <kbd>g</kbd> then a letter to a page 
 | **Statistics** | Totals of the library, and what was grabbed month by month and by whom. |
 | **Unsats burndown** | MAM's own count of unsatisfied torrents going forward, hour by hour from when it was read until it gets to 0, with the hours where seeding completes highlighted. Only in the menu with a `[seeding]` section. See [Seeding torrents until MAM counts them as satisfied](#seeding-torrents-until-mam-counts-them-as-satisfied). |
 | **MAM API stats** | Every call Fetchshelf made to MAM, as a chart and a table, to see the pattern behind a 429 (too many requests). Only in the menu when `mam_id` is set. See [MAM API](#mam-api). |
-| **Queue** | Torrents that are chosen and not yet finished downloading, oldest first: the order the Download job starts them in, each with its media type and size. Above them: how many there are and their size, split into those waiting and those downloading, and the queue by cost, by media type and by what picked it; with MAM set up, the account's numbers as on the **Jobs** page, and how many of those waiting they would let the Download job start. Click **Title**, **Media type**, **Size** or **Cost** to sort by them; open the page again for this order. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. Under each title is what picked it: an autograb by its name, a list as *List: name*, and following as *Follow: name*. |
+| **Queue** | Torrents that are chosen and not yet finished downloading, in the queue's order: those downloading first, then those waiting, numbered in the order the Download job starts them, each with its media type and size. Above them: how many there are and their size, split into those waiting, those paused and those downloading, and the queue by cost, by media type and by what picked it; with MAM set up, the account's numbers as on the **Jobs** page, and how many of those waiting they would let the Download job start. **Picked by** and **State** (*Waiting*, *Paused*, *Downloading*) show only some of the rows, 100 to a page. Click **#** for the queue's order, or **Title**, **Media type**, **Size** or **Cost** to sort by them. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. Under each title is what picked it: an autograb by its name, a list as *List: name*, and following as *Follow: name*. See [The queue's order](#the-queues-order). |
 | **Torrents** | Every torrent Fetchshelf knows. |
 | **Books** (home) | Every linked book, audiobooks included, to find one and open it in Audiobookshelf or download it. See [Browsing your books](#browsing-your-books). |
 | **Series** | Every series in the library, with its missing books; with a `[follow]` section, buttons to follow it, set it to Auto or ignore it. It lists the series not ignored unless **All series** or **Ignored** is chosen. |
@@ -2556,6 +2556,26 @@ or the Search page), and when it was queued and started. A started torrent stays
 category and tags before it starts. The cost can be changed to `Ratio`, `TryWedge` or `UseWedge` (the
 `ratio`, `try_wedge` and `wedge` costs from the configuration); the free costs only record what MAM
 reported, so they cannot be chosen by hand.
+
+#### The queue's order
+
+The Download job starts the waiting torrents from number 1 down, as far as the account allows: a torrent it can't
+start yet, for want of an unsatisfied-snatch slot, ratio or a wedge, stays in its place and the job goes on to the
+next. A torrent picked by hand (the Search page, or **Download** on a list's page or the **Following** page) goes in
+at the top, as someone is waiting for it; one a job picks goes in at the bottom.
+
+- **Moving rows:** each waiting row's arrows move it to the top, one place up, one place down or to the bottom.
+  **Move to top** and **Move to bottom** under the list move the ticked rows, keeping their order among themselves.
+- **Pausing:** **Pause** holds a waiting torrent back: it keeps its place, the Download job leaves it, and **Resume**
+  lets it go again. A paused row is dimmed and says when it was paused. A paused torrent still counts for its
+  block's `max_active_downloads`, so pausing a list's torrents doesn't make room for more of them; **Remove selected**
+  gives a book back to its list. Picking a paused torrent again by hand says it is already in the queue, paused.
+- **Every row the filters match:** with a filter set, or more rows than one page shows, the bar under the list offers
+  **All … matching the filters**. Ticked, **Move to top**, **Move to bottom**, **Pause** and **Resume** take every
+  matching row, on every page: to pause everything a list picked, choose it under **Picked by**, tick a row, tick
+  **All … matching the filters**, and press **Pause**.
+
+A torrent that has started is in qBittorrent, and is paused or resumed there.
 
 ### Torrents
 

@@ -299,6 +299,39 @@ public sealed class DataUpgradeTests : IDisposable
     }
 
     [Fact]
+    public void Version10_NumbersTheWaitingSelections_OldestFirst()
+    {
+        var now = DateTimeOffset.UtcNow;
+        using (var old = CreateContext())
+        {
+            DatabaseMigrator.Migrate(old);
+            SelectedTorrentEntity Selection(long mamId, DateTimeOffset createdAt, bool started = false) => new()
+            {
+                MamId = mamId,
+                DownloadLink = $"dl{mamId}",
+                CostDecision = "Ratio",
+                MetadataJson = TorrentMetadataSerializer.Serialize(Metadata($"Book {mamId}")),
+                NormalizedTitleKey = $"book {mamId}",
+                CreatedAt = createdAt,
+                StartedAt = started ? createdAt : null,
+            };
+            old.SelectedTorrents.AddRange(
+                Selection(1, now.AddHours(-1)), Selection(2, now.AddHours(-3)), Selection(3, now.AddHours(-2)), Selection(4, now.AddHours(-9), started: true));
+            old.SaveChanges();
+            old.Database.ExecuteSqlRaw("PRAGMA user_version = 9;");
+        }
+
+        using var context = CreateContext();
+        DatabaseMigrator.Migrate(context);
+
+        var positions = context.SelectedTorrents.AsNoTracking().ToDictionary(s => s.MamId, s => s.Position);
+        Assert.Equal(3, positions[1]);
+        Assert.Equal(1, positions[2]);
+        Assert.Equal(2, positions[3]);
+        Assert.Equal(0, positions[4]);
+    }
+
+    [Fact]
     public void Migrate_DatabaseAtDataVersion5_MarksListBooksHadInTheirPreferredFormatDone()
     {
         using (var old = CreateContext())

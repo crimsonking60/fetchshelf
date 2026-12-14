@@ -324,13 +324,15 @@ public static class JobOutcomes
     /// </summary>
     public static JobOutcome Download(DownloadRunSummary summary)
     {
-        var line = summary.Queued == 0
+        var line = (summary.Queued == 0
             ? "No selected torrents waiting to be downloaded"
             : $"{summary.Started} of {Count(summary.Queued, "queued torrent", "queued torrents")} added to qBittorrent"
-                + (summary.LeftQueued > 0 ? $"; {summary.LeftQueued} stay queued: {summary.LimitedBy}" : "");
+                + (summary.LeftQueued > 0 ? $"; {summary.LeftQueued} stay queued: {summary.LimitedBy}" : ""))
+            + (summary.Paused > 0 ? $"; {summary.Paused} paused, not started" : "");
         var counts = new Dictionary<string, long>
         {
             ["queued"] = summary.Queued,
+            ["paused"] = summary.Paused,
             ["started"] = summary.Started,
             ["failed"] = summary.Failed,
             ["left_queued"] = summary.LeftQueued,

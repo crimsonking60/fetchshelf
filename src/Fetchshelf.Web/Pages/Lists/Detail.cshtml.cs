@@ -181,7 +181,8 @@ public class DetailModel(
             {
                 var forecast = outcome.IsSelected() ? await accountSummaryBuilder.DownloadForecastAsync(metadata.MamId, HttpContext.RequestAborted) : null;
                 var started = outcome.IsSelected() && StartDownload();
-                Message = SelectionOutcomeMessages.Describe(outcome, metadata, formatPreferenceLists, started, forecast);
+                var paused = outcome == SelectionOutcome.RefreshedSelected && await SelectionQueue.IsPausedAsync(dbContext, metadata.MamId, HttpContext.RequestAborted);
+                Message = SelectionOutcomeMessages.Describe(outcome, metadata, formatPreferenceLists, started, forecast, paused);
                 MessageIsError = !outcome.IsSelected();
             }
             else

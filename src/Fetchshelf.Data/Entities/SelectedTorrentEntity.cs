@@ -35,4 +35,13 @@ public sealed class SelectedTorrentEntity
     public bool StartedWithWedge { get; set; }
 
     public DateTimeOffset? RemovedAt { get; set; }
+
+    /// <summary>
+    /// The place in the queue: the Download job starts waiting selections from the lowest. Selections by hand go in
+    /// at the top, a job's at the bottom, and the Queue page moves them.
+    /// </summary>
+    public double Position { get; set; }
+
+    /// <summary>When it was paused on the Queue page: the Download job leaves it until it is resumed. Null when not paused.</summary>
+    public DateTimeOffset? PausedAt { get; set; }
 }
