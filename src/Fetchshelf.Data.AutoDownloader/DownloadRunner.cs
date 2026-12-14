@@ -25,9 +25,13 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// </param>
 /// <param name="StopReason">What MAM answered when it stopped the run (<paramref name="StoppedByMam"/>).</param>
 /// <param name="Paused">Selections paused on the Queue page, which the run left; not counted in <paramref name="Queued"/>.</param>
+/// <param name="AlreadyInLibrary">
+/// Selections taken off the queue before anything was asked of MAM, as the library came to have the book meanwhile; not
+/// counted in <paramref name="Queued"/>.
+/// </param>
 public sealed record DownloadRunSummary(
     int Started, int Failed, int Queued = 0, int LeftQueued = 0, string? LimitedBy = null, bool StoppedByMam = false, string? StopReason = null,
-    int Paused = 0);
+    int Paused = 0, int AlreadyInLibrary = 0);
 
 /// <summary>The settings the Download job runs by.</summary>
 /// <param name="MinRatio">`min_ratio`: no download may take the account's ratio below it.</param>
@@ -50,7 +54,8 @@ public sealed class DownloadRunner(
     IReadOnlyList<QBittorrentClient> qbClients,
     DownloadRunnerOptions options,
     SafetyBuffers safetyBuffers,
-    ILogger<DownloadRunner>? logger = null)
+    ILogger<DownloadRunner>? logger = null,
+    SelectionRunner? libraryCheck = null)
 {
     private readonly ILogger<DownloadRunner> _logger = logger ?? NullLogger<DownloadRunner>.Instance;
 
@@ -74,6 +79,7 @@ public sealed class DownloadRunner(
     {
         using var _ = await accessGate.AcquireAsync("Download", cancellationToken);
 
+        var inLibrary = await RetireWhatTheLibraryHasAsync(cancellationToken);
         var pending = await SelectionQueue.PendingAsync(dbContext, cancellationToken);
         var paused = await SelectionQueue.PausedCountAsync(dbContext, cancellationToken);
 
@@ -81,7 +87,7 @@ public sealed class DownloadRunner(
         {
             _logger.LogInformation(
                 "No selected torrents are waiting to be downloaded{Paused}", paused > 0 ? $"; {paused} paused on the Queue page" : string.Empty);
-            return new DownloadRunSummary(0, 0, Paused: paused);
+            return new DownloadRunSummary(0, 0, Paused: paused, AlreadyInLibrary: inLibrary);
         }
 
         if (paused > 0)
@@ -192,7 +198,78 @@ public sealed class DownloadRunner(
         var limits = new[] { ratioLimit, slotLimit }.OfType<string>().ToList();
         return new DownloadRunSummary(
             startedCount, failedCount, pending.Count, overRatio + noSlot, limits.Count == 0 ? null : string.Join("; ", limits), stoppedByMam, stopReason,
-            paused);
+            paused, inLibrary);
+    }
+
+    /// <summary>
+    /// Takes off the queue, before anything is asked of MAM, every waiting selection (paused ones too) whose book the
+    /// library came to have while it waited: its own torrent recorded since, or another copy as good or better, by the
+    /// rule the selection used (<see cref="SelectionRunner.LibraryHasAsync"/>, which also records it on the Duplicates
+    /// page). A list book whose format waited on it is then *in the library*. Returns how many were taken off.
+    /// </summary>
+    private async Task<int> RetireWhatTheLibraryHasAsync(CancellationToken cancellationToken)
+    {
+        var waiting = await SelectionQueue.WaitingAsync(dbContext, cancellationToken);
+        if (waiting.Count == 0)
+        {
+            return 0;
+        }
+
+        var mamIds = waiting.Select(s => s.MamId).ToList();
+        var recorded = (await dbContext.Torrents.Where(t => mamIds.Contains(t.MamId)).Select(t => t.MamId).ToListAsync(cancellationToken)).ToHashSet();
+        var retired = new List<SelectedTorrentEntity>();
+        foreach (var selection in waiting)
+        {
+            bool inLibrary;
+            try
+            {
+                inLibrary = recorded.Contains(selection.MamId)
+                    || (libraryCheck is not null && await libraryCheck.LibraryHasAsync(selection, cancellationToken));
+            }
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException or InvalidOperationException)
+            {
+                // A row that can't be read is left for the run, which records its failure as it would.
+                _logger.LogDebug("Could not check whether the library has selection {Id}: {Error}", selection.Id, ex.Message);
+                continue;
+            }
+
+            if (!inLibrary)
+            {
+                continue;
+            }
+
+            selection.RemovedAt = DateTimeOffset.UtcNow;
+            retired.Add(selection);
+            _logger.LogInformation(
+                "{Torrent} is already in your library; removed from the queue without downloading it",
+                TorrentMetadataSerializer.Deserialize(selection.MetadataJson).DisplayName());
+        }
+
+        if (retired.Count == 0)
+        {
+            return 0;
+        }
+
+        var retiredIds = retired.Select(s => s.MamId).ToList();
+        foreach (var item in await dbContext.ListItems
+            .Where(i => (i.AudioStatus == ListItemSideStatus.Selected && i.AudioMamId != null && retiredIds.Contains(i.AudioMamId.Value))
+                || (i.EbookStatus == ListItemSideStatus.Selected && i.EbookMamId != null && retiredIds.Contains(i.EbookMamId.Value)))
+            .ToListAsync(cancellationToken))
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (item.AudioStatus == ListItemSideStatus.Selected && item.AudioMamId is { } audio && retiredIds.Contains(audio))
+            {
+                (item.AudioStatus, item.AudioAt) = (ListItemSideStatus.Existing, now);
+            }
+
+            if (item.EbookStatus == ListItemSideStatus.Selected && item.EbookMamId is { } ebook && retiredIds.Contains(ebook))
+            {
+                (item.EbookStatus, item.EbookAt) = (ListItemSideStatus.Existing, now);
+            }
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return retired.Count;
     }
 
     /// <summary>

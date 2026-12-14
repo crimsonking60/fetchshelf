@@ -267,6 +267,15 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void Download_BooksTheLibraryCameToHave_AreSaidApart()
+    {
+        var outcome = JobOutcomes.Download(new DownloadRunSummary(1, 0, 1, AlreadyInLibrary: 2));
+
+        Assert.Equal("1 of 1 queued torrent added to qBittorrent; 2 already in the library, taken off the queue", outcome.Summary);
+        Assert.Equal(2, outcome.Counts!["already_in_library"]);
+    }
+
+    [Fact]
     public void Download_TorrentsThatFailed_PointToTheErrorsPage()
     {
         var failed = Assert.Throws<JobCompletedWithErrorsException>(() => JobOutcomes.Download(new DownloadRunSummary(8, 1, 15, 5, "no slot is free")));
