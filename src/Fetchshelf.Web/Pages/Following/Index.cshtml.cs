@@ -19,7 +19,8 @@ namespace Fetchshelf.Web.Pages.Following;
 /// </summary>
 public class IndexModel(
     FetchshelfSettings settings, IJobRegistry jobRegistry, FormatPreferenceLists formatPreferenceLists, MamClientOptions mamOptions,
-    FetchshelfDbContext dbContext, IServiceProvider services, ILogger<IndexModel> logger) : PageModel
+    FetchshelfDbContext dbContext, IServiceProvider services, Account.AccountSummaryBuilder accountSummaryBuilder,
+    ILogger<IndexModel> logger) : PageModel
 {
     [TempData]
     public string? Message { get; set; }
@@ -267,9 +268,10 @@ public class IndexModel(
             var result = await followService.DownloadAsync(findId, wedge, HttpContext.RequestAborted);
             if (result.Outcome is { } outcome && result.Metadata is { } metadata)
             {
+                var forecast = outcome.IsSelected() ? await accountSummaryBuilder.DownloadForecastAsync(metadata.MamId, HttpContext.RequestAborted) : null;
                 var started = outcome.IsSelected() && StartDownload();
                 var paused = outcome == SelectionOutcome.RefreshedSelected && await SelectionQueue.IsPausedAsync(dbContext, metadata.MamId, HttpContext.RequestAborted);
-                Message = SelectionOutcomeMessages.Describe(outcome, metadata, formatPreferenceLists, started, paused);
+                Message = SelectionOutcomeMessages.Describe(outcome, metadata, formatPreferenceLists, started, forecast, paused);
                 MessageIsError = !outcome.IsSelected();
             }
             else

@@ -5,6 +5,7 @@ using Fetchshelf.Clients.Mam;
 using Fetchshelf.Clients.QBittorrent;
 using Fetchshelf.Data;
 using Fetchshelf.Data.Entities;
+using Fetchshelf.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -914,6 +915,31 @@ public partial class IndexPageTests
     }
 
     /// <summary>Clicks Download on the one search result through htmx and returns the decoded answer.</summary>
+    [Theory]
+    [InlineData(MamAccountFixture.Json, "it waits in the queue: no unsatisfied-snatch slot is free (14 of 20 in use, unsat_buffer 10).")]
+    [InlineData("unsat-free", "the Download job is starting it now.")]
+    public async Task Post_Download_SaysWhetherTheAccountLetsItStart(string accountJson, string expected)
+    {
+        var json = accountJson == "unsat-free"
+            ? MamAccountFixture.Json.Replace("\"unsat\": {\"count\": 14, \"limit\": 20", "\"unsat\": {\"count\": 1, \"limit\": 20", StringComparison.Ordinal)
+            : accountJson;
+        var search = MamHandler(SearchResponseJson(large: false));
+        using var fixture = new FetchshelfWebAppFixture(mamHandler: request =>
+            request.RequestUri!.AbsolutePath.Contains("jsonLoad.php")
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) }
+                : search(request));
+        fixture.JobRegistry.Register("Download", _ => Task.CompletedTask);
+        await fixture.CreateClient().GetAsync("/jobs");
+        using (var scope = fixture.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<MamClient>().GetAccountStateAsync();
+        }
+
+        var body = await ClickDownloadAsync(fixture);
+
+        Assert.Contains($"Selected \"The Way of Kings\"; {expected}", body);
+    }
+
     private static async Task<string> ClickDownloadAsync(FetchshelfWebAppFixture fixture)
     {
         using var client = fixture.CreateNoRedirectClient();
@@ -976,7 +1002,8 @@ public partial class IndexPageTests
         var body = await ClickDownloadAsync(fixture);
         release.TrySetResult();
 
-        Assert.Contains("Selected \"The Way of Kings\"; the Download job is starting it now.", body);
+        // No account read yet, so nothing says whether the account allows it.
+        Assert.Contains("Selected \"The Way of Kings\"; the Download job is running now, and starts it if the account allows.", body);
         Assert.Contains("status-selected", body);
         Assert.Contains("handler=Status", body); // the badge takes it from there
         Assert.Same(started.Task, await Task.WhenAny(started.Task, Task.Delay(TimeSpan.FromSeconds(10))));

@@ -69,4 +69,39 @@ public class DownloadQueueForecastTests
 
         Assert.Equal(2, DownloadQueueForecast.CountStartable(queue, Budget(), NoBuffers));
     }
+
+    [Fact]
+    public void Explain_SaysWhyEachWaits_WithTheNumbersItMeets()
+    {
+        // 2 slots free beyond the buffer of 1, 500 bytes of ratio budget, 2 wedges with a buffer of 1.
+        var queue = new[]
+        {
+            new QueuedTorrent(SelectedTorrentCost.Ratio, 300, null, MamId: 1),
+            new QueuedTorrent(SelectedTorrentCost.Ratio, 300, null, MamId: 2),
+            new QueuedTorrent(SelectedTorrentCost.UseWedge, 900, null, MamId: 3),
+            new QueuedTorrent(SelectedTorrentCost.UseWedge, 900, null, MamId: 4),
+        };
+
+        var entries = DownloadQueueForecast.Explain(queue, new DownloadRunBudget(10, 7, 2, 500), new SafetyBuffers(1, 1, []));
+
+        Assert.Equal([QueueWait.Starts, QueueWait.OverRatioBudget, QueueWait.Starts, QueueWait.NoUnsatSlot], entries.Select(e => e.Wait));
+        // The second fits the account's budget alone: only the first, ahead of it, takes what it needs.
+        Assert.True(entries[1].Behind);
+        Assert.Equal(200, entries[1].RatioBudgetBytes);
+        // The last finds the slots the two started before it took: 9 of 10 in use.
+        Assert.Equal((9L, 10L, 1), (entries[3].UnsatCount, entries[3].UnsatLimit, entries[3].UnsatBuffer));
+        Assert.True(entries[3].Behind);
+        Assert.Equal(2, DownloadQueueForecast.CountStartable(queue, new DownloadRunBudget(10, 7, 2, 500), new SafetyBuffers(1, 1, [])));
+    }
+
+    [Fact]
+    public void Explain_ATorrentTheAccountCantTakeAtAll_IsNotBehind()
+    {
+        var entries = DownloadQueueForecast.Explain(
+            [new QueuedTorrent(SelectedTorrentCost.UseWedge, 100, null)], new DownloadRunBudget(10, 0, 1, 1_000), new SafetyBuffers(0, 1, []));
+
+        var entry = Assert.Single(entries);
+        Assert.Equal(QueueWait.NoWedge, entry.Wait);
+        Assert.False(entry.Behind);
+    }
 }

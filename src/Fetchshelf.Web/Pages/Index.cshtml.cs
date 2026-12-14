@@ -25,7 +25,7 @@ namespace Fetchshelf.Web.Pages;
 public class IndexModel(
     MamClient mamClient, MamClientOptions mamOptions, SelectionRunner selectionRunner, FetchshelfSettings settings,
     FormatPreferenceLists formatPreferenceLists, FetchshelfDbContext dbContext, IJobRegistry jobRegistry,
-    QBittorrentPresenceCache qbittorrentPresence, MamPageGate pageGate,
+    QBittorrentPresenceCache qbittorrentPresence, MamPageGate pageGate, Account.AccountSummaryBuilder accountSummaryBuilder,
     ILogger<IndexModel> logger) : PageModel
 {
     /// <summary>What happened to the last Download click, shown once after the redirect back to this page.</summary>
@@ -561,9 +561,11 @@ public class IndexModel(
                 var metadata = MamTorrentMapper.Map(record);
                 logger.LogInformation("Manual download of {Torrent}: {Outcome}", metadata.DisplayName(), selection.Describe(dryRun: false));
                 // After the gate is let go: the Download job takes it itself.
+                // Before the Download job is started, so the selection is still waiting.
+                var forecast = selection.IsSelected() ? await accountSummaryBuilder.DownloadForecastAsync(record.MamId) : null;
                 var downloadStarted = selection.IsSelected() && StartDownload();
                 var paused = selection == SelectionOutcome.RefreshedSelected && await SelectionQueue.IsPausedAsync(dbContext, record.MamId);
-                message = SelectionOutcomeMessages.Describe(selection, metadata, formatPreferenceLists, downloadStarted, paused);
+                message = SelectionOutcomeMessages.Describe(selection, metadata, formatPreferenceLists, downloadStarted, forecast, paused);
                 if (selection.IsSelected() && category is not null)
                 {
                     message += $" Category: {category}.";
