@@ -351,6 +351,9 @@ namespace Fetchshelf.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("FileTypes")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("FollowId")
                         .HasColumnType("INTEGER");
 
@@ -368,6 +371,12 @@ namespace Fetchshelf.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("MediaType")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MetadataMissing")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MetadataQuality")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("SeriesDisplay")

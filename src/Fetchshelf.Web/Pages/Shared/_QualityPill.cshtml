@@ -1,0 +1,13 @@
+@model Fetchshelf.Web.Pages.QualityPillViewModel
+@* Focusable so what is missing is also reachable by keyboard and touch, like the authors' balloon. *@
+@* The formats' issue, when there is one, comes first: it matters most for which upload to take. *@
+<span class="has-tip" tabindex="0">
+    <span class="quality-pill quality-@Model.Grade.ToString().ToLowerInvariant()">@Model.Label</span>
+    <span class="tip" role="tooltip">
+        @if (Model.FormatDetail is { } formatDetail)
+        {
+            <span class="tip-line">@formatDetail</span>
+        }
+        <span class="tip-line">@Model.MetadataDetail</span>
+    </span>
+</span>

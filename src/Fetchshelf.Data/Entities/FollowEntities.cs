@@ -141,6 +141,21 @@ public sealed class FollowFindEntity
     /// <summary>The torrent's size as MAM gave it when last found; null for finds recorded before sizes were kept.</summary>
     public long? SizeBytes { get; set; }
 
+    /// <summary>
+    /// The torrent's file types, space-separated as MAM lists them, rated against the format lists for the Quality pill;
+    /// null for a find recorded before they were kept, until a search finds it again.
+    /// </summary>
+    public string? FileTypes { get; set; }
+
+    /// <summary>
+    /// How complete the torrent's metadata on MAM was when last found (<c>MetadataQualityGrade</c> enum name); null for a
+    /// find recorded before it was kept, until a search finds it again.
+    /// </summary>
+    public string? MetadataQuality { get; set; }
+
+    /// <summary>What the metadata was missing then, one item per line; empty when nothing was.</summary>
+    public string? MetadataMissing { get; set; }
+
     public required FollowFindStatus Status { get; set; }
 
     public required DateTimeOffset FoundAt { get; set; }

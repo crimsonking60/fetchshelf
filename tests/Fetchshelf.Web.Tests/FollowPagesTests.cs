@@ -64,7 +64,8 @@ public partial class FollowPagesTests
     /// <summary>Another find for the follow seeded by <see cref="SeedFindAsync"/>.</summary>
     private static int AddFind(
         FetchshelfWebAppFixture fixture, long mamId, string title, FollowFindStatus status = FollowFindStatus.New, string side = "Audio",
-        string? seriesDisplay = null, long? size = null, DateTimeOffset? foundAt = null, string? language = null, string? mediaType = null)
+        string? seriesDisplay = null, long? size = null, DateTimeOffset? foundAt = null, string? language = null, string? mediaType = null,
+        string? fileTypes = null, string? metadataQuality = null, string? metadataMissing = null)
     {
         using var scope = fixture.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
@@ -78,6 +79,9 @@ public partial class FollowPagesTests
             SizeBytes = size,
             Language = language,
             MediaType = mediaType,
+            FileTypes = fileTypes,
+            MetadataQuality = metadataQuality,
+            MetadataMissing = metadataMissing,
             Status = status,
             FoundAt = foundAt ?? DateTimeOffset.UtcNow,
             StatusAt = DateTimeOffset.UtcNow,
@@ -120,8 +124,30 @@ public partial class FollowPagesTests
 
         var html = WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync(FollowPage(fixture)));
 
-        Assert.Contains("<td class=\"find-format\">Comic Book / Graphic Novel</td>", html);
-        Assert.Contains("<td class=\"find-format\">Ebook</td>", html);
+        Assert.Matches("<td class=\"find-format\">Comic Book / Graphic Novel\\s*</td>", html);
+        Assert.Matches("<td class=\"find-format\">Ebook\\s*</td>", html);
+    }
+
+    [Fact]
+    public async Task FindLists_FormatHasTheQualityPill_AsOnTheSearchPage_ExceptForAFindRecordedBeforeQualityWasKept()
+    {
+        using var fixture = new FetchshelfWebAppFixture(configToml: ConfigWithFollow);
+        await SeedFindAsync(fixture);
+        AddFind(fixture, 20, "Persepolis Rising", mediaType: "Audiobook", fileTypes: "mp3", metadataQuality: "Good", metadataMissing: "ISBN or ASIN");
+        AddFind(fixture, 21, "Tiamat's Wrath", mediaType: "Audiobook", fileTypes: "m4b", metadataQuality: "Lacking", metadataMissing: "description");
+        AddFind(fixture, 22, "Leviathan Falls", mediaType: "Audiobook", fileTypes: "m4b", metadataQuality: "Good", metadataMissing: "");
+
+        var html = WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync(FollowPage(fixture)));
+
+        // An mp3 is lacking next to the preferred m4b, as `audio_types` is now, whatever the metadata.
+        Assert.Contains("<span class=\"quality-pill quality-lacking\">Lacking</span>", html);
+        Assert.Contains("Format: no m4b (preferred), it has mp3.", html);
+        Assert.Contains("Missing: ISBN or ASIN.", html);
+        Assert.Contains("Missing: description.", html);
+        Assert.Contains("<span class=\"quality-pill quality-good\">Good</span>", html);
+        Assert.Contains("Author, file types, description, cover, genres and ISBN or ASIN are all there.", html);
+        // The seeded find has none, and no pill.
+        Assert.Equal(3, Regex.Count(html, "class=\"quality-pill "));
     }
 
     [Fact]
