@@ -5,6 +5,114 @@ number within that month. Container images are published as `ghcr.io/crimsonking
 
 Before upgrading, read the **Upgrading** notes of every release between your version and the new one.
 
+## 2026.12.2 - 2026-12-14
+
+**Magic shelves** choose their books by rules, and shelves can be kept as **Audiobookshelf collections**. The Books
+page gets an optional **read status**, a **player** for audiobooks in several files, an audiobook's **quality** from
+its files, and a **Language** choice. **Lists can be set on the Lists page** (experimental, `lists_in_ui`), and a list
+book can be **matched to a MAM torrent by hand**. The top bar has **four sections**, set with `menu` and
+`home_page`, and **Books is the home page**. A follow's finds show the **quality pill**, and the **Events** page
+filters grabs by cost and period, with their sizes.
+
+### Upgrading
+
+- **Database migrations** run at startup: new columns on `Torrents` (`EditedPublishedYear`, `SplitSeriesName`),
+  `Shelves`, `Lists`, `ListItems` and `FollowFinds`, and the `ShelfAbsCollections`, `PageLists` and `ReadBooks`
+  tables (#277, #278, #288, #292, #297, #302, #308, #329).
+- **`/` opens the Books page**, not the Search page. A bookmark to a search still opens that search. To keep the
+  Search page as the home page, set `home_page = "search"` (#287, #310).
+- **The Follow job reads more of MAM once**: each follow on *Auto* with finds to look at reads every page at its next
+  search, and selects those finds, within `max_active_downloads` and the usual checks (#281). Each followed series and
+  author with finds also reads every page once, so its finds get their quality pill (#329). Usually one or two MAM
+  search pages each.
+- **The Clean job may retire more copies** at its next run, after the next Link run:
+  - of two linked copies whose editions only differed by a label or an anniversary, the worse one (#331);
+  - of an audiobook held twice in the same format, it now keeps the higher bitrate rather than the larger copy, and
+    leaves copies whose lengths differ by more than 10% (#290).
+
+  A retired copy keeps its downloaded data; **Refresh and relink** on its page brings it back.
+- **Books page downloads and covers** were behind the `[opds]` login and now ask for none; set `password_hash` to keep
+  them restricted. Without `[opds]`, the Books page now offers downloads and the player (#291).
+- **Lists already set on the Lists page** keep running; to add, change or remove lists there, set
+  `lists_in_ui = true` (#305).
+- **Book lookups**: on the first start, looked-up first published years before 1450 or after next year are forgotten
+  and looked up again (#276). Books looked up before get the year in their metadata files at their next relink or
+  lookup, and in Audiobookshelf at its next metadata push (#277).
+- **Split collections** keep their books' series and numbers until they are relinked. A collection whose title names
+  an edition then gets the edition in its books' series, which moves them to a new series folder; enter the old name
+  in **Series for its books** before relinking to keep it (#288, #327).
+- **Titles with an edition** read from MAM from now on lose the edition without a stray colon or article; books in the
+  library keep their title until **Refresh and relink** (#286).
+- **Grab notifications** name the format, (A), (E) or (AE): anything matching a grab message's exact text should allow
+  for it (#325).
+- **The Books page's Lists view** is A-Z by default instead of in the configuration's order (#315).
+- **New settings**, all optional: `read_status`, `lists_in_ui`, `menu`, `home_page`, `[audiobookshelf] browser_url`
+  and `media_type`, and `[search] unsat_buffer` and `wedge_buffer`. Without them, everything works as before.
+  With `media_type` set, the next Audiobookshelf run lets go of the matched books of other types and leaves their
+  items untouched (#314). `browser_url` is for when `url` is a Docker service name (#316).
+
+### Added
+
+- **Magic shelves**: shelves whose books are chosen by rules, with a rule editor; rules on the first published year,
+  series gaps, lists and what grabbed a book (#273, #274).
+- **Shelves as Audiobookshelf collections**: a shelf marked **In Audiobookshelf** is kept as a collection there (#278).
+- **Read status** (`read_status`): **I have read this** on a book's details, a **Read** filter, and marking every book
+  shown as read or unread (#302, #306).
+- **Audiobook player** for books in several files, with speed and lock screen controls (#289), and an audiobook's
+  **quality** from its files' headers (#290).
+- **Books page**: a **Language** choice when the books shown are in more than one (#328); a book's **Lists** row,
+  leading to the list's books (#311, #324); **New shelf** below the shelves, a shelf's settings under **Configure**,
+  and sorting for Authors, Narrators and Lists (#315).
+- **Lists set on the Lists page** (`lists_in_ui`, experimental): Hardcover lists, list files and the bookmarks list,
+  with every setting and grab block. A renamed list keeps its job history and queued selections, and a renamed
+  `[[file_list]]` its books (#292, #293, #294, #296, #305).
+- **Hand matches**: a list book matched to a MAM torrent from a MAM id or link, or from a search of MAM with **This is
+  the one** (#308, #309).
+- **Menu** (`menu`, `home_page`): four sections on the top bar with the open section's pages under it, set in any order,
+  and another home page (#287, #310).
+- **Series suggestions** from the book lookups on a torrent's page and Edit page; the description, ISBN and first
+  published year from lookups or set by hand, in the metadata files, Audiobookshelf and OPDS (#275, #277).
+- **Split collections**: the series their books get, by hand or with the collection's edition (#288), and the numbers
+  and titles of "Author - [Series 01] - Title" file names (#327).
+- **Following**: a find's Format has the quality pill, as on the Search page (#329).
+- **Events**: grabs filtered by cost and period, with each grab's size and a total (#330).
+- **Queue**: the queue in numbers above the table, each row's media type and size (#298); a list's selections show as
+  "List: <name>" (#313).
+- **Lists**: a torrent found on MAM shows its size (#297).
+- **`[audiobookshelf] media_type`** limits the integration to some media types (#314), and **`browser_url`** sets the
+  address of the links to Audiobookshelf (#316).
+- **`[search] unsat_buffer` and `wedge_buffer`**: buffers of their own for the Search page's downloads (#322).
+
+### Changed
+
+- **Books is the home page**, and Following comes right after Books in the menu (#287, #301).
+- **Same book**: only edition numbers keep two copies apart, not edition labels or anniversaries (#331).
+- **Clean** keeps the audiobook with the higher bitrate (#290).
+- **Follow**: due *Auto* follows with finds to look at are searched first (#280); a follow put on *Auto* reads every
+  page at its next search (#281); **Search for** sits beside the follow's buttons (#319).
+- **Unsatisfied snatches**: a fetched torrent takes its slot at once, before MAM counts it (#317).
+- **Lists**: **Search again** is now **Schedule search** (#285); a format no grab block's `media_type` takes is left
+  out rather than shown as *Not found on MAM* (#323); the Lists page explains why the bookmarks list can't be added
+  beside a bookmarks autograb (#320).
+- **Filters** on the job histories, Errors and list pages apply at once, without Filter buttons (#326).
+- **Queue**: **Update** saves the row in place, keeping the page's position and sort (#307).
+- **Hardcover**: a request that doesn't get through is tried twice more (#299).
+- **MAM**: a redirect fails the request with a clear message instead of being followed (#321).
+- **Notifications**: a grab names its format (#325).
+- **Config page**: the grab blocks show their filters (#330).
+- **Dependencies**: System.Text.Json 11.0.1, for GHSA-jhxf-6qff-p2jg (#312), and Serilog and other updates (#303,
+  #304).
+
+### Fixed
+
+- **Lists**: a list title with or without a subtitle matches an upload without or with one (#282, #284).
+- **MAM search**: HTML entities in titles, names and series are decoded (#283).
+- **Titles**: an edition taken out of a title leaves no colon or article behind (#286).
+- **Torrents**: a split collection shows as linked, not waiting to be linked (#279).
+- **Books**: **Put these books on a shelf** follows the filter box (#295); a book's details are laid out for phones
+  (#311).
+- **Menu**: a section's pages wrap on a phone instead of scrolling sideways (#318).
+
 ## 2026.12.1 - 2026-12-01
 
 **Shelves** keep books chosen by hand, such as *Read next*, on the Books page and in the OPDS catalog. The Books
