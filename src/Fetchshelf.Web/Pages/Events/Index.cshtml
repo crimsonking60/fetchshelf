@@ -5,7 +5,7 @@
 }
 
 <h2>Events</h2>
-@await Html.PartialAsync("_PageExplanation", "This page is a log of everything Fetchshelf has done, such as grabbing, linking, and cleaning up torrents. Filter by type, by the job that grabbed a torrent, or by the library that linked it; updates can also be filtered by the field they changed.")
+@await Html.PartialAsync("_PageExplanation", "This page is a log of everything Fetchshelf has done, such as grabbing, linking, and cleaning up torrents. Filter by type, by the job that grabbed a torrent, by what a grab cost, by when, or by the library that linked it; updates can also be filtered by the field they changed.")
 
 @* A changed dropdown applies straight away, as on the Torrents page. *@
 <form method="get" class="toolbar">
@@ -21,6 +21,23 @@
         @foreach (var grabber in Model.GrabberOptions)
         {
             <option value="@grabber" selected="@(Model.Grabber == grabber)">@grabber</option>
+        }
+    </select>
+    @if (Model.CostOptions.Count > 0)
+    {
+        <select name="Cost" aria-label="Cost" onchange="this.form.requestSubmit()">
+            <option value="">Any cost</option>
+            @foreach (var cost in Model.CostOptions)
+            {
+                <option value="@cost" selected="@(Model.Cost == cost)">@IndexModel.CostLabel(cost)</option>
+            }
+        </select>
+    }
+    <select name="Days" aria-label="When" onchange="this.form.requestSubmit()">
+        <option value="">Any time</option>
+        @foreach (var (days, label) in IndexModel.DaysOptions)
+        {
+            <option value="@days" selected="@(Model.Days == days)">@label</option>
         }
     </select>
     <select name="Linker" aria-label="Library" onchange="this.form.requestSubmit()">
@@ -64,12 +81,21 @@
 }
 else
 {
+    @if (Model.ShowsGrabSizes)
+    {
+        @* What the grabs shown took, on every page: with a cost chosen, what that cost paid for. *@
+        <p id="grab-total">@Model.TotalCount @(Model.TotalCount == 1 ? "grab" : "grabs"), @Fetchshelf.Core.AutoDownloader.DownloadBudget.FormatBytes(Model.GrabTotal.Bytes) in all@(Model.GrabTotal.Unknown > 0 ? $" ({Model.GrabTotal.Unknown} of unknown size)" : "").</p>
+    }
     <table class="phone-cards event-table">
         <thead>
             <tr>
                 <th class="col-fit" sort-by="OccurredAt" sort-first-descending="true" sort-state="Model.SortState" sort-page="/Events/Index" sort-route="Model.FilterRouteValues()">Occurred at</th>
                 <th class="col-fit" sort-by="Type" sort-state="Model.SortState" sort-page="/Events/Index" sort-route="Model.FilterRouteValues()">Type</th>
                 <th>Torrent</th>
+                @if (Model.ShowsGrabSizes)
+                {
+                    <th class="col-fit">Size</th>
+                }
                 <th>Details</th>
             </tr>
         </thead>
@@ -85,6 +111,10 @@ else
                             <a asp-page="/Torrents/Detail" asp-route-id="@e.TorrentId" title="@e.TorrentId">@Model.TorrentLabel(e)</a>
                         }
                     </td>
+                    @if (Model.ShowsGrabSizes)
+                    {
+                        <td class="col-fit nowrap event-size">@(Model.GrabSize(e) is { } size ? Fetchshelf.Core.AutoDownloader.DownloadBudget.FormatBytes(size) : "")</td>
+                    }
                     <td class="break event-details">
                         @{ var details = EventLabels.Details(e); }
                         @if (EventLabels.Shortened(details) is { } shortened)

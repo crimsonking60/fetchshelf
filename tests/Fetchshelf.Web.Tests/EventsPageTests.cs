@@ -407,4 +407,65 @@ public class EventsPageTests
 
         await dbContext.SaveChangesAsync();
     }
+
+    [Fact]
+    public async Task Get_FilterByCostAndPeriod_ShowsThoseGrabsWithTheirSizesAndTotal()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        var now = DateTimeOffset.UtcNow;
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            // A linked torrent of 2 GiB, and a selection of 512 MiB that never became one.
+            dbContext.Torrents.Add(new TorrentEntity
+            {
+                Id = "hash-dusk",
+                MamId = 11,
+                Title = "Dusk",
+                NormalizedTitleKey = "dusk",
+                MetadataJson = Fetchshelf.Core.Organizer.TorrentMetadataSerializer.Serialize(
+                    OrganizerTestSupport.BuildMetadata("Dusk") with { MamId = 11, TotalSizeBytes = 2L * 1024 * 1024 * 1024 }),
+                CreatedAt = now,
+            });
+            dbContext.SelectedTorrents.Add(new SelectedTorrentEntity
+            {
+                MamId = 12,
+                DownloadLink = "dl12",
+                CostDecision = "Ratio",
+                MetadataJson = Fetchshelf.Core.Organizer.TorrentMetadataSerializer.Serialize(
+                    OrganizerTestSupport.BuildMetadata("Tide Songs") with { MamId = 12, TotalSizeBytes = 512L * 1024 * 1024 }),
+                NormalizedTitleKey = "tide songs",
+                CreatedAt = now,
+            });
+            await dbContext.SaveChangesAsync();
+        }
+
+        EventEntity Grab(long mamId, string cost, DateTimeOffset at) =>
+            new() { OccurredAt = at, Kind = EventKind.Grabbed, MamId = mamId, TorrentId = mamId == 11 ? "hash-dusk" : null, GrabberName = "Follow: Ada Quill", Cost = cost };
+        await OrganizerTestSupport.SeedEventAsync(fixture, Grab(11, "Ratio", now.AddHours(-2)));
+        await OrganizerTestSupport.SeedEventAsync(fixture, Grab(12, "Ratio", now.AddDays(-3)));
+        await OrganizerTestSupport.SeedEventAsync(fixture, Grab(13, "Ratio", now.AddDays(-40)));
+        await OrganizerTestSupport.SeedEventAsync(fixture, Grab(14, "UseWedge", now.AddHours(-1)));
+        var client = fixture.CreateClient();
+
+        var all = await client.GetStringAsync("/events");
+        var ratio = await client.GetStringAsync("/events?Cost=Ratio");
+        var week = await client.GetStringAsync("/events?Cost=Ratio&Days=7");
+        var day = await client.GetStringAsync("/events?Days=1");
+
+        // The costs grabs have, by name; without a cost or the Grabbed type chosen, no sizes.
+        Assert.Contains("<option value=\"Ratio\">Ratio</option>", all);
+        Assert.Contains("<option value=\"UseWedge\">Wedge</option>", all);
+        Assert.DoesNotContain("grab-total", all);
+        // The ratio's grabs, each with its size, and what they took in all, on every page.
+        Assert.Contains("<p id=\"grab-total\">3 grabs, 2.5 GiB in all (1 of unknown size).</p>", ratio);
+        Assert.Contains("<td class=\"col-fit nowrap event-size\">2.0 GiB</td>", ratio);
+        Assert.Contains("<td class=\"col-fit nowrap event-size\">512.0 MiB</td>", ratio);
+        Assert.DoesNotContain("cost: UseWedge", Table(ratio));
+        // The last 7 days leave out the grab of 40 days ago.
+        Assert.Contains("<p id=\"grab-total\">2 grabs, 2.5 GiB in all.</p>", week);
+        Assert.Contains("<option value=\"7\" selected=\"selected\">Last 7 days</option>", week);
+        Assert.Contains("Clear filters", week);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(Table(day), "<tr>"));
+    }
 }
