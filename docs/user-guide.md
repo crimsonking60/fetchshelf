@@ -2590,6 +2590,12 @@ at the top, as someone is waiting for it; one a job picks goes in at the bottom.
 
 A torrent that has started is in qBittorrent, and is paused or resumed there.
 
+A book can reach the library by another route while its torrent waits: picked by hand, found by another list, or
+linked from another copy. At the start of each run, before anything is asked of MAM, the Download job takes off the
+queue every waiting torrent, paused ones too, whose book the library now has as good or better, by the same rule as
+when it was picked. It is listed on the **Duplicates** page, a list book waiting on it says *In the library*, and the
+run's result on the **Jobs** page says how many were taken off.
+
 #### Why a torrent waits
 
 With a MAM account (`mam_id`), the **Why it waits** column says what the next Download run would do with each

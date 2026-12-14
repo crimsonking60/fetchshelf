@@ -81,6 +81,94 @@ public sealed class DownloadRunnerTests : IDisposable
         Assert.NotNull(context.SelectedTorrents.Single().StartedAt);
     }
 
+    /// <summary>A queued audiobook of the selection test book, as m4b or mp3, with the library's copy, if any, in another.</summary>
+    private static SelectedTorrentEntity QueuedCopy(long mamId, string fileType)
+    {
+        var metadata = MamTorrentMapper.Map(SelectionTestSupport.BuildRecord(mamId: mamId, fileTypes: [fileType]));
+        return new SelectedTorrentEntity
+        {
+            MamId = mamId,
+            DownloadLink = $"dl{mamId}",
+            CostDecision = SelectedTorrentCost.Ratio.ToString(),
+            MetadataJson = TorrentMetadataSerializer.Serialize(metadata),
+            NormalizedTitleKey = TitleNormalizer.Normalize(metadata.Title),
+            GrabberName = "Wishlist",
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+    }
+
+    private static TorrentEntity LibraryCopy(long mamId, string fileType)
+    {
+        var metadata = MamTorrentMapper.Map(SelectionTestSupport.BuildRecord(mamId: mamId, fileTypes: [fileType]));
+        return new TorrentEntity
+        {
+            Id = $"hash{mamId}",
+            MamId = mamId,
+            NormalizedTitleKey = TitleNormalizer.Normalize(metadata.Title),
+            Title = metadata.Title,
+            MetadataJson = TorrentMetadataSerializer.Serialize(metadata),
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+    }
+
+    private static DownloadRunner LibraryCheckingRunner(FetchshelfDbContext context, List<string> mamPaths) =>
+        new(context, new EventStore(context),
+            DownloadTestSupport.CreateMamClient(DownloadTestSupport.DefaultAccountStateJson, request =>
+            {
+                mamPaths.Add(request.RequestUri!.AbsolutePath);
+                return null;
+            }),
+            new MamAccessGate(), [DownloadTestSupport.CreateQBittorrentClient([], [])],
+            new DownloadRunnerOptions(MinRatio: 2, AddTorrentsStopped: false), safetyBuffers: NoBuffers,
+            libraryCheck: new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists));
+
+    [Fact]
+    public async Task RunAsync_ABookTheLibraryCameToHave_LeavesTheQueue_PausedToo_WithoutAskingMam()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        // The library has the book as m4b now; an mp3 copy and the m4b copy itself, recorded since, wait in the queue.
+        context.Torrents.Add(LibraryCopy(1, "m4b"));
+        var worse = QueuedCopy(2, "mp3");
+        worse.PausedAt = DateTimeOffset.UtcNow;
+        context.SelectedTorrents.AddRange(worse, QueuedCopy(1, "m4b"));
+        context.ListItems.Add(new ListItemEntity
+        {
+            ListId = "file:wishlist",
+            ExternalId = "1",
+            BookTitle = "A Book",
+            AuthorsJson = "[]",
+            AllowAudio = true,
+            AudioStatus = ListItemSideStatus.Selected,
+            AudioMamId = 2,
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+        await context.SaveChangesAsync();
+        var mamPaths = new List<string>();
+
+        var summary = await LibraryCheckingRunner(context, mamPaths).RunAsync();
+
+        Assert.Equal((0, 0, 2), (summary.Started, summary.Queued, summary.AlreadyInLibrary));
+        Assert.All(context.SelectedTorrents.AsNoTracking(), s => Assert.NotNull(s.RemovedAt));
+        Assert.Empty(mamPaths);
+        Assert.Equal(2, Assert.Single(context.DuplicateTorrents).MamId);
+        Assert.Equal(ListItemSideStatus.Existing, context.ListItems.AsNoTracking().Single().AudioStatus);
+    }
+
+    [Fact]
+    public async Task RunAsync_ABetterCopyThanTheLibrarys_StaysQueued()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        context.Torrents.Add(LibraryCopy(1, "mp3"));
+        context.SelectedTorrents.Add(QueuedCopy(2, "m4b"));
+        await context.SaveChangesAsync();
+
+        var summary = await LibraryCheckingRunner(context, []).RunAsync();
+
+        Assert.Equal(0, summary.AlreadyInLibrary);
+        Assert.Null(context.SelectedTorrents.AsNoTracking().Single().RemovedAt);
+        Assert.Empty(context.DuplicateTorrents);
+    }
+
     [Fact]
     public async Task RunAsync_APausedSelection_IsLeft_AndCountedAsPaused()
     {

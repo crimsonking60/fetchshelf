@@ -238,6 +238,31 @@ public sealed class SelectionRunner(
         return selected;
     }
 
+    /// <summary>
+    /// Whether the library now has the queued book as good as or better than this torrent, by the same rule the
+    /// selection used (the format list of the library it would be linked into, or the copy's own). A book can reach the
+    /// library by another route while its torrent waits. When it has, the torrent is recorded on the Duplicates page,
+    /// as at selection; the caller takes it off the queue. Nothing is asked of MAM.
+    /// </summary>
+    public async Task<bool> LibraryHasAsync(SelectedTorrentEntity selection, CancellationToken cancellationToken = default)
+    {
+        var metadata = TorrentMetadataSerializer.Deserialize(selection.MetadataJson);
+        var tags = selection.TagsJson is null
+            ? new HashSet<string>()
+            : (System.Text.Json.JsonSerializer.Deserialize<List<string>>(selection.TagsJson) ?? []).ToHashSet(StringComparer.Ordinal);
+        var placement = new DownloadPlacement(selection.Category, selection.ClientName, selection.SavePath);
+        var preferenceList = FormatListFor((placement, tags), metadata);
+        var rank = FormatRanker.Rank(preferenceList, metadata.FileTypes);
+        if (rank == FormatRanker.NotPresent)
+        {
+            return false;
+        }
+
+        var (duplicate, _) = await CheckDuplicateAgainstLibraryAsync(
+            selection.MamId, metadata, TitleNormalizer.Normalize(metadata.Title), preferenceList, rank, dryRun: false, cancellationToken);
+        return duplicate;
+    }
+
     private sealed record DryRunSelection(long MamId, TorrentMetadata Metadata, string NormalizedTitle);
 
     private static void RefreshSelectedMetadata(SelectedTorrentEntity existing, TorrentMetadata metadata)

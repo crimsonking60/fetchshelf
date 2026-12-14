@@ -328,11 +328,13 @@ public static class JobOutcomes
             ? "No selected torrents waiting to be downloaded"
             : $"{summary.Started} of {Count(summary.Queued, "queued torrent", "queued torrents")} added to qBittorrent"
                 + (summary.LeftQueued > 0 ? $"; {summary.LeftQueued} stay queued: {summary.LimitedBy}" : ""))
-            + (summary.Paused > 0 ? $"; {summary.Paused} paused, not started" : "");
+            + (summary.Paused > 0 ? $"; {summary.Paused} paused, not started" : "")
+            + (summary.AlreadyInLibrary > 0 ? $"; {Count(summary.AlreadyInLibrary, "already in the library", "already in the library")}, taken off the queue" : "");
         var counts = new Dictionary<string, long>
         {
             ["queued"] = summary.Queued,
             ["paused"] = summary.Paused,
+            ["already_in_library"] = summary.AlreadyInLibrary,
             ["started"] = summary.Started,
             ["failed"] = summary.Failed,
             ["left_queued"] = summary.LeftQueued,
