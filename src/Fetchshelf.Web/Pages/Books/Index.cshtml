@@ -117,6 +117,16 @@
                     <option value="@value" selected="@(string.Equals(Model.MediaType, value, StringComparison.OrdinalIgnoreCase))">@label</option>
                 }
             </select>
+            @if (Model.ShowsLanguageChoice)
+            {
+                <select name="Language" aria-label="Language" onchange="this.form.requestSubmit()">
+                    <option value="">All languages</option>
+                    @foreach (var (value, label) in Model.LanguageOptions)
+                    {
+                        <option value="@value" selected="@(string.Equals(Model.Language, value, StringComparison.OrdinalIgnoreCase))">@label</option>
+                    }
+                </select>
+            }
             @if (Model.ReadStatusOn)
             {
                 <select name="Read" aria-label="Read or not" onchange="this.form.requestSubmit()">
