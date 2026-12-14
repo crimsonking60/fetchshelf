@@ -19,8 +19,15 @@ public sealed record SelectedTorrentViewModel(
     string? ClientName = null,
     string? SavePath = null,
     MediaType? MediaType = null,
-    long SizeBytes = 0)
+    long SizeBytes = 0,
+    DateTimeOffset? PausedAt = null)
 {
+    /// <summary>The place among the waiting selections, paused ones too, from 1; null once it has started.</summary>
+    public int? QueueNumber { get; init; }
+
+    /// <summary>Paused on the Queue page: waiting, but left by the Download job.</summary>
+    public bool IsPaused => StartedAt is null && PausedAt is not null;
+
     /// <summary>The media type as the Search page names it; empty when not known.</summary>
     public string MediaTypeLabel => MediaType is { } mediaType ? MediaTypeLabels.Of(mediaType) : string.Empty;
 
@@ -44,7 +51,8 @@ public sealed record SelectedTorrentViewModel(
         var tags = entity.TagsJson is null ? [] : JsonSerializer.Deserialize<List<string>>(entity.TagsJson) ?? [];
         return new SelectedTorrentViewModel(
             entity.Id, entity.MamId, metadata.Title, entity.CostDecision, entity.Category, tags,
-            entity.GrabberName, entity.CreatedAt, entity.StartedAt, entity.ClientName, entity.SavePath, metadata.MediaType, metadata.TotalSizeBytes)
+            entity.GrabberName, entity.CreatedAt, entity.StartedAt, entity.ClientName, entity.SavePath, metadata.MediaType, metadata.TotalSizeBytes,
+            entity.PausedAt)
         {
             GrabberKind = entity.GrabberName is { } name ? kindOf?.Invoke(name) : null,
         };

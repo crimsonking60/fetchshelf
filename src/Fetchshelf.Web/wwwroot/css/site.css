@@ -727,6 +727,8 @@ td .sub.unclamped, td .sub.job-description { display: block; -webkit-line-clamp:
 
     /* Selected: the tick box beside the title, the cost, category and tags each on a line, then Update. */
     .selection-table > tbody > tr > td.phone-title + td.phone-title { flex: 1 1 0; }
+    .selection-table > tbody > tr > td.phone-title + td.phone-title.selection-number { flex: 0 0 auto; }
+    .selection-table .selection-actions { justify-content: flex-start; }
     .selection-table td input[type="text"] { max-width: 100%; }
     main .selection-table td.selection-size { text-align: left; }
 
@@ -944,6 +946,14 @@ table.burndown { width: auto; min-width: 20rem; }
 .queue-figure-label { color: var(--text-muted); }
 .queue-summary .stat-grid { margin-top: 0.75rem; }
 .selection-table td.selection-size { text-align: right; font-variant-numeric: tabular-nums; }
+/* The queue: each waiting row's number, its moves and Pause; a paused row is dimmed but for its buttons. */
+.selection-table td.selection-number { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.selection-table tr.selection-paused > td:not(:last-child) { opacity: 0.6; }
+.selection-paused-note { font-weight: 600; }
+.selection-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.3rem; }
+.selection-moves { display: inline-flex; gap: 0.15rem; }
+.selection-move { min-width: 1.9rem; padding-left: 0.35rem; padding-right: 0.35rem; }
+.bulk-all-matching { display: inline-flex; align-items: center; gap: 0.3rem; }
 
 /* ---- Library check page ---------------------------------------------------- */
 

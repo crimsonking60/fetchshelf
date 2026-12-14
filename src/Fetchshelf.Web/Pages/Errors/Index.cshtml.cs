@@ -5,6 +5,7 @@ using Fetchshelf.Core.Jobs;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Core.Organizer;
 using Fetchshelf.Data;
+using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -111,6 +112,8 @@ public class IndexModel(FetchshelfDbContext dbContext, IJobRegistry jobRegistry)
                 // Recomputed rather than restored: the stored key may predate a change to the title rule.
                 NormalizedTitleKey = TitleNormalizer.Normalize(TorrentMetadataSerializer.Deserialize(payload.MetadataJson).Title),
                 CreatedAt = DateTimeOffset.UtcNow,
+                // Put back by hand, so at the top, as a selection by hand goes.
+                Position = await SelectionQueue.NewPositionAsync(dbContext, atTop: true),
             });
             dbContext.ErroredTorrents.Remove(entity);
             await dbContext.SaveChangesAsync();

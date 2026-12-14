@@ -24,8 +24,10 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// budget isn't known: <paramref name="LeftQueued"/> counts only those tried before.
 /// </param>
 /// <param name="StopReason">What MAM answered when it stopped the run (<paramref name="StoppedByMam"/>).</param>
+/// <param name="Paused">Selections paused on the Queue page, which the run left; not counted in <paramref name="Queued"/>.</param>
 public sealed record DownloadRunSummary(
-    int Started, int Failed, int Queued = 0, int LeftQueued = 0, string? LimitedBy = null, bool StoppedByMam = false, string? StopReason = null);
+    int Started, int Failed, int Queued = 0, int LeftQueued = 0, string? LimitedBy = null, bool StoppedByMam = false, string? StopReason = null,
+    int Paused = 0);
 
 /// <summary>The settings the Download job runs by.</summary>
 /// <param name="MinRatio">`min_ratio`: no download may take the account's ratio below it.</param>
@@ -73,11 +75,18 @@ public sealed class DownloadRunner(
         using var _ = await accessGate.AcquireAsync("Download", cancellationToken);
 
         var pending = await SelectionQueue.PendingAsync(dbContext, cancellationToken);
+        var paused = await SelectionQueue.PausedCountAsync(dbContext, cancellationToken);
 
         if (pending.Count == 0)
         {
-            _logger.LogInformation("No selected torrents are waiting to be downloaded");
-            return new DownloadRunSummary(0, 0);
+            _logger.LogInformation(
+                "No selected torrents are waiting to be downloaded{Paused}", paused > 0 ? $"; {paused} paused on the Queue page" : string.Empty);
+            return new DownloadRunSummary(0, 0, Paused: paused);
+        }
+
+        if (paused > 0)
+        {
+            _logger.LogInformation("{Paused} paused on the Queue page are left until they are resumed", paused);
         }
 
         var account = await mamClient.GetAccountStateAsync(cancellationToken);
@@ -169,7 +178,8 @@ public sealed class DownloadRunner(
 
         var limits = new[] { ratioLimit, slotLimit }.OfType<string>().ToList();
         return new DownloadRunSummary(
-            startedCount, failedCount, pending.Count, overRatio + noSlot, limits.Count == 0 ? null : string.Join("; ", limits), stoppedByMam, stopReason);
+            startedCount, failedCount, pending.Count, overRatio + noSlot, limits.Count == 0 ? null : string.Join("; ", limits), stoppedByMam, stopReason,
+            paused);
     }
 
     private void LogOutcome(SelectedTorrentEntity selected, string name, DownloadOutcome outcome, bool wedgeSpent)

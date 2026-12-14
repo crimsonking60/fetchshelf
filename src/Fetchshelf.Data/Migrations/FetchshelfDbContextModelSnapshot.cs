@@ -702,6 +702,12 @@ namespace Fetchshelf.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("PausedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Position")
+                        .HasColumnType("REAL");
+
                     b.Property<DateTimeOffset?>("RemovedAt")
                         .HasColumnType("TEXT");
 

@@ -10,11 +10,12 @@ public sealed record QueueGroup(string Label, int Count, long SizeBytes)
 
 /// <summary>
 /// The numbers above the Queue page's table, from the queue alone: how much is in it, how much waits for the Download
-/// job and how much has started, and the queue by cost, by media type and by what picked it.
+/// job, how much is paused and how much has started, and the queue by cost, by media type and by what picked it.
 /// </summary>
 public sealed record QueueSummary(
     QueueGroup All,
     QueueGroup Waiting,
+    QueueGroup Paused,
     QueueGroup Started,
     DateTimeOffset? OldestWaiting,
     IReadOnlyList<QueueGroup> ByCost,
@@ -25,10 +26,11 @@ public sealed record QueueSummary(
     /// <param name="sourceOf">What kind of block a grabber name is (Autograb, List, Follow…).</param>
     public static QueueSummary Of(IReadOnlyList<SelectedTorrentViewModel> rows, Func<string, string> sourceOf)
     {
-        var waiting = rows.Where(r => r.StartedAt is null).ToList();
+        var waiting = rows.Where(r => r.StartedAt is null && !r.IsPaused).ToList();
         return new QueueSummary(
             Group("All", rows),
             Group("Waiting", waiting),
+            Group("Paused", rows.Where(r => r.IsPaused)),
             Group("Started", rows.Where(r => r.StartedAt is not null)),
             waiting.Count == 0 ? null : waiting.Min(r => r.CreatedAt),
             rows.GroupBy(r => CostLabel(r.CostDecision)).Select(g => Group(g.Key, g)).OrderBy(g => CostOrder(g.Label)).ThenBy(g => g.Label, StringComparer.Ordinal).ToList(),
