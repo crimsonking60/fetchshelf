@@ -72,12 +72,11 @@ public sealed class ListImporter(
 
     /// <param name="list">The list.</param>
     /// <param name="bookSource">Where the list's books are read from.</param>
-    /// <param name="unsatBuffer">The top-level `unsat_buffer`, for a list that sets none of its own.</param>
     /// <param name="ignoreTorrents">`ignore_torrents`.</param>
     /// <param name="cancellationToken">Stops the run.</param>
     /// <param name="dryRun">Overrides the list's own `dry_run`, for the Jobs page's <b>Dry run</b>.</param>
     public async Task<ListRunSummary> RunAsync(
-        ListDefinition list, IListBookSource bookSource, int unsatBuffer, IReadOnlyList<long> ignoreTorrents, CancellationToken cancellationToken = default,
+        ListDefinition list, IListBookSource bookSource, IReadOnlyList<long> ignoreTorrents, CancellationToken cancellationToken = default,
         bool? dryRun = null)
     {
         _dryRun = dryRun ?? list.DryRun;
@@ -99,19 +98,16 @@ public sealed class ListImporter(
 
         using var _ = await accessGate.AcquireAsync($"List {name}", cancellationToken);
 
-        // A followed list selects nothing, so neither the account's unsatisfied slots nor `max_active_downloads` limit it.
+        // A followed list selects nothing, so `max_active_downloads` doesn't limit it. Nor do the account's unsatisfied
+        // slots limit an auto list: the queue is the backlog, and the Download job weighs them when it starts each torrent.
         var followed = list.Followed;
         long budget = int.MaxValue;
         string? budgetExplanation = null;
-        if (!followed)
+        if (!followed && list.MaxActiveDownloads is { } cap)
         {
-            var account = await mamClient.GetAccountStateAsync(cancellationToken);
-            unsatBuffer = list.UnsatBuffer ?? unsatBuffer;
-            var currentActive = list.MaxActiveDownloads is null
-                ? 0
-                : await SelectionQueue.ActiveForGrabberAsync(dbContext, grabberName, cancellationToken: cancellationToken);
-            budget = SelectionBudget.Compute(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
-            budgetExplanation = SelectionBudget.Explain(account.UnsatLimit, account.UnsatCount, unsatBuffer, list.MaxActiveDownloads, currentActive);
+            var currentActive = await SelectionQueue.ActiveForGrabberAsync(dbContext, grabberName, cancellationToken: cancellationToken);
+            budget = SelectionBudget.Compute(cap, currentActive);
+            budgetExplanation = SelectionBudget.Explain(cap, currentActive);
             if (budget <= 0)
             {
                 _logger.LogInformation(

@@ -116,7 +116,7 @@ public static class FetchshelfJobs
             RegisterSelecting(jobRegistry, scopeFactory, settings, jobName, entry.DryRun, async (scope, dryRun, ct) =>
             {
                 var summary = await scope.ServiceProvider.GetRequiredService<AutograbberRunner>()
-                    .RunAsync(entry, settings.UnsatBuffer, ignoreTorrents, ct, dryRun);
+                    .RunAsync(entry, ignoreTorrents, ct, dryRun);
                 return (summary.SelectedForDownload, () => JobOutcomes.Autograb(summary));
             }, "Searches MAM for new matches and queues them for download.");
         }
@@ -141,7 +141,7 @@ public static class FetchshelfJobs
         {
             RegisterSelecting(jobRegistry, scopeFactory, settings, JobNames.Upgrade, settings.Upgrade.DryRun, async (scope, dryRun, ct) =>
             {
-                var summary = await scope.ServiceProvider.GetRequiredService<UpgradeRunner>().RunAsync(settings.UnsatBuffer, ignoreTorrents, ct, dryRun);
+                var summary = await scope.ServiceProvider.GetRequiredService<UpgradeRunner>().RunAsync(ignoreTorrents, ct, dryRun);
                 return (summary.SelectedForDownload, () => JobOutcomes.Upgrade(summary));
             }, "Searches MAM for better formats of books in the library, such as m4b for an mp3 copy, and selects them when a grab block's cost allows.");
         }
@@ -206,7 +206,7 @@ public static class FetchshelfJobs
         return Selecting(jobRegistry, scopeFactory, settings, list.DryRun, async (scope, dryRun, ct) =>
         {
             var summary = await scope.ServiceProvider.GetRequiredService<ListImporter>()
-                .RunAsync(list, source(scope), settings.UnsatBuffer, ignoreTorrents, ct, dryRun);
+                .RunAsync(list, source(scope), ignoreTorrents, ct, dryRun);
             return (summary.SelectedForDownload, () => JobOutcomes.List(summary));
         }, list.FromPage ? $"{description} Set on the Lists page." : description);
     }

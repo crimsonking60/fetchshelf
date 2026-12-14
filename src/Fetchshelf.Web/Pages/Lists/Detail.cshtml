@@ -126,7 +126,7 @@ else
                             @* Joins the bulk form below through its form attribute: each format's buttons are forms too, and forms can't nest. *@
                             <input class="list-select" type="checkbox" form="bulk-list" name="selectedIds" value="@side.ItemId" aria-label="Tick the @label.ToLowerInvariant() of @item.Title" />
                         }
-                        <span>@label: @if (side.Link is not null) { <a href="@side.Link">@side.Text</a> } else { @side.Text }@if (side.DetailsLink is not null)
+                        <span>@label: @if (side.Link is not null) { <a href="@side.Link" title="@side.Hint">@side.Text</a> } else { @side.Text }@if (side.DetailsLink is not null)
                         {
                             <text> (</text><a href="@side.DetailsLink">details</a><text>)</text>
                         }@if (side.MatchedByHand)

@@ -1,6 +1,7 @@
 using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data;
+using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -50,8 +51,8 @@ public sealed record ListMatchTarget(string ListId, string ExternalId, string Bo
             return null;
         }
 
-        var audioOpen = item.AllowAudio && ListItemSideStatus.CanMatchByHand(item.AudioStatus);
-        var ebookOpen = item.AllowEbook && ListItemSideStatus.CanMatchByHand(item.EbookStatus);
+        var audioOpen = item.AllowAudio && await ListService.IsOpenToMatchAsync(dbContext, item.AudioStatus, item.AudioMamId, cancellationToken);
+        var ebookOpen = item.AllowEbook && await ListService.IsOpenToMatchAsync(dbContext, item.EbookStatus, item.EbookMamId, cancellationToken);
         if (!audioOpen && !ebookOpen)
         {
             return null;

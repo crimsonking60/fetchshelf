@@ -117,6 +117,54 @@ public class ListMatchByHandPageTests
         Assert.Contains("id=\"hit-dialog\"", html);
     }
 
+    [Theory]
+    [InlineData(false, false, "Queued (number 2 of 2)", true)]
+    [InlineData(true, false, "Queued, paused (number 2 of 2)", true)]
+    [InlineData(false, true, "Downloading", false)]
+    public async Task Detail_ASelectedFormat_SaysWhereItsTorrentStandsInTheQueue_AndOffersASwapWhileItWaits(
+        bool paused, bool started, string expected, bool matchOffered)
+    {
+        using var fixture = Fixture();
+        await SeedAsync(fixture, ListItemSideStatus.Selected);
+        int selectionId;
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            SelectedTorrentEntity Selection(long mamId, double position) => new()
+            {
+                MamId = mamId,
+                DownloadLink = $"dl{mamId}",
+                CostDecision = "Ratio",
+                MetadataJson = Fetchshelf.Core.Organizer.TorrentMetadataSerializer.Serialize(OrganizerTestSupport.BuildMetadata($"Book {mamId}")),
+                NormalizedTitleKey = $"book {mamId}",
+                GrabberName = "Wishlist",
+                CreatedAt = DateTimeOffset.UtcNow,
+                Position = position,
+            };
+            var mine = Selection(11, 2);
+            (mine.PausedAt, mine.StartedAt) = (paused ? DateTimeOffset.UtcNow : null, started ? DateTimeOffset.UtcNow : null);
+            dbContext.SelectedTorrents.AddRange(Selection(99, 1), mine);
+            if (started)
+            {
+                dbContext.SelectedTorrents.Add(Selection(98, 3));
+            }
+
+            await dbContext.SaveChangesAsync();
+            selectionId = mine.Id;
+        }
+
+        var html = WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync(DetailUrl));
+
+        var (audio, _) = Sides(html);
+        Assert.Contains($">{expected}</a>", audio);
+        if (!started)
+        {
+            Assert.Contains($"href=\"/Queue?Source=Wishlist#selection-{selectionId}\"", audio);
+        }
+
+        Assert.Equal(matchOffered, audio.Contains("<summary>Match by hand</summary>", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task MatchPreview_ShowsTheTorrentToConfirm_WithANoteForAFarTitle_AndSavesNothing()
     {

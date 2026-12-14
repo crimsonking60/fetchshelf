@@ -25,13 +25,17 @@ public static class SelectionQueue
     }
 
     /// <summary>
-    /// The selections an autograb has waiting, which its `max_active_downloads` caps; 0 when it sets no cap. Selections
-    /// are matched to an autograb by its name, which the configuration requires along with the cap.
+    /// The selections an autograb has waiting, which its `max_active_downloads` caps (20 when it sets none). A named
+    /// autograb's are found by its name; the unnamed ones' selections carry no name, so they count together.
     /// </summary>
-    public static async Task<int> ActiveForAutograbAsync(FetchshelfDbContext dbContext, AutograbEntry entry, CancellationToken cancellationToken = default) =>
-        entry.MaxActiveDownloads is null || string.IsNullOrWhiteSpace(entry.Name)
-            ? 0
-            : await ActiveForGrabberAsync(dbContext, entry.Name, cancellationToken: cancellationToken);
+    public static Task<int> ActiveForAutograbAsync(FetchshelfDbContext dbContext, AutograbEntry entry, CancellationToken cancellationToken = default) =>
+        string.IsNullOrWhiteSpace(entry.Name)
+            ? ActiveForUnnamedAutograbsAsync(dbContext, cancellationToken)
+            : ActiveForGrabberAsync(dbContext, entry.Name, cancellationToken: cancellationToken);
+
+    /// <summary>The selections waiting under no grabber name: those of the autograbs without a name, which share one cap.</summary>
+    public static Task<int> ActiveForUnnamedAutograbsAsync(FetchshelfDbContext dbContext, CancellationToken cancellationToken = default) =>
+        dbContext.SelectedTorrents.CountAsync(s => s.RemovedAt == null && s.StartedAt == null && s.GrabberName == null, cancellationToken);
 
     /// <summary>
     /// The selections waiting to be downloaded (not removed, not started) under a grabber name, which a block's

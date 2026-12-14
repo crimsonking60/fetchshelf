@@ -298,7 +298,7 @@ public sealed class ListServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ListItemSideStatus.Selected, "already selected")]
+    [InlineData(ListItemSideStatus.Selected, "already downloading")]
     [InlineData(ListItemSideStatus.Existing, "already in the library")]
     [InlineData(ListItemSideStatus.NotWanted, "not wanted")]
     public async Task MatchByHand_AFormatAlreadyHadOrNotWanted_IsRefused(string status, string why)
@@ -311,6 +311,29 @@ public sealed class ListServiceTests : IDisposable
 
         Assert.Contains(why, result.Problem);
         Assert.Equal((status, 11L), (Item(harness).AudioStatus, Item(harness).AudioMamId!.Value));
+    }
+
+    [Fact]
+    public async Task MatchByHand_AFormatWhoseTorrentStillWaitsInTheQueue_SwapsIt_TakingTheOldOneOffTheQueue()
+    {
+        var harness = CreateHarness();
+        harness.Context.ListItems.Single().AudioStatus = ListItemSideStatus.Selected;
+        harness.Context.SelectedTorrents.Add(new SelectedTorrentEntity
+        {
+            MamId = 11,
+            DownloadLink = "dl11",
+            CostDecision = "Ratio",
+            MetadataJson = Fetchshelf.Core.Organizer.TorrentMetadataSerializer.Serialize(MamTorrentMapper.Map(SelectionTestSupport.BuildRecord(mamId: 11))),
+            NormalizedTitleKey = "dune",
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+        harness.Context.SaveChanges();
+
+        var result = await harness.Service.MatchByHandAsync(ListId, "1", 13);
+
+        Assert.Null(result.Problem);
+        Assert.Equal((ListItemSideStatus.Found, 13L), (Item(harness).AudioStatus, Item(harness).AudioMamId!.Value));
+        Assert.NotNull(harness.Context.SelectedTorrents.AsNoTracking().Single(s => s.MamId == 11).RemovedAt);
     }
 
     [Fact]

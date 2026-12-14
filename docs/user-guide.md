@@ -1419,7 +1419,9 @@ blocks above.
   `sort_by = "oldest_first"` and a higher `max_pages`. Check it with `dry_run = true` first, as above, then
   remove `dry_run`, restart and press **Run now** once.
 - `max_active_downloads` (which needs a `name`) caps how many of one block's selections may wait on the **Queue** page to be
-  downloaded.
+  downloaded. An autograb that sets none has a cap of 20 (the autograbs without a name share one), so a broad filter
+  doesn't fill the queue. A run selects what it matches up to the cap whether or not an unsatisfied-snatch slot is
+  free; the Download job starts each torrent when the account allows.
 
 Examples of each pattern are in [`4-targeted-searches.toml`](config-examples/4-targeted-searches.toml).
 
@@ -1536,7 +1538,8 @@ starts failing, see [A Hardcover list fails](#a-hardcover-list-fails).
 Some books are on MAM but a list's runs never match them: the title is written very differently (*Tide Songs*
 uploaded as *The Collected Tide Songs of the Northern Coast*), the author is *Anonymous* on one side, or the upload
 has no ISBN. Such a book stays *Not found on MAM*. On the list's page, each format that is not searched for yet, not
-found, found, too dear or dismissed has **Match by hand**:
+found, found, too dear or dismissed has **Match by hand**, and so does one whose torrent still waits in the queue: the
+match takes that torrent off the queue, and the new one waits for **Download** like any other match by hand:
 
 1. Enter the torrent's MAM id (`123456`) or its link on MAM (`https://www.myanonamouse.net/t/123456`), and press
    **Look up**.
@@ -2481,9 +2484,12 @@ line below gives Fetchshelf's own estimate of which of its torrents those are (s
   downloaded − torrents started but not finished at a cost that spends ratio and without a wedge, which MAM
   doesn't count as downloaded yet. At 0, the ratio is at or below `min_ratio`, and only free torrents and
   `wedge` downloads start.
-- **Selection slots:** how many more torrents an autograb or list may select: the unsatisfied-snatch
-  limit − those in use − `unsat_buffer`. An autograb, list, Follow or Upgrade with its own
-  `unsat_buffer` or `max_active_downloads` gets a line of its own.
+- **Slots to start:** how many more torrents the Download job may start: the unsatisfied-snatch limit − those in
+  use − `unsat_buffer`. An autograb, list, Follow or Upgrade with its own `unsat_buffer`, and the Search page with
+  `[search] unsat_buffer`, gets a line of its own. These slots decide when a torrent starts, not what is selected.
+- **Room in the queue:** how many more torrents a block may queue: its `max_active_downloads` − those it has
+  waiting. Every autograb has a line, with 20 when it sets none (the autograbs without a name share one); a list,
+  Follow or Upgrade has one when it sets `max_active_downloads`, and otherwise queues everything it matches.
 - **Wedges to spend:** wedges − `wedge_buffer`, and a line for each block with its own `wedge_buffer`, and for the
   Search page with `[search] wedge_buffer`.
 - **Queue:** how many torrents wait on the **Queue** page, and how many of them these numbers would let
@@ -2558,6 +2564,13 @@ category and tags before it starts. The cost can be changed to `Ratio`, `TryWedg
 reported, so they cannot be chosen by hand.
 
 #### The queue's order
+
+The queue is the backlog. An autograb, list, Follow or Upgrade run queues everything it matches, up to its block's
+`max_active_downloads` (20 for an autograb that sets none), whether or not the account could download it now; the
+Download job decides when each starts. A list book whose torrent waits says so on the list's page, as *Queued (number
+12 of 40)* or *Queued, paused*, with a link to its row and, on the link, why it waits. Its torrent can still be swapped
+for another with **Match by hand**, which takes the old one off the queue; **Remove selected** on the **Queue** page
+gives the book back to its list, which searches for it again.
 
 The Download job starts the waiting torrents from number 1 down, as far as the account allows: a torrent it can't
 start yet, for want of an unsatisfied-snatch slot, ratio or a wedge, stays in its place and the job goes on to the
@@ -2890,7 +2903,8 @@ isn't run: the Lists page says why, and its own page has **Edit** to put it righ
 
 A list's page shows its books in the order of the list. For each format the list looks for, it says what
 Fetchshelf found: *In the library* (linked to the book on the [**Books** page](#browsing-your-books), or to the torrent
-when the book isn't there), *Selected for download*, *Not found on MAM*,
+when the book isn't there), *Queued (number 12 of 40)* or *Queued, paused* while its torrent waits on the
+**Queue** page (linked to its row; the pointer on it shows why it waits), *Downloading*, *Not found on MAM*,
 *On MAM, but it costs more than the list's grab blocks allow*, *Not wanted* (the list prefers the other
 format), *Found on MAM* and *Dismissed* (on a [followed list](#looking-through-a-list-instead-of-downloading-it-all))
 or *Not searched for yet*. A format found, or too dear for the grab blocks, has a **details** link to the torrent on
@@ -3289,16 +3303,18 @@ The usual reasons, in order:
 2. The filter is too narrow, or the search returns nothing. Run the block with `dry_run = true` and read the
    log.
 3. The budget is used up: no unsatisfied slots, not enough ratio budget, or the wedge reserve. The
-   torrents stay on the **Queue** page. The **Account** page shows each budget and what it is worked out
-   from, and whether MAM calls are paused. An autograb, list, Follow or Upgrade run with no unsatisfied slots
-   left for it searches nothing, and its result on the **Jobs** page says so, with the numbers: *93 books, nothing
-   searched: this run's limit is 0 selections (unsatisfied-snatch slots: 200 allowed - 162 in use - unsat_buffer 40)*.
-   A list still reads its books then, and searches for them on its first run with room. Each download started takes
-   a slot until MAM counts the torrent as satisfied, so a queue emptying doesn't free any.
-4. The book is already in your library, or a duplicate of one, in an equal or better format. Skipped
+   torrents stay on the **Queue** page, whose **Why it waits** column says which, with the numbers (see
+   [Why a torrent waits](#why-a-torrent-waits)). The **Account** page shows each budget and what it is worked out
+   from, and whether MAM calls are paused. Each download started takes a slot until MAM counts the torrent as
+   satisfied, so a queue emptying doesn't free any.
+4. The block's `max_active_downloads` is reached: as many of its torrents already wait on the **Queue** page, 20 for
+   an autograb that sets none. Its run searches nothing, and its result on the **Jobs** page says so: *93 books,
+   nothing searched: this run's limit is 0 selections (max_active_downloads 20 - 20 already queued)*. A list still
+   reads its books then, and searches for them on its first run with room.
+5. The book is already in your library, or a duplicate of one, in an equal or better format. Skipped
    torrents are listed on the **Duplicates** page.
-5. The torrent has none of your wanted file types.
-6. The block's interval is `0`.
+6. The torrent has none of your wanted file types.
+7. The block's interval is `0`.
 
 ### A book went into the wrong folder
 

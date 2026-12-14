@@ -59,6 +59,8 @@ setup. If you use one, please report how it went, good or bad (see
 - The **Queue** page's order: moving rows, pausing and resuming them (one at a time or all matching the filters), and
   torrents picked by hand going in at the top.
 - The **Queue** page's *Why it waits* column, and the message after a **Download** saying why a new selection waits.
+- Autograbs, lists and Upgrade queueing everything they match up to `max_active_downloads` (20 for an autograb), a
+  list book's place in the queue on its list's page, and swapping a queued torrent with **Match by hand**.
 - `[[hardcover_list]]`: matching by ISBN or ASIN, the weekly search for books MAM doesn't have, and searching again
   for a selection that was removed. Another user's list is confirmed.
 - `[follow] audiobookshelf_series` leaving the books Audiobookshelf has out of the Follow job's finds. Following the

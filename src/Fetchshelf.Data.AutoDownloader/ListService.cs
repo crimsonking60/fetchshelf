@@ -179,6 +179,17 @@ public sealed partial class ListService(
         }
 
         var now = _time.GetUtcNow();
+        // The torrent it replaces, if that was still waiting to be downloaded, leaves the queue; the new one waits for a
+        // Download, as any match by hand does.
+        if (SideOf(item, side) is { Status: ListItemSideStatus.Selected, MamId: { } replaced } && replaced != mamId)
+        {
+            foreach (var waiting in await dbContext.SelectedTorrents
+                .Where(s => s.MamId == replaced && s.RemovedAt == null && s.StartedAt == null).ToListAsync(cancellationToken))
+            {
+                waiting.RemovedAt = now;
+            }
+        }
+
         var size = MamSizeParser.ParseOrNull(record.SizeRaw);
         if (side == FilterMainType.Audio)
         {
@@ -309,12 +320,16 @@ public sealed partial class ListService(
             return (null, null, new HandMatchResult(record, metadata, side, null, $"It is an {format}, which the list doesn't take for this book: none of its grab blocks looks for {format}s."));
         }
 
-        var current = SideOf(item, side).Status;
-        if (!ListItemSideStatus.CanMatchByHand(current))
+        var (current, currentMamId) = SideOf(item, side);
+        // A selection still waiting in the queue can be swapped for another torrent: matching takes it off the queue.
+        var swapsWaiting = current == ListItemSideStatus.Selected && currentMamId is { } waitingId && waitingId != mamId
+            && await IsWaitingAsync(dbContext, waitingId, cancellationToken);
+        if (!ListItemSideStatus.CanMatchByHand(current) && !swapsWaiting)
         {
             var why = current switch
             {
-                ListItemSideStatus.Selected => "already selected for download",
+                ListItemSideStatus.Selected when currentMamId == mamId => "already selected as this torrent",
+                ListItemSideStatus.Selected => "already downloading, or downloaded",
                 ListItemSideStatus.Existing => "already in the library",
                 ListItemSideStatus.NotWanted => "not wanted, as the list prefers the other format",
                 _ => "not open to a match",
@@ -335,6 +350,18 @@ public sealed partial class ListService(
             : ListItemSideStatus.Found;
         return (item, list, new HandMatchResult(record, metadata, side, status, null, note));
     }
+
+    /// <summary>
+    /// Whether a format with this status and torrent can be matched by hand: not looked for yet, not found, found, too
+    /// dear or dismissed, or selected while its torrent still waits in the queue (the match takes it off).
+    /// </summary>
+    public static async Task<bool> IsOpenToMatchAsync(FetchshelfDbContext dbContext, string? status, long? mamId, CancellationToken cancellationToken = default) =>
+        ListItemSideStatus.CanMatchByHand(status)
+        || (status == ListItemSideStatus.Selected && mamId is { } id && await IsWaitingAsync(dbContext, id, cancellationToken));
+
+    /// <summary>Whether the torrent's selection waits in the queue, not started: one a match by hand may still replace.</summary>
+    public static Task<bool> IsWaitingAsync(FetchshelfDbContext dbContext, long mamId, CancellationToken cancellationToken = default) =>
+        dbContext.SelectedTorrents.AnyAsync(s => s.MamId == mamId && s.RemovedAt == null && s.StartedAt == null, cancellationToken);
 
     private static DateTimeOffset? MatchedByHand(ListItemEntity item, FilterMainType side) =>
         side == FilterMainType.Audio ? item.AudioMatchedByHandAt : item.EbookMatchedByHandAt;

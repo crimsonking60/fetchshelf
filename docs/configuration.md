@@ -216,7 +216,7 @@ These go at the top of the file, before any section.
 | `allowed_hosts` | `[]` | The host names Fetchshelf answers to, without a scheme, port or path, such as `["fetchshelf.lan", "books.example.org"]`. `*.example.org` allows its subdomains. Empty answers to any name. When set, `localhost`, `127.0.0.1`, `[::1]` and the address the container's health check uses are allowed too, and a request for any other name gets HTTP 400. See [Security and privacy](user-guide.md#security-and-privacy). |
 | `password_hash` | unset | The hash of the password the web pages ask for, as `--hash-password` prints it. Unset, the pages ask for no password. See [Logging in to the web pages](#logging-in-to-the-web-pages). |
 | `min_ratio` | `2` | Fetchshelf never starts a download that would take your account below this ratio. Must be above 0. |
-| `unsat_buffer` | `10` | Number of unsatisfied-snatch slots always left free. Can be overridden per block: a named `[[autograb]]`, any list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`), `[follow]` or `[upgrade]`, and for the Search page's downloads in `[search]`. A torrent Fetchshelf has just fetched counts as a slot in use at once, before MAM counts it (for up to 10 minutes), so jobs running right after it don't take the same slot. |
+| `unsat_buffer` | `10` | Number of unsatisfied-snatch slots always left free. Can be overridden per block: a named `[[autograb]]`, any list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`), `[follow]` or `[upgrade]`, and for the Search page's downloads in `[search]`. A torrent Fetchshelf has just fetched counts as a slot in use at once, before MAM counts it (for up to 10 minutes), so jobs running right after it don't take the same slot. The buffer decides when the Download job starts a torrent, not what is selected: an autograb, list, Follow or Upgrade queues what it matches (up to its `max_active_downloads`), and the Download job starts it, in the queue's order, once a slot is free beyond the buffer of the block that picked it. |
 | `wedge_buffer` | `0` | Fetchshelf never uses a freeleech wedge that would leave fewer than this many, including for **Wedge download** on the Search page. Can be overridden per block and in `[search]`, as `unsat_buffer`. |
 | `min_seeders` | `1` | The [`min_seeders`](#the-shared-torrent-filter) of every `[[autograb]]` block and every `grab` block (`[[hardcover_list.grab]]`, `[[file_list.grab]]`, `[[bookmarks_list.grab]]`, `[[follow.grab]]`, `[[upgrade.grab]]`, and the `free` block `[upgrade]` uses when it has none) that doesn't set its own, so a torrent nobody seeds is not downloaded. `0` means no minimum. A block whose own `max_seeders` is below it gets no minimum. **`[[tag]]` rules don't use it.** |
 | `add_torrents_stopped` | `false` | Add torrents to qBittorrent in the stopped state. |
@@ -671,9 +671,9 @@ Takes all [shared filter](#the-shared-torrent-filter) fields, plus:
 | `sort_by` | newest first | `newest_first` (same as unset), `oldest_first`, `random`, `low_seeders`, `low_snatches`, `high_seeders`, `high_snatches`, `largest_first` or `title`. Newest first is by upload date also with a `query`; for a `bookmarks` block it is MAM's own order, newest bookmark first. |
 | `max_pages` | 50 for `bookmarks`, `freeleech`, `mine`; 1 otherwise | The most results to read per run, in hundreds, at least 1: `max_pages = 50` reads up to 5,000. Fetchshelf asks MAM for up to 1,000 at a time, so that is 5 requests. Reading stops early when MAM has no more. |
 | `search_interval` | global `search_interval` | Minutes between runs, `0` to 43200. `0` means UI-triggered only. |
-| `unsat_buffer` | global | Overrides the global buffer for this block. Requires `name`. |
+| `unsat_buffer` | global | Overrides the global buffer for what this block selects, which the Download job starts only with more slots free than this. Requires `name`. |
 | `wedge_buffer` | global | Overrides the global buffer for this block. Requires `name`. |
-| `max_active_downloads` | unset | Cap on torrents selected by this block that are still waiting to be downloaded, at least 1. Requires `name`. |
+| `max_active_downloads` | `20` | Cap on torrents selected by this block that are still waiting to be downloaded, at least 1. A run selects what it matches up to it, whether or not an unsatisfied-snatch slot is free: the queue holds the rest for the Download job. The autograbs without a `name` share one cap of 20; setting it needs `name`. |
 | `dry_run` | `false` | Search and run every selection check, but select, write and download nothing. What each torrent would get is logged. It is listed under the run in the job's history too. **Dry run** on the Jobs page does one such run without this setting. |
 | `mark_removed` | `false` | For torrents Fetchshelf already stores: if the results show a gap where a stored torrent should be, ask MAM directly, and mark the torrent as removed from MAM if it is gone. See [`mark_removed`](#mark_removed). Not for `type = "bookmarks"`. |
 | `category` | unset | qBittorrent category forced on everything this block downloads. Overrides `[[tag]]` rules. |
@@ -800,9 +800,9 @@ same rules as the blocks here, and needs a `name`. So can a [`[[file_list]]`](#f
 | `client` | unset | The `name` of the [`[[qbittorrent]]`](#qbittorrent) that receives everything this list downloads. Unset: the first matching `[[tag]]` rule's, else the first `[[qbittorrent]]`. |
 | `save_path` | unset | The folder qBittorrent saves everything this list downloads in, as qBittorrent sees it; an absolute path. Unset: the first matching `[[tag]]` rule's, else qBittorrent decides, from the category or its default. A library must accept the folder (`download_dir`) or the category for the download to be linked. |
 | `search_interval` | global `search_interval` | Minutes between runs. |
-| `unsat_buffer` | global | Overrides the global buffer for what this list selects. |
+| `unsat_buffer` | global | Overrides the global buffer for what this list selects, which the Download job starts only with more slots free than this. |
 | `wedge_buffer` | global | Overrides the global buffer for what this list selects. |
-| `max_active_downloads` | unset | Cap on torrents this list selected that are still waiting to be downloaded, at least 1. |
+| `max_active_downloads` | unset | Cap on torrents this list selected that are still waiting to be downloaded, at least 1. Unset, a run selects every book it matches, whether or not an unsatisfied-snatch slot is free; they wait on the **Queue** page until the Download job can start them. |
 | `dry_run` | `false` | Read the list and search MAM, but record and select nothing. What would be selected is logged. It is listed under the run in the job's history too. **Dry run** on the Jobs page does one such run without this setting. |
 | `grab` | (at least one) | Repeatable `[[hardcover_list.grab]]` blocks, tried in order: a [`cost`](#cost) plus the [shared filter](#the-shared-torrent-filter). Each format goes to the first block that finds a torrent its `cost` accepts: a `free` block only takes free torrents and leaves the rest to the next blocks. `metadata_only` costs are not allowed. |
 
@@ -881,9 +881,9 @@ account or API. It can also be set on the **Lists** page, with [`lists_in_ui = t
 | `client` | unset | As for [`[[hardcover_list]]`](#hardcover_list). |
 | `save_path` | unset | As for [`[[hardcover_list]]`](#hardcover_list). |
 | `search_interval` | global `search_interval` | Minutes between runs. |
-| `unsat_buffer` | global | Overrides the global buffer for what this list selects. |
+| `unsat_buffer` | global | Overrides the global buffer for what this list selects, which the Download job starts only with more slots free than this. |
 | `wedge_buffer` | global | Overrides the global buffer for what this list selects. |
-| `max_active_downloads` | unset | Cap on torrents this list selected that are still waiting to be downloaded, at least 1. |
+| `max_active_downloads` | unset | Cap on torrents this list selected that are still waiting to be downloaded, at least 1. Unset, a run selects every book it matches, whether or not an unsatisfied-snatch slot is free; they wait on the **Queue** page until the Download job can start them. |
 | `dry_run` | `false` | As for [`[[hardcover_list]]`](#hardcover_list). |
 | `grab` | (at least one) | Repeatable `[[file_list.grab]]` blocks, as for [`[[hardcover_list]]`](#hardcover_list). |
 
@@ -946,9 +946,9 @@ config.toml has none; see
 | `client` | unset | As for [`[[hardcover_list]]`](#hardcover_list). |
 | `save_path` | unset | As for [`[[hardcover_list]]`](#hardcover_list). |
 | `search_interval` | global `search_interval` | Minutes between runs. |
-| `unsat_buffer` | global | Overrides the global buffer for what this list selects. |
+| `unsat_buffer` | global | Overrides the global buffer for what this list selects, which the Download job starts only with more slots free than this. |
 | `wedge_buffer` | global | Overrides the global buffer for what this list selects. |
-| `max_active_downloads` | unset | Cap on torrents this list selected that are still waiting to be downloaded, at least 1. |
+| `max_active_downloads` | unset | Cap on torrents this list selected that are still waiting to be downloaded, at least 1. Unset, a run selects every book it matches, whether or not an unsatisfied-snatch slot is free; they wait on the **Queue** page until the Download job can start them. |
 | `dry_run` | `false` | As for [`[[hardcover_list]]`](#hardcover_list). |
 | `grab` | (at least one) | Repeatable `[[bookmarks_list.grab]]` blocks, tried in order: a [`cost`](#cost) plus the [shared filter](#the-shared-torrent-filter). A bookmark goes to the first block whose filter takes it and whose `cost` accepts it. `metadata_only` costs are not allowed. |
 
@@ -1119,9 +1119,9 @@ Upgrade job; better copies other searches happen to find are still taken.
 | `libraries` | `[]` | Only books in these [`[[library]]`](#library) names. Empty means every library. Each must be the `name` of a `[[library]]`, written as there; an unknown name stops startup. |
 | `client` | unset | The `name` of the [`[[qbittorrent]]`](#qbittorrent) that receives the better copies. Unset: the first matching `[[tag]]` rule's, else the first `[[qbittorrent]]`. |
 | `save_path` | unset | The folder qBittorrent saves the better copies in, as qBittorrent sees it; an absolute path. Unset: the first matching `[[tag]]` rule's, else qBittorrent decides, from the category or its default. A library must accept the folder (`download_dir`) or the category for the download to be linked. |
-| `unsat_buffer` | global | Overrides the global buffer for what the Upgrade job selects. |
+| `unsat_buffer` | global | Overrides the global buffer for what the Upgrade job selects, which the Download job starts only with more slots free than this. |
 | `wedge_buffer` | global | Overrides the global buffer for what the Upgrade job selects. |
-| `max_active_downloads` | unset | Cap on torrents the Upgrade job selected that are still waiting to be downloaded, at least 1. |
+| `max_active_downloads` | unset | Cap on torrents the Upgrade job selected that are still waiting to be downloaded, at least 1. Unset, a run selects every better copy it finds, whether or not an unsatisfied-snatch slot is free. |
 | `dry_run` | `false` | Search MAM, but select nothing. What would be selected is logged. It is listed under the run in the job's history too. **Dry run** on the Jobs page does one such run without this setting. |
 | `grab` | one `free` block | Repeatable `[[upgrade.grab]]` blocks, tried in order: a [`cost`](#cost) plus the [shared filter](#the-shared-torrent-filter). Without any, one block with `cost = "free"` and no filter is used, so upgrades only take free copies. `metadata_only` costs are not allowed. The top-level `languages` doesn't apply: a book is searched in its own language. |
 

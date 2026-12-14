@@ -125,7 +125,7 @@ public sealed class AutograbberRunnerMarkRemovedTests : IDisposable
         var mam = new FakeMam(searchResults: [100, 110], onMam: new HashSet<long>());
         var logger = new ListLogger<AutograbberRunner>();
 
-        await Runner(context, mam.CreateClient(), logger).RunAsync(Entry(), globalUnsatBuffer: 0, ignoreTorrents: []);
+        await Runner(context, mam.CreateClient(), logger).RunAsync(Entry(), ignoreTorrents: []);
 
         Assert.Equal([105L], mam.LookedUp);
         var torrent = Stored(context, 105);
@@ -145,7 +145,7 @@ public sealed class AutograbberRunnerMarkRemovedTests : IDisposable
         await SeedAsync(context, 105);
         var mam = new FakeMam(searchResults: [100, 110], onMam: new HashSet<long> { 105 });
 
-        await Runner(context, mam.CreateClient()).RunAsync(Entry(), globalUnsatBuffer: 0, ignoreTorrents: []);
+        await Runner(context, mam.CreateClient()).RunAsync(Entry(), ignoreTorrents: []);
 
         Assert.Equal([105L], mam.LookedUp);
         var torrent = Stored(context, 105);
@@ -163,7 +163,7 @@ public sealed class AutograbberRunnerMarkRemovedTests : IDisposable
         await SeedAsync(context, 105, checkedAt: DateTimeOffset.UtcNow.AddDays(-daysAgo));
         var mam = new FakeMam(searchResults: [100, 110], onMam: new HashSet<long> { 105 });
 
-        await Runner(context, mam.CreateClient()).RunAsync(Entry(), globalUnsatBuffer: 0, ignoreTorrents: []);
+        await Runner(context, mam.CreateClient()).RunAsync(Entry(), ignoreTorrents: []);
 
         Assert.Equal(expectLookup, mam.LookedUp.Count == 1);
     }
@@ -181,7 +181,7 @@ public sealed class AutograbberRunnerMarkRemovedTests : IDisposable
 
         var mam = new FakeMam(searchResults: [100, 200], onMam: Enumerable.Range(101, 25).Select(i => (long)i).ToHashSet());
 
-        await Runner(context, mam.CreateClient()).RunAsync(Entry(), globalUnsatBuffer: 0, ignoreTorrents: []);
+        await Runner(context, mam.CreateClient()).RunAsync(Entry(), ignoreTorrents: []);
 
         Assert.Equal(AutograbberRunner.MaxRemovalChecksPerRun, mam.LookedUp.Count);
         long[] expected = [101, 102, 103, 104, 105, 125, 124, 123, 122, 121, 120, 119, 118, 117, 116, 115, 114, 113, 112, 111];
@@ -198,7 +198,7 @@ public sealed class AutograbberRunnerMarkRemovedTests : IDisposable
         await SeedAsync(context, 110);
         var mam = new FakeMam(searchResults: [100, 110], onMam: new HashSet<long>());
 
-        await Runner(context, mam.CreateClient()).RunAsync(Entry(), globalUnsatBuffer: 0, ignoreTorrents: []);
+        await Runner(context, mam.CreateClient()).RunAsync(Entry(), ignoreTorrents: []);
 
         Assert.Empty(mam.LookedUp);
     }
@@ -211,7 +211,7 @@ public sealed class AutograbberRunnerMarkRemovedTests : IDisposable
         var mam = new FakeMam(searchResults: [100, 110], onMam: new HashSet<long>());
         var logger = new ListLogger<AutograbberRunner>();
 
-        await Runner(context, mam.CreateClient(), logger).RunAsync(Entry(dryRun: true), globalUnsatBuffer: 0, ignoreTorrents: []);
+        await Runner(context, mam.CreateClient(), logger).RunAsync(Entry(dryRun: true), ignoreTorrents: []);
 
         Assert.Equal([105L], mam.LookedUp);
         var torrent = Stored(context, 105);
@@ -228,7 +228,7 @@ public sealed class AutograbberRunnerMarkRemovedTests : IDisposable
         await SeedAsync(context, 105);
         var mam = new FakeMam(searchResults: [100, 110], onMam: new HashSet<long>());
 
-        await Runner(context, mam.CreateClient()).RunAsync(Entry(markRemoved: false), globalUnsatBuffer: 0, ignoreTorrents: []);
+        await Runner(context, mam.CreateClient()).RunAsync(Entry(markRemoved: false), ignoreTorrents: []);
 
         Assert.Empty(mam.LookedUp);
         Assert.Null(Stored(context, 105).RemovedFromMamAt);
@@ -241,7 +241,7 @@ public sealed class AutograbberRunnerMarkRemovedTests : IDisposable
         await SeedAsync(context, 105);
         var mam = new FakeMam(searchResults: [], onMam: new HashSet<long>());
 
-        await Runner(context, mam.CreateClient()).RunAsync(Entry(), globalUnsatBuffer: 0, ignoreTorrents: []);
+        await Runner(context, mam.CreateClient()).RunAsync(Entry(), ignoreTorrents: []);
 
         Assert.Empty(mam.LookedUp);
     }
