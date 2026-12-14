@@ -1806,6 +1806,33 @@ you ignore or switch to another mode stays that way, and one you stop following 
 searched `searches_per_run` at a time, so the first rounds take a while. See [series from
 Audiobookshelf](configuration.md#series-from-audiobookshelf) for the details.
 
+### Authors and series followed on Hardcover
+
+An author or series followed on Hardcover can be followed here too. With [`[hardcover]`](configuration.md#hardcover)
+configured:
+
+```toml
+[follow]
+hardcover_authors = "follow"    # or "auto" to download what is found
+hardcover_series = "follow"
+```
+
+Each Follow run then reads what the token's user follows on Hardcover and follows the ones not followed yet, marked
+*from Hardcover* on the **Following** page. Each is followed under the name MAM has: the library's spelling when it
+has the same author or series, else Hardcover's. When a name is written very differently on MAM, such as a pen name,
+the follow finds nothing: after a search that read every page, the **Following** page says *nothing on MAM under this
+name* beside it. A `[[follow.hardcover_name]]` block in the configuration then names it as MAM has it, and the follow
+moves to that name on the next run:
+
+```toml
+[[follow.hardcover_name]]
+author = "A. Quill"     # as Hardcover has it
+mam = "Ada Quill"       # as MAM has it, or "" to leave it out
+```
+
+As with Audiobookshelf, a follow you change keeps your choice, and one you stop following isn't followed again. See
+[follows from Hardcover](configuration.md#follows-from-hardcover) for the details.
+
 ## Protecting your account
 
 Fetchshelf will not start a download that would break these limits.

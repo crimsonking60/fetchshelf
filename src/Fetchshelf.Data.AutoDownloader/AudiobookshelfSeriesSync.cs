@@ -57,7 +57,7 @@ public sealed class AudiobookshelfSeriesSync(
         var now = _time.GetUtcNow();
         var rows = await BookRowsAsync(series, now, cancellationToken);
         var followed = (await dbContext.Follows.Where(f => f.Kind == FollowKind.Series).Select(f => f.NameKey).ToListAsync(cancellationToken))
-            .Concat(await dbContext.StoppedSeries.Select(s => s.NameKey).ToListAsync(cancellationToken))
+            .Concat(await dbContext.StoppedFollows.Where(s => s.Kind == FollowKind.Series).Select(s => s.NameKey).ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.Ordinal);
         var newSeries = series
             .Select(s => (Name: CleanName(s.Name), Key: SeriesNameKey.Of(CleanName(s.Name))))
@@ -67,7 +67,7 @@ public sealed class AudiobookshelfSeriesSync(
 
         if (!dryRun)
         {
-            var mode = settings.AudiobookshelfSeries == AudiobookshelfSeriesMode.Auto ? FollowMode.Download : FollowMode.Watch;
+            var mode = settings.AudiobookshelfSeries == FollowSyncMode.Auto ? FollowMode.Download : FollowMode.Watch;
             dbContext.Follows.AddRange(newSeries.Select(s => new FollowEntity
             {
                 Kind = FollowKind.Series,

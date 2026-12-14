@@ -44,10 +44,22 @@ public sealed class FollowSettings
     public List<GrabEntry> Grab { get; set; } = [];
 
     /// <summary>`audiobookshelf_series`: whether Audiobookshelf's series are followed, and in which mode new follows get.</summary>
-    public AudiobookshelfSeriesMode AudiobookshelfSeries { get; set; } = AudiobookshelfSeriesMode.Off;
+    public FollowSyncMode AudiobookshelfSeries { get; set; } = FollowSyncMode.Off;
 
     /// <summary>`audiobookshelf_libraries`: the Audiobookshelf libraries whose series are read, by name; empty means every book library.</summary>
     public List<string> AudiobookshelfLibraries { get; set; } = [];
+
+    /// <summary>`hardcover_authors`: whether the authors followed on Hardcover are followed, and in which mode new follows get.</summary>
+    public FollowSyncMode HardcoverAuthors { get; set; } = FollowSyncMode.Off;
+
+    /// <summary>`hardcover_series`: the same for the series followed on Hardcover.</summary>
+    public FollowSyncMode HardcoverSeries { get; set; } = FollowSyncMode.Off;
+
+    /// <summary>`[[follow.hardcover_name]]`: Hardcover names followed under another name on MAM, or not at all.</summary>
+    public List<HardcoverNameEntry> HardcoverName { get; set; } = [];
+
+    /// <summary>Whether either Hardcover setting is on, so the Follow job reads the follows from Hardcover.</summary>
+    public bool FollowsFromHardcover => HardcoverAuthors != FollowSyncMode.Off || HardcoverSeries != FollowSyncMode.Off;
 
     public const int DefaultSearchesPerRun = 10;
 
@@ -57,15 +69,32 @@ public sealed class FollowSettings
     public const int MaxSearchAgainAfterHours = 720;
 }
 
-/// <summary>`[follow] audiobookshelf_series`: what the Follow job does with the series in Audiobookshelf.</summary>
-public enum AudiobookshelfSeriesMode
+/// <summary>
+/// `[follow] audiobookshelf_series`, `hardcover_authors` and `hardcover_series`: what the Follow job does with the series
+/// in Audiobookshelf, or the authors and series followed on Hardcover.
+/// </summary>
+public enum FollowSyncMode
 {
-    /// <summary>Audiobookshelf's series are not read.</summary>
+    /// <summary>They are not read.</summary>
     Off,
 
-    /// <summary>Each series not followed yet is followed: what is found is listed on the Following page.</summary>
+    /// <summary>Each one not followed yet is followed: what is found is listed on the Following page.</summary>
     Follow,
 
-    /// <summary>Each series not followed yet is followed on Auto: what is found is selected.</summary>
+    /// <summary>Each one not followed yet is followed on Auto: what is found is selected.</summary>
     Auto,
+}
+
+/// <summary>
+/// One `[[follow.hardcover_name]]` block: an author or series followed on Hardcover (exactly one of
+/// <see cref="Author"/> and <see cref="Series"/>, as Hardcover names it) and the name to follow on MAM instead;
+/// an empty <see cref="Mam"/> leaves it out.
+/// </summary>
+public sealed class HardcoverNameEntry
+{
+    public string? Author { get; set; }
+
+    public string? Series { get; set; }
+
+    public string? Mam { get; set; }
 }

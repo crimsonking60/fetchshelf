@@ -350,7 +350,7 @@
     else
     {
         <table id="follow-settings" class="phone-cards phone-labels">
-            <thead><tr><th>Searches per run</th><th>Search again after</th><th>Interval</th><th>Preferred format</th><th>Grab blocks</th><th>Category</th>@Html.Raw(BudgetHeaders)<th>Dry run</th><th>Audiobookshelf series</th></tr></thead>
+            <thead><tr><th>Searches per run</th><th>Search again after</th><th>Interval</th><th>Preferred format</th><th>Grab blocks</th><th>Category</th>@Html.Raw(BudgetHeaders)<th>Dry run</th><th>Audiobookshelf series</th><th>From Hardcover</th></tr></thead>
             <tbody>
                 <tr>
                     <td>@follow.SearchesPerRun</td>
@@ -363,9 +363,23 @@
                     <td>@Buffer(follow.WedgeBuffer, settings.WedgeBuffer)</td>
                     <td>@Cap(follow.MaxActiveDownloads)</td>
                     <td>@(follow.DryRun ? "yes" : "no")</td>
-                    <td>@(follow.AudiobookshelfSeries == AudiobookshelfSeriesMode.Off
+                    <td>@(follow.AudiobookshelfSeries == FollowSyncMode.Off
                             ? "off"
                             : $"{EnumYamlConverter.NameOf(follow.AudiobookshelfSeries)}, {(follow.AudiobookshelfLibraries.Count == 0 ? "every book library" : string.Join(", ", follow.AudiobookshelfLibraries))}")</td>
+                    <td class="hardcover-follows">
+                        @if (!follow.FollowsFromHardcover)
+                        {
+                            <text>off</text>
+                        }
+                        else
+                        {
+                            <text>authors: @EnumYamlConverter.NameOf(follow.HardcoverAuthors); series: @EnumYamlConverter.NameOf(follow.HardcoverSeries)</text>
+                            @foreach (var name in follow.HardcoverName)
+                            {
+                                <br /><span>@(name.Author is not null ? $"author {name.Author}" : $"series {name.Series}") → @(string.IsNullOrWhiteSpace(name.Mam) ? "not followed" : name.Mam)</span>
+                            }
+                        }
+                    </td>
                 </tr>
             </tbody>
         </table>

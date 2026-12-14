@@ -18,8 +18,10 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// <param name="DryRun">Whether the run was a dry run, which selects and writes nothing.</param>
 /// <param name="AddedFromAudiobookshelf">Series from Audiobookshelf followed for the first time (`audiobookshelf_series`).</param>
 /// <param name="Note">Why nothing was searched, when no follow was due.</param>
+/// <param name="AddedFromHardcover">Authors and series followed on Hardcover, followed here for the first time.</param>
 public sealed record FollowRunSummary(
-    int Searched, int Selected, int NewFinds, int Failed, bool DryRun = false, int AddedFromAudiobookshelf = 0, string? Note = null)
+    int Searched, int Selected, int NewFinds, int Failed, bool DryRun = false, int AddedFromAudiobookshelf = 0, string? Note = null,
+    int AddedFromHardcover = 0)
 {
     /// <summary>The selections now waiting to be downloaded: none in a dry run.</summary>
     public int SelectedForDownload => DryRun ? 0 : Selected;
@@ -56,7 +58,8 @@ public sealed class FollowRunner(
     Func<TimeSpan, CancellationToken, Task>? delay = null,
     ILogger<FollowRunner>? logger = null,
     AudiobookshelfSeriesSync? audiobookshelfSeries = null,
-    FollowRunnerOptions? options = null)
+    FollowRunnerOptions? options = null,
+    HardcoverFollowSync? hardcoverFollows = null)
 {
     private readonly Language? _firstLanguage = options?.FirstLanguage;
 
@@ -101,6 +104,7 @@ public sealed class FollowRunner(
     {
         _dryRun = dryRun ?? settings.DryRun;
         var added = await SyncAudiobookshelfSeriesAsync(cancellationToken);
+        var addedFromHardcover = await SyncHardcoverFollowsAsync(cancellationToken);
         var now = _time.GetUtcNow();
 
         // A few hundred rows at most; DateTimeOffset comparisons don't translate to SQLite anyway.
@@ -121,7 +125,7 @@ public sealed class FollowRunner(
                 : $"none of the {queue.Count} followed series and authors is due: each is searched again {settings.SearchAgainAfter} hours "
                     + "after its last search; " + NextDueText.For(queue.Select(f => FollowQueue.DueAt(f, settings)), "follow", "follows");
             _logger.LogInformation("Nothing searched, {Note}", note);
-            return new FollowRunSummary(0, 0, 0, 0, _dryRun, added, note);
+            return new FollowRunSummary(0, 0, 0, 0, _dryRun, added, note, addedFromHardcover);
         }
 
         using var _ = await accessGate.AcquireAsync(JobNames.Follow, cancellationToken);
@@ -136,7 +140,7 @@ public sealed class FollowRunner(
             {
                 _logger.LogInformation(
                     "Nothing searched, max_active_downloads {Cap} of Follow's selections are already waiting to be downloaded", cap);
-                return new FollowRunSummary(0, 0, 0, 0, _dryRun, added);
+                return new FollowRunSummary(0, 0, 0, 0, _dryRun, added, AddedFromHardcover: addedFromHardcover);
             }
         }
 
@@ -173,7 +177,7 @@ public sealed class FollowRunner(
             "{Searched} series and authors searched on MAM, {Selected} {Verb}, {New} new to look at{Failures}",
             run.Searched, run.Selected, _dryRun ? "would have been selected (dry run)" : "selected", run.NewFinds,
             run.Failed == 0 ? string.Empty : $", {run.Failed} failed");
-        return new FollowRunSummary(run.Searched, run.Selected, run.NewFinds, run.Failed, _dryRun, added);
+        return new FollowRunSummary(run.Searched, run.Selected, run.NewFinds, run.Failed, _dryRun, added, AddedFromHardcover: addedFromHardcover);
     }
 
     /// <summary>
@@ -226,6 +230,30 @@ public sealed class FollowRunner(
             && ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
         {
             _logger.LogWarning(ex, "The series could not be read from Audiobookshelf, so the run searches the follows it has: {Error}", ex.Message);
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// With `hardcover_authors` or `hardcover_series`, follows what is followed on Hardcover before the due follows are
+    /// chosen. Hardcover failing doesn't stop the run: the follows already there are searched as usual.
+    /// </summary>
+    private async Task<int> SyncHardcoverFollowsAsync(CancellationToken cancellationToken)
+    {
+        if (hardcoverFollows is null)
+        {
+            return 0;
+        }
+
+        try
+        {
+            return (await hardcoverFollows.SyncAsync(_dryRun, cancellationToken)).Added;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+            && ex is Fetchshelf.Clients.Hardcover.HardcoverException or HttpRequestException or System.Text.Json.JsonException
+                or TaskCanceledException or KeyNotFoundException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "The follows could not be read from Hardcover, so the run searches the follows it has: {Error}", ex.Message);
             return 0;
         }
     }
@@ -427,6 +455,17 @@ public sealed class FollowRunner(
         if (foundSomething)
         {
             follow.LastFoundAt = now;
+        }
+
+        // Nothing on MAM under the name, after reading every page: the name may be written otherwise there, which the
+        // Following page says. Any result that is the followed series or author clears it.
+        if (ofFollow > 0)
+        {
+            follow.NothingOnMamAt = null;
+        }
+        else if (readAll && !stoppedByBudget)
+        {
+            follow.NothingOnMamAt ??= now;
         }
     }
 

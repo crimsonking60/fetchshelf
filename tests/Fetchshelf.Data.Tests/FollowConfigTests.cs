@@ -141,14 +141,14 @@ public sealed class FollowConfigTests : IDisposable
     {
         var follow = Load("[follow]\n[[follow.grab]]\n").Follow!;
 
-        Assert.Equal(AudiobookshelfSeriesMode.Off, follow.AudiobookshelfSeries);
+        Assert.Equal(FollowSyncMode.Off, follow.AudiobookshelfSeries);
         Assert.Empty(follow.AudiobookshelfLibraries);
     }
 
     [Theory]
-    [InlineData("follow", AudiobookshelfSeriesMode.Follow)]
-    [InlineData("auto", AudiobookshelfSeriesMode.Auto)]
-    public void Load_AudiobookshelfSeries_IsRead(string value, AudiobookshelfSeriesMode expected)
+    [InlineData("follow", FollowSyncMode.Follow)]
+    [InlineData("auto", FollowSyncMode.Auto)]
+    public void Load_AudiobookshelfSeries_IsRead(string value, FollowSyncMode expected)
     {
         var follow = Load($"{AbsSection}[follow]\naudiobookshelf_series = \"{value}\"\naudiobookshelf_libraries = [\"Audiobooks\"]\n[[follow.grab]]\n").Follow!;
 
@@ -179,4 +179,47 @@ public sealed class FollowConfigTests : IDisposable
 
         Assert.Contains("'watch' is not one of off, follow, auto", error.Message);
     }
+
+    private const string HardcoverSection = "[hardcover]\ntoken = \"t\"\n\n";
+
+    [Fact]
+    public void Load_HardcoverFollows_AreOffByDefault()
+    {
+        var follow = Load("[follow]\n[[follow.grab]]\n").Follow!;
+
+        Assert.Equal((FollowSyncMode.Off, FollowSyncMode.Off), (follow.HardcoverAuthors, follow.HardcoverSeries));
+        Assert.False(follow.FollowsFromHardcover);
+        Assert.Empty(follow.HardcoverName);
+    }
+
+    [Fact]
+    public void Load_HardcoverFollows_AndTheirNames_AreRead()
+    {
+        var follow = Load(HardcoverSection + """
+            [follow]
+            hardcover_authors = "follow"
+            hardcover_series = "auto"
+            [[follow.grab]]
+            [[follow.hardcover_name]]
+            author = "A. Quill"
+            mam = "Ada Quill"
+            [[follow.hardcover_name]]
+            series = "The Lantern Cycle"
+            mam = ""
+            """).Follow!;
+
+        Assert.Equal((FollowSyncMode.Follow, FollowSyncMode.Auto), (follow.HardcoverAuthors, follow.HardcoverSeries));
+        Assert.Equal(("A. Quill", "Ada Quill"), (follow.HardcoverName[0].Author, follow.HardcoverName[0].Mam));
+        Assert.Equal(("The Lantern Cycle", ""), (follow.HardcoverName[1].Series, follow.HardcoverName[1].Mam));
+    }
+
+    [Theory]
+    [InlineData("[follow]\nhardcover_authors = \"follow\"\n[[follow.grab]]\n", "needs a [hardcover] section")]
+    [InlineData(HardcoverSection + "[follow]\n[[follow.grab]]\n[[follow.hardcover_name]]\nauthor = \"A\"\nmam = \"B\"\n", "neither 'hardcover_authors' nor 'hardcover_series'")]
+    [InlineData(HardcoverSection + "[follow]\nhardcover_authors = \"follow\"\n[[follow.grab]]\n[[follow.hardcover_name]]\nauthor = \"A\"\nseries = \"S\"\nmam = \"B\"\n", "exactly one of 'author' or 'series'")]
+    [InlineData(HardcoverSection + "[follow]\nhardcover_authors = \"follow\"\n[[follow.hardcover_name]]\nmam = \"B\"\n[[follow.grab]]\n", "exactly one of 'author' or 'series'")]
+    [InlineData(HardcoverSection + "[follow]\nhardcover_authors = \"follow\"\n[[follow.grab]]\n[[follow.hardcover_name]]\nauthor = \"A\"\n", "needs 'mam'")]
+    [InlineData(HardcoverSection + "[follow]\nhardcover_authors = \"follow\"\n[[follow.grab]]\n[[follow.hardcover_name]]\nauthor = \"A. Quill\"\nmam = \"B\"\n[[follow.hardcover_name]]\nauthor = \"a quill\"\nmam = \"C\"\n", "two [[follow.hardcover_name]] blocks are for the author")]
+    public void Load_HardcoverFollowMistakes_Throw(string toml, string expected) =>
+        Assert.Contains(expected, LoadFails(toml).Message);
 }

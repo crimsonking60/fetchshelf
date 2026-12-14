@@ -954,6 +954,8 @@ table.burndown { width: auto; min-width: 20rem; }
 .selection-moves { display: inline-flex; gap: 0.15rem; }
 .selection-move { min-width: 1.9rem; padding-left: 0.35rem; padding-right: 0.35rem; }
 .bulk-all-matching { display: inline-flex; align-items: center; gap: 0.3rem; }
+/* A follow whose full search found nothing on MAM under its name. */
+.follow-nothing { color: var(--c-warn); font-size: 0.85em; }
 .selection-table td.selection-why { min-width: 12rem; max-width: 22rem; }
 .selection-why-line.selection-starts { color: var(--c-ok); }
 

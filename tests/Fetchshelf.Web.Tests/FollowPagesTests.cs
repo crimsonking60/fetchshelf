@@ -1205,6 +1205,47 @@ public partial class FollowPagesTests
         Assert.Contains("Followed from Audiobookshelf.", page);
     }
 
+    [Theory]
+    [InlineData(FollowSource.Hardcover, "Followed from Hardcover.", "[[follow.hardcover_name]]")]
+    [InlineData(FollowSource.Manual, null, "Following the name as MAM writes it")]
+    public async Task AFollowWhoseNameFindsNothingOnMam_SaysSo_AndOneFromHardcoverSaysHowToNameIt(FollowSource source, string? followedFrom, string advice)
+    {
+        using var fixture = new FetchshelfWebAppFixture(ConfigWithFollow);
+        int id;
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            var follow = new FollowEntity
+            {
+                Kind = FollowKind.Author,
+                NameKey = "adaquill",
+                DisplayName = "A. Quill",
+                Mode = FollowMode.Watch,
+                Source = source,
+                HardcoverId = source == FollowSource.Hardcover ? 11 : null,
+                NothingOnMamAt = DateTimeOffset.UtcNow,
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
+            dbContext.Follows.Add(follow);
+            await dbContext.SaveChangesAsync();
+            id = follow.Id;
+        }
+
+        using var client = fixture.CreateClient();
+        var list = WebUtility.HtmlDecode(await client.GetStringAsync("/Following"));
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/following/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
+
+        Assert.Contains(">nothing on MAM under this name</div>", list);
+        Assert.Equal(source == FollowSource.Hardcover, list.Contains("<span class=\"muted\"> from Hardcover</span>", StringComparison.Ordinal));
+        if (followedFrom is not null)
+        {
+            Assert.Contains(followedFrom, page);
+        }
+
+        Assert.Contains("found nothing on MAM under this name", page);
+        Assert.Contains(advice, page);
+    }
+
     [Fact]
     public async Task FindsInOneLanguage_ShowNoLanguageColumnOrFilter()
     {

@@ -41,6 +41,9 @@ public enum FollowSource
 
     /// <summary>Added by the Follow job for a series in Audiobookshelf (`[follow] audiobookshelf_series`).</summary>
     Audiobookshelf = 1,
+
+    /// <summary>Added by the Follow job for an author or series followed on Hardcover (`[follow] hardcover_authors`, `hardcover_series`).</summary>
+    Hardcover = 2,
 }
 
 /// <summary>What became of a torrent a follow's search found.</summary>
@@ -78,6 +81,18 @@ public sealed class FollowEntity
     public required FollowMode Mode { get; set; }
 
     public FollowSource Source { get; set; } = FollowSource.Manual;
+
+    /// <summary>
+    /// The Hardcover author's or series' id, on a follow the Follow job added for one followed there: it finds its own
+    /// follow again when `[[follow.hardcover_name]]` changes the name it should have.
+    /// </summary>
+    public long? HardcoverId { get; set; }
+
+    /// <summary>
+    /// When a search that read every page found nothing on MAM under the follow's name; cleared by a search that finds
+    /// something. Null until then. The Following page says so, as the name may be written otherwise on MAM.
+    /// </summary>
+    public DateTimeOffset? NothingOnMamAt { get; set; }
 
     /// <summary>
     /// The formats looked for. A find in another format isn't listed, counted or selected, and the next search removes
@@ -203,12 +218,14 @@ public sealed class AudiobookshelfSeriesBookEntity
 }
 
 /// <summary>
-/// A series someone stopped following, so `[follow] audiobookshelf_series` doesn't follow it again on the next run.
-/// Following the series again removes the row.
+/// A series or author someone stopped following, so `[follow] audiobookshelf_series`, `hardcover_authors` and
+/// `hardcover_series` don't follow it again on the next run. Following it again removes the row.
 /// </summary>
-public sealed class StoppedSeriesEntity
+public sealed class StoppedFollowEntity
 {
-    /// <summary><c>SeriesNameKey</c> of the series.</summary>
+    public required FollowKind Kind { get; set; }
+
+    /// <summary>The series' <c>SeriesNameKey</c> or the author's <c>PersonNameKey</c>.</summary>
     public required string NameKey { get; set; }
 
     public required DateTimeOffset StoppedAt { get; set; }

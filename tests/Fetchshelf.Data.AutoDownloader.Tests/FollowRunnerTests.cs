@@ -66,7 +66,8 @@ public sealed class FollowRunnerTests : IDisposable
 
     /// <summary>A harness whose MAM answers each search with <paramref name="searchResponse"/>, given the search's body.</summary>
     private Harness CreateHarness(
-        Func<string, HttpResponseMessage> searchResponse, int unsatLimit = 20, ListLogger<FollowRunner>? logger = null, FollowRunnerOptions? options = null)
+        Func<string, HttpResponseMessage> searchResponse, int unsatLimit = 20, ListLogger<FollowRunner>? logger = null, FollowRunnerOptions? options = null,
+        Func<FetchshelfDbContext, HardcoverFollowSync>? hardcover = null)
     {
         var context = SelectionTestSupport.CreateContext(DbPath);
         var searches = new List<string>();
@@ -92,7 +93,7 @@ public sealed class FollowRunnerTests : IDisposable
             context, mamClient, new MamAccessGate(),
             new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists),
             new LibraryQueries(context), settings, SelectionTestSupport.PreferenceLists, new Clock(Now),
-            delay: (_, _) => Task.CompletedTask, logger: logger, options: options));
+            delay: (_, _) => Task.CompletedTask, logger: logger, options: options, hardcoverFollows: hardcover?.Invoke(context)));
     }
 
     /// <summary>Makes every follow due for a search again, as it is a day later.</summary>
@@ -320,6 +321,44 @@ public sealed class FollowRunnerTests : IDisposable
         await harness.RunAsync();
 
         Assert.Equal([(10L, FollowFindStatus.New)], Finds(harness).Select(f => (f.MamId, f.Status)));
+    }
+
+    private sealed class FailingHardcover : IHardcoverFollowSource
+    {
+        public Task<IReadOnlyList<Fetchshelf.Clients.Hardcover.HardcoverFollow>> GetFollowedAsync(CancellationToken cancellationToken = default) =>
+            throw new Fetchshelf.Clients.Hardcover.HardcoverException("Hardcover refused the query: token expired");
+    }
+
+    [Fact]
+    public async Task HardcoverFailing_DoesntStopTheRun_TheFollowsThereAreSearched()
+    {
+        var logger = new ListLogger<FollowRunner>();
+        var harness = CreateHarness(
+            _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Results()) }, logger: logger,
+            hardcover: context => new HardcoverFollowSync(
+                context, new FailingHardcover(), new FollowSettings { HardcoverAuthors = FollowSyncMode.Follow }, new Clock(Now)));
+        AddFollows(harness, Follow(FollowKind.Series, "The Expanse"));
+
+        var summary = await harness.RunAsync();
+
+        Assert.Equal((1, 0), (summary.Searched, summary.AddedFromHardcover));
+        Assert.Contains(logger.Messages(Microsoft.Extensions.Logging.LogLevel.Warning), m => m.Contains("could not be read from Hardcover", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AFullSearchFindingNothingUnderTheName_IsNoted_AndASearchFindingSomething_ClearsIt()
+    {
+        var answer = new StrongBox<string>(Results());
+        var harness = SwitchingHarness(answer);
+        AddFollows(harness, Follow(FollowKind.Series, "The Expanse"));
+
+        await harness.RunAsync();
+        Assert.Equal(Now, harness.Context.Follows.AsNoTracking().Single().NothingOnMamAt);
+
+        answer.Value = Results(Record(2, "Caliban's War", series: "The Expanse", number: "2"));
+        await MakeDueAsync(harness);
+        await harness.RunAsync();
+        Assert.Null(harness.Context.Follows.AsNoTracking().Single().NothingOnMamAt);
     }
 
     [Fact]

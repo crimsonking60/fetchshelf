@@ -44,6 +44,7 @@ public sealed class ContainerResolutionTests
         cost = "free"
 
         [follow]
+        hardcover_authors = "follow"
 
         [[follow.grab]]
         cost = "free"
@@ -82,7 +83,7 @@ public sealed class ContainerResolutionTests
     [
         typeof(LinkRunner), typeof(Cleaner), typeof(ClientStatusChecker), typeof(DownloadProgressChecker), typeof(AbsMatcher),
         typeof(SelectionRunner), typeof(AutograbberRunner), typeof(ListImporter),
-        typeof(FollowRunner), typeof(FollowService), typeof(UpgradeRunner), typeof(BonusRunner), typeof(DownloadRunner),
+        typeof(FollowRunner), typeof(FollowService), typeof(HardcoverFollowSync), typeof(UpgradeRunner), typeof(BonusRunner), typeof(DownloadRunner),
         typeof(RetroactiveTagApplier),
     ];
 

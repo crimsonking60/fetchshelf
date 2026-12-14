@@ -138,6 +138,38 @@ public class ConfigPageTests
     }
 
     [Fact]
+    public async Task Get_ConfigPage_ShowsTheFollowsFromHardcover_AndTheirNames()
+    {
+        using var fixture = new FetchshelfWebAppFixture("""
+            mam_id = ""
+
+            [hardcover]
+            token = "t"
+
+            [follow]
+            hardcover_authors = "follow"
+            hardcover_series = "auto"
+
+            [[follow.grab]]
+
+            [[follow.hardcover_name]]
+            author = "A. Quill"
+            mam = "Ada Quill"
+
+            [[follow.hardcover_name]]
+            series = "The Lantern Cycle"
+            mam = ""
+            """);
+
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/config"));
+
+        Assert.Contains("<th>From Hardcover</th>", html);
+        Assert.Contains("authors: follow; series: auto", html);
+        Assert.Contains("<span>author A. Quill → Ada Quill</span>", html);
+        Assert.Contains("<span>series The Lantern Cycle → not followed</span>", html);
+    }
+
+    [Fact]
     public async Task Get_ConfigPage_GrabBlocks_ShowTheirCostAndTheFilterPartsThatAreSet()
     {
         using var fixture = new FetchshelfWebAppFixture("""

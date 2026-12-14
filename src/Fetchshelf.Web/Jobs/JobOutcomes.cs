@@ -256,7 +256,10 @@ public static class JobOutcomes
                     + $", {summary.NewFinds} new to look at")
                 + (summary.AddedFromAudiobookshelf == 0
                     ? string.Empty
-                    : $"; {summary.AddedFromAudiobookshelf} series {(summary.DryRun ? "would have been added" : "added")} from Audiobookshelf")),
+                    : $"; {summary.AddedFromAudiobookshelf} series {(summary.DryRun ? "would have been added" : "added")} from Audiobookshelf")
+                + (summary.AddedFromHardcover == 0
+                    ? string.Empty
+                    : $"; {summary.AddedFromHardcover} {(summary.AddedFromHardcover == 1 ? "author or series" : "authors and series")} {(summary.DryRun ? "would have been added" : "added")} from Hardcover")),
         summary.Failed,
         "could not be searched for; see the Errors page",
         new()
@@ -266,6 +269,7 @@ public static class JobOutcomes
             ["new"] = summary.NewFinds,
             ["failed"] = summary.Failed,
             ["added_from_audiobookshelf"] = summary.AddedFromAudiobookshelf,
+            ["added_from_hardcover"] = summary.AddedFromHardcover,
         });
 
     public static JobOutcome Upgrade(UpgradeRunSummary summary) => Finish(

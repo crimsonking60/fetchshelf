@@ -125,6 +125,14 @@ else
                         <td class="follow-kind">@(follow.Kind == FollowKind.Series ? "Series" : "Author")@if (follow.Source == FollowSource.Audiobookshelf)
                             {
                                 <span class="muted"> from Audiobookshelf</span>
+                            }
+                            else if (follow.Source == FollowSource.Hardcover)
+                            {
+                                <span class="muted"> from Hardcover</span>
+                            }
+                            @if (follow.NothingOnMamAt is not null)
+                            {
+                                <div class="follow-nothing" title="A search that read every page found nothing on MAM under this name">nothing on MAM under this name</div>
                             }</td>
                         <td class="nowrap follow-mode">
                             @if (follow.Mode == FollowMode.Download)

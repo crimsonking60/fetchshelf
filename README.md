@@ -62,6 +62,8 @@ setup. If you use one, please report how it went, good or bad (see
 - Autograbs, lists and Upgrade queueing everything they match up to `max_active_downloads` (20 for an autograb), a
   list book's place in the queue on its list's page, and swapping a queued torrent with **Match by hand**.
 - The Download job taking off the queue a waiting torrent whose book reached the library meanwhile.
+- `[follow] hardcover_authors`, `hardcover_series` and `[[follow.hardcover_name]]`: following what is followed on
+  Hardcover, and *nothing on MAM under this name* on the **Following** page.
 - `[[hardcover_list]]`: matching by ISBN or ASIN, the weekly search for books MAM doesn't have, and searching again
   for a selection that was removed. Another user's list is confirmed.
 - `[follow] audiobookshelf_series` leaving the books Audiobookshelf has out of the Follow job's finds. Following the
