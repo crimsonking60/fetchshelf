@@ -908,6 +908,7 @@ Each book:
   Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and **Torrent
   details**, its page under **Torrents**. A book on one of the [lists](#lists) has a **Lists** row naming them, each a
   link to the list's books here, under **Lists**. On a phone the cover shows above the details, with each name above its value.
+- **Upload cover**, in a book's details, saves an image as the book's cover in its folder: see [Covers](#covers).
 - **I have read this**, in a book's details with [`read_status = true`](#marking-books-as-read), marks it as read.
 
 **Downloads.** A book's files, audiobooks included, can be downloaded from it. Like the page, the downloads ask for
@@ -2139,6 +2140,13 @@ is remembered for an hour, so opening the same result again asks nothing.
 The Link job's result says how many covers were written, from where, and how many are left for the next runs. A book is
 looked at once: again only after **Refresh** or a relink. A book whose files have no cover, and no source has one for,
 is logged and left without one.
+
+A book left without a cover, or with the wrong one, can be given one by hand: **Upload cover** in its details on the
+**Books** page takes a JPEG, PNG or WebP image of at most 5 MB and saves it as `cover.jpg` (or `cover.png`,
+`cover.webp`) in the book's folder, in place of a cover of that name there. Other images in the folder are left alone,
+and a cover the Link job linked from the torrent is replaced, not written over, so the torrent's own file stays as it
+was. The new cover shows at once on the Books page and in the OPDS catalog.
+A book in a series library has no **Upload cover**, as its folder is the whole series'.
 
 A relink carries the images in the book's folder over to the folder it is placed in, whatever their names: a cover
 written or fetched by Fetchshelf, put there by hand or by Audiobookshelf, or a `folder.jpg`. So a cover isn't fetched

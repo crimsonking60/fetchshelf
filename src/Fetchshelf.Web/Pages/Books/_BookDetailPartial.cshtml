@@ -71,6 +71,26 @@
     }
     <a id="torrent-link" asp-page="/Torrents/Detail" asp-route-id="@book.Id">Torrent details</a>
 </div>
+@if (book.HasOwnFolder)
+{
+    @* A plain form, not htmx: the upload comes back to the book's own page, also from the Books page's dialog. *@
+    <form id="book-cover-form" class="book-cover-form" method="post" enctype="multipart/form-data"
+          action="@Url.Page("/Books/Detail", "Cover", new { id = book.Id })">
+        @Html.AntiForgeryToken()
+        <label for="book-cover-file" class="label">Cover</label>
+        <input id="book-cover-file" type="file" name="cover" accept="image/jpeg,image/png,image/webp" required />
+        <button type="submit">Upload cover</button>
+        <span class="muted">Saved as cover.jpg (or .png, .webp) in the book's folder, in place of the cover there; JPEG, PNG or WebP, at most 5 MB.</span>
+        @if (Model.CoverError is { } coverError)
+        {
+            <p id="book-cover-error" class="notice error" role="alert">@coverError</p>
+        }
+        @if (Model.CoverSaved is { } coverSaved)
+        {
+            <p id="book-cover-saved" class="notice" role="status">@coverSaved</p>
+        }
+    </form>
+}
 
 <h3>Files</h3>
 @if (book.AudioFiles.Count > 0)
