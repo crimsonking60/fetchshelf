@@ -38,6 +38,47 @@ public static class FolderCover
         return Named("cover") ?? Named("folder") ?? (images.Count == 1 ? images[0] : null);
     }
 
+    /// <summary>The extension a cover in these bytes is written with: JPEG, PNG or WebP; null for anything else.</summary>
+    public static string? ExtensionFor(ReadOnlySpan<byte> bytes) => BookCoverExtractor.SniffImageType(bytes) switch
+    {
+        "image/jpeg" => ".jpg",
+        "image/png" => ".png",
+        "image/webp" => ".webp",
+        _ => null,
+    };
+
+    /// <summary>
+    /// Writes <paramref name="bytes"/> as the folder's cover, <c>cover.jpg</c> (or <c>.png</c>, <c>.webp</c>), which
+    /// <see cref="Find"/> takes before any other image. A cover already there under that name in any format is replaced:
+    /// written under a temporary name and renamed into place, so a cover the Link job hard-linked from the torrent is
+    /// replaced, never written through. Other images in the folder are left alone.
+    /// </summary>
+    /// <returns>The cover's path.</returns>
+    /// <exception cref="ArgumentException">The bytes aren't a JPEG, PNG or WebP image, or are larger than a cover may be.</exception>
+    public static string Write(string bookFolder, byte[] bytes)
+    {
+        if (bytes.Length > BookCoverExtractor.MaxCoverBytes)
+        {
+            throw new ArgumentException($"A cover may be at most {BookCoverExtractor.MaxCoverBytes / (1024 * 1024)} MB.", nameof(bytes));
+        }
+
+        var extension = ExtensionFor(bytes) ?? throw new ArgumentException("A cover must be a JPEG, PNG or WebP image.", nameof(bytes));
+        var path = Path.Combine(bookFolder, "cover" + extension);
+        var temporaryPath = path + "." + Guid.NewGuid().ToString("N");
+        File.WriteAllBytes(temporaryPath, bytes);
+        File.Move(temporaryPath, path, overwrite: true);
+        foreach (var other in new DirectoryInfo(bookFolder).EnumerateFiles())
+        {
+            if (other.FullName != path && ImageExtensions.Contains(other.Extension, StringComparer.OrdinalIgnoreCase)
+                && Path.GetFileNameWithoutExtension(other.Name).Equals("cover", StringComparison.OrdinalIgnoreCase))
+            {
+                other.Delete();
+            }
+        }
+
+        return path;
+    }
+
     /// <summary>The image at <paramref name="path"/>, or null when it is too large or not an image Fetchshelf knows.</summary>
     public static BookCover? Read(string path)
     {
