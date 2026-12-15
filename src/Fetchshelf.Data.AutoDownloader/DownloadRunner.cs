@@ -435,6 +435,8 @@ public sealed class DownloadRunner(
         var dedupOutcome = await CheckExistingAsync(selected, metadata, hash, cancellationToken);
         if (dedupOutcome is not null)
         {
+            // Not added: it takes no new unsatisfied-snatch slot.
+            mamClient.TorrentNotAdded(selected.MamId);
             return (dedupOutcome.Value, false);
         }
 
@@ -444,6 +446,7 @@ public sealed class DownloadRunner(
             var stillFree = IsFreeNow(current);
             if (!stillFree)
             {
+                mamClient.TorrentNotAdded(selected.MamId);
                 return (DownloadOutcome.NoLongerFree, useWedge);
             }
         }

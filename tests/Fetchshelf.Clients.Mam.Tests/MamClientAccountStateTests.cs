@@ -139,4 +139,33 @@ public class MamClientAccountStateTests
         Assert.Equal(190, within.UnsatCount);
         Assert.Equal(189, after.UnsatCount);
     }
+
+    [Fact]
+    public async Task GetAccountStateAsync_ATorrentFetchedAgain_AsWithAWedge_IsCountedOnce()
+    {
+        var timeProvider = new ManualTimeProvider();
+        var client = CountingClient(() => 185, timeProvider);
+
+        await client.GetAccountStateAsync();
+        await client.DownloadTorrentFileAsync("hash", 1);
+        await client.DownloadTorrentFileAsync("hash", 1, wedge: true);
+        await client.DownloadTorrentFileAsync("hash", 2);
+
+        Assert.Equal(187, (await client.GetAccountStateAsync()).UnsatCount);
+    }
+
+    [Fact]
+    public async Task GetAccountStateAsync_AFetchedTorrentNotAdded_StopsBeingCounted()
+    {
+        var timeProvider = new ManualTimeProvider();
+        var client = CountingClient(() => 185, timeProvider);
+
+        await client.GetAccountStateAsync();
+        await client.DownloadTorrentFileAsync("hash", 1);
+        await client.DownloadTorrentFileAsync("hash", 2);
+        client.TorrentNotAdded(1);
+        client.TorrentNotAdded(3); // never fetched: changes nothing
+
+        Assert.Equal(186, (await client.GetAccountStateAsync()).UnsatCount);
+    }
 }
