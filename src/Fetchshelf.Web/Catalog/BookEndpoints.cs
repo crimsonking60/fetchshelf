@@ -1,5 +1,6 @@
 using Fetchshelf.Core.Catalog;
 using Fetchshelf.Data.Opds;
+using Microsoft.AspNetCore.Diagnostics;
 
 namespace Fetchshelf.Web.Catalog;
 
@@ -23,6 +24,13 @@ public static class BookEndpoints
         {
             if ((await cache.GetAsync(ct)).Find(id) is not { } book || await covers.GetAsync(book, ct) is not { } cover)
             {
+                // Expected for a book whose file has no cover: the page shows its initial instead. Answered without the
+                // status page, which logs every 404 as a broken link.
+                if (response.HttpContext.Features.Get<IStatusCodePagesFeature>() is { } statusPages)
+                {
+                    statusPages.Enabled = false;
+                }
+
                 return Results.NotFound();
             }
 
