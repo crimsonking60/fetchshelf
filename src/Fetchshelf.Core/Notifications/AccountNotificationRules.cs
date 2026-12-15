@@ -67,7 +67,7 @@ public static class AccountNotificationRules
     /// Selections left queued for lack of budget: sent when a run leaves some after one that left none, not on every run
     /// while they wait.
     /// </summary>
-    /// <param name="leftQueued">How many selections this run left queued because a budget is spent.</param>
+    /// <param name="leftQueued">How many selections this run left queued to wait, mostly because a budget is spent.</param>
     /// <param name="limitedBy">Which budget and what it comes to, such as "the ratio budget is 0 B (ratio 2.01, min_ratio 2)".</param>
     /// <param name="previousLeftQueued">How many the Download job's previous run left; 0 for its first.</param>
     public static Notification? BudgetSpent(int leftQueued, string? limitedBy, long previousLeftQueued, DateTimeOffset at)

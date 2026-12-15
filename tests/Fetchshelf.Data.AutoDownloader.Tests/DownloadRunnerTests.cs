@@ -1087,6 +1087,33 @@ public sealed class DownloadRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_WaitsForSeveralReasons_CountsEveryOne_AndSaysHowManyEachHeldBack()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        context.SelectedTorrents.Add(BuildSelected(1, SelectedTorrentCost.UseWedge));
+        await Task.Delay(1);
+        context.SelectedTorrents.Add(BuildSelected(2, SelectedTorrentCost.Ratio, "dl2"));
+        await Task.Delay(1);
+        context.SelectedTorrents.Add(BuildSelected(3, SelectedTorrentCost.Ratio, "dl3"));
+        await context.SaveChangesAsync();
+        const string accountJson = """
+            {"ratio":2.01,"uploaded_bytes":10,"downloaded_bytes":0,"wedges":5,"uid":1,"snatch_summary":{"unsat":{"count":0,"limit":20}}}
+            """;
+        var mam = DownloadTestSupport.CreateMamClient(accountJson, _ => null);
+        var runner = new DownloadRunner(
+            context, new EventStore(context), mam, new MamAccessGate(), [DownloadTestSupport.CreateQBittorrentClient([], [])],
+            new DownloadRunnerOptions(MinRatio: 2, AddTorrentsStopped: false), safetyBuffers: new SafetyBuffers(0, 5, []));
+
+        var summary = await runner.RunAsync();
+
+        Assert.Equal((0, 3, 3), (summary.Started, summary.Queued, summary.LeftQueued));
+        Assert.Equal(
+            "1 because no freeleech wedge is left to spare (5 left, wedge_buffer 5); "
+            + "2 because the ratio budget left is 5 B, less than the 100 B the first of them needs (min_ratio 2)",
+            summary.LimitedBy);
+    }
+
+    [Fact]
     public async Task RunAsync_EverythingStarted_LeavesNothingQueued()
     {
         using var context = SelectionTestSupport.CreateContext(DbPath);
