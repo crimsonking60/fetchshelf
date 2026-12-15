@@ -255,6 +255,19 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void Download_SelectionsLeftQueuedForSeveralReasons_CountsThemAll()
+    {
+        var outcome = JobOutcomes.Download(new DownloadRunSummary(
+            3, 0, 112, 109,
+            "45 because no unsatisfied-snatch slot is free (190 of 200 in use, unsat_buffer 10); 64 because no freeleech wedge is left to spare (0 left, wedge_buffer 0)"));
+
+        Assert.Equal(
+            "3 of 112 queued torrents added to qBittorrent; 109 stay queued: 45 because no unsatisfied-snatch slot is free "
+            + "(190 of 200 in use, unsat_buffer 10); 64 because no freeleech wedge is left to spare (0 left, wedge_buffer 0)",
+            outcome.Summary);
+    }
+
+    [Fact]
     public void Download_PausedSelections_AreSaidApart()
     {
         Assert.Equal(

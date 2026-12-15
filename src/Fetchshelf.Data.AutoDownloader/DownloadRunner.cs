@@ -14,10 +14,14 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// <param name="Started">Torrents added to qBittorrent.</param>
 /// <param name="Failed">Torrents that couldn't be downloaded.</param>
 /// <param name="Queued">Selections waiting when the run began.</param>
-/// <param name="LeftQueued">Selections the run left queued because the ratio budget or the unsatisfied-snatch slots are spent.</param>
+/// <param name="LeftQueued">
+/// Selections the run left queued to wait: for the ratio budget, an unsatisfied-snatch slot or a freeleech wedge, or
+/// for a torrent that should be free to be free again. A download that failed and stays queued is counted in
+/// <paramref name="Failed"/> instead.
+/// </param>
 /// <param name="LimitedBy">
-/// Which of those limits left them, and what it comes to, such as "the ratio budget is 0 B (ratio 2.01, min_ratio 2)";
-/// null when <paramref name="LeftQueued"/> is 0.
+/// Why they wait, and what it comes to, such as "the ratio budget is 0 B (ratio 2.01, min_ratio 2)"; with several
+/// reasons, each with how many it held back ("45 because …; 64 because …"). Null when <paramref name="LeftQueued"/> is 0.
 /// </param>
 /// <param name="StoppedByMam">
 /// Whether MAM refused a request and ended the run before every selection was tried, so how many are left waiting for
@@ -104,11 +108,24 @@ public sealed class DownloadRunner(
             "{RatioBudget}", DownloadBudget.DescribeRatioBudget(account.UploadedBytes, account.DownloadedBytes, bytesInFlight, options.MinRatio));
 
         var (startedCount, failedCount) = (0, 0);
-        var (overRatio, noSlot) = (0, 0);
         var stoppedByMam = false;
         string? stopReason = null;
-        // Why selections wait, as it stood when the first of each kind was held back: later torrents change the budget.
-        string? ratioLimit = null, slotLimit = null;
+        // Why selections stay queued, by kind in the order first met, each as it stood when the first of its kind was
+        // held back (later torrents change the budget), with how many it held back.
+        var waits = new List<(DownloadOutcome Kind, string Reason, int Count)>();
+        void Wait(DownloadOutcome kind, Func<string> reason)
+        {
+            var index = waits.FindIndex(w => w.Kind == kind);
+            if (index < 0)
+            {
+                waits.Add((kind, reason(), 1));
+            }
+            else
+            {
+                waits[index] = waits[index] with { Count = waits[index].Count + 1 };
+            }
+        }
+
         // What each selection came to, for the Queue page; written once the run is through (WriteOutcomesAsync).
         var outcomes = new Dictionary<int, (string? Outcome, string? Detail)>();
         foreach (var selected in pending)
@@ -164,19 +181,25 @@ public sealed class DownloadRunner(
                 failedCount++;
             }
 
-            if (outcome == DownloadOutcome.OverRatioBudget)
+            switch (outcome)
             {
-                overRatio++;
-                ratioLimit ??= string.Create(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    $"the ratio budget left is {DownloadBudget.FormatBytes(budget.RatioBudgetBytes)}, less than the "
-                    + $"{DownloadBudget.FormatBytes(TorrentMetadataSerializer.Deserialize(selected.MetadataJson).TotalSizeBytes)} the first of them needs (min_ratio {options.MinRatio})");
-            }
-            else if (outcome == DownloadOutcome.NoUnsatSlot)
-            {
-                noSlot++;
-                slotLimit ??= $"no unsatisfied-snatch slot is free ({budget.UnsatCount} of {budget.UnsatLimit} in use, "
-                    + $"unsat_buffer {safetyBuffers.UnsatBufferFor(selected.GrabberName)})";
+                case DownloadOutcome.OverRatioBudget:
+                    Wait(outcome, () => string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"the ratio budget left is {DownloadBudget.FormatBytes(budget.RatioBudgetBytes)}, less than the "
+                        + $"{DownloadBudget.FormatBytes(TorrentMetadataSerializer.Deserialize(selected.MetadataJson).TotalSizeBytes)} the first of them needs (min_ratio {options.MinRatio})"));
+                    break;
+                case DownloadOutcome.NoUnsatSlot:
+                    Wait(outcome, () => $"no unsatisfied-snatch slot is free ({budget.UnsatCount} of {budget.UnsatLimit} in use, "
+                        + $"unsat_buffer {safetyBuffers.UnsatBufferFor(selected.GrabberName)})");
+                    break;
+                case DownloadOutcome.WedgeUnavailable:
+                    Wait(outcome, () => $"no freeleech wedge is left to spare ({budget.WedgesAvailable} left, "
+                        + $"wedge_buffer {safetyBuffers.WedgeBufferFor(selected.GrabberName)})");
+                    break;
+                case DownloadOutcome.NoLongerFree:
+                    Wait(outcome, () => "no longer free on MAM");
+                    break;
             }
 
             if (wedgeSpent)
@@ -195,10 +218,15 @@ public sealed class DownloadRunner(
         }
 
         await WriteOutcomesAsync(outcomes);
-        var limits = new[] { ratioLimit, slotLimit }.OfType<string>().ToList();
+        // One reason alone needs no count; several each say how many they held back.
+        var limitedBy = waits.Count switch
+        {
+            0 => null,
+            1 => waits[0].Reason,
+            _ => string.Join("; ", waits.Select(w => $"{w.Count} because {w.Reason}")),
+        };
         return new DownloadRunSummary(
-            startedCount, failedCount, pending.Count, overRatio + noSlot, limits.Count == 0 ? null : string.Join("; ", limits), stoppedByMam, stopReason,
-            paused, inLibrary);
+            startedCount, failedCount, pending.Count, waits.Sum(w => w.Count), limitedBy, stoppedByMam, stopReason, paused, inLibrary);
     }
 
     /// <summary>
