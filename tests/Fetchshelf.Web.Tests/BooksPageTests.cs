@@ -638,6 +638,17 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
+    public async Task ACoverThatIsntThere_IsABare404_NotTheStatusPage()
+    {
+        using var fixture = await LibraryAsync();
+
+        using var response = await GetAsync(fixture, "/books/justice/cover");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.DoesNotContain("Nothing is at", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task AudioZip_NotFoundForABookWithoutAudio()
     {
         using var fixture = await LibraryAsync();
