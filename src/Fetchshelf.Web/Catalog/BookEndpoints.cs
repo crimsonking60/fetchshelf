@@ -1,6 +1,8 @@
 using Fetchshelf.Core.Catalog;
+using System.Security.Cryptography;
 using Fetchshelf.Data.Opds;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.Net.Http.Headers;
 
 namespace Fetchshelf.Web.Catalog;
 
@@ -34,8 +36,10 @@ public static class BookEndpoints
                 return Results.NotFound();
             }
 
-            response.Headers.CacheControl = "private, max-age=86400";
-            return Results.Bytes(cover.Bytes, cover.ContentType);
+            // Asked again on every showing, and answered 304 while unchanged: a cover uploaded on the book's page shows at once.
+            response.Headers.CacheControl = "private, no-cache";
+            var tag = new EntityTagHeaderValue($"\"{Convert.ToHexString(SHA256.HashData(cover.Bytes), 0, 16)}\"");
+            return Results.Bytes(cover.Bytes, cover.ContentType, entityTag: tag);
         });
 
         books.MapGet("/audio/{index:int}", (BookCatalogCache cache, ILoggerFactory loggers, string id, int index, CancellationToken ct) =>

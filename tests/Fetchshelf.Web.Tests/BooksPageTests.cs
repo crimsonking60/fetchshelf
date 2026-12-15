@@ -588,6 +588,55 @@ public sealed class BooksPageTests : IDisposable
         Assert.Equal("contents of Disc 2/02.mp3", await reader.ReadToEndAsync());
     }
 
+    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+
+    private static async Task<HttpResponseMessage> UploadCoverAsync(HttpClient client, string id, byte[] image, string fileName)
+    {
+        var page = await client.GetStringAsync($"/books/{id}");
+        var token = System.Text.RegularExpressions.Regex.Match(page, @"name=""__RequestVerificationToken""[^>]*value=""([^""]*)""").Groups[1].Value;
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(token), "__RequestVerificationToken" },
+            { new ByteArrayContent(image), "cover", fileName },
+        };
+        return await client.PostAsync($"/books/{id}?handler=Cover", form);
+    }
+
+    [Fact]
+    public async Task UploadCover_WritesItIntoTheBooksFolder_AndTheCoverShowsAtOnce()
+    {
+        using var fixture = await LibraryAsync();
+        var client = fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync(fixture, "/books/justice/cover")).StatusCode);
+
+        using var upload = await UploadCoverAsync(client, "justice", Jpeg, "front.jpeg");
+
+        // Back on the book's page, as the client follows the redirect.
+        Assert.Equal("/books/justice", upload.RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.Contains("The cover was saved in the book&#x27;s folder.", await upload.Content.ReadAsStringAsync());
+        Assert.Equal(Jpeg, await File.ReadAllBytesAsync(Path.Combine(Ebooks, "Ann Leckie", "Ancillary Justice", "cover.jpg")));
+        using var cover = await GetAsync(fixture, "/books/justice/cover");
+        Assert.Equal(Jpeg, await cover.Content.ReadAsByteArrayAsync());
+        Assert.True(cover.Headers.CacheControl!.NoCache);
+
+        // Unchanged, the browser's copy is kept.
+        using var again = new HttpRequestMessage(HttpMethod.Get, "/books/justice/cover");
+        again.Headers.IfNoneMatch.Add(cover.Headers.ETag!);
+        Assert.Equal(HttpStatusCode.NotModified, (await client.SendAsync(again)).StatusCode);
+    }
+
+    [Fact]
+    public async Task UploadCover_RefusesAFileThatIsntAnImage()
+    {
+        using var fixture = await LibraryAsync();
+
+        using var upload = await UploadCoverAsync(fixture.CreateClient(), "justice", "not an image"u8.ToArray(), "cover.jpg");
+
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+        Assert.Contains("The file isn&#x27;t a JPEG, PNG or WebP image.", await upload.Content.ReadAsStringAsync());
+        Assert.False(File.Exists(Path.Combine(Ebooks, "Ann Leckie", "Ancillary Justice", "cover.jpg")));
+    }
+
     [Fact]
     public async Task ACoverThatIsntThere_IsABare404_NotTheStatusPage()
     {

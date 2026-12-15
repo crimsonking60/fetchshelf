@@ -3,6 +3,8 @@ using Fetchshelf.Core.Catalog;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data.Catalog;
 using Fetchshelf.Data.Configuration;
+using Fetchshelf.Data.Opds;
+using Fetchshelf.Data.Organizer;
 using Fetchshelf.Web.Catalog;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -11,9 +13,22 @@ namespace Fetchshelf.Web.Pages.Books;
 
 /// <summary>One book of the Books page: its own page, and the body of the dialog the Books page opens.</summary>
 public class DetailModel(
-    BookCatalogCache catalogCache, FetchshelfSettings settings, ShelfStore shelfStore, ReadStatusStore readStatusStore, AudioQualityReader audioQualityReader)
+    BookCatalogCache catalogCache,
+    FetchshelfSettings settings,
+    ShelfStore shelfStore,
+    ReadStatusStore readStatusStore,
+    AudioQualityReader audioQualityReader,
+    LibraryWriteGate libraryWriteGate,
+    ILogger<DetailModel> logger)
     : PageModel
 {
+    /// <summary>Why the cover just uploaded wasn't saved, such as a file that isn't an image.</summary>
+    public string? CoverError { get; private set; }
+
+    /// <summary>Set on the book's page after a cover was saved.</summary>
+    [TempData]
+    public string? CoverSaved { get; set; }
+
     /// <summary>Every shelf, and whether the book is on it, for its Shelves row.</summary>
     public IReadOnlyList<(int Id, string Name, bool On)> Shelves { get; private set; } = [];
 
@@ -120,6 +135,71 @@ public class DetailModel(
         await readStatusStore.SetAsync(Book!.Id, read, cancellationToken);
         IsRead = read;
         return Request.Headers.ContainsKey("HX-Request") ? Partial("_BookRead", this) : RedirectToPage(new { id });
+    }
+
+    /// <summary>
+    /// <b>Upload cover</b>: writes the image as <c>cover.jpg</c> (or <c>.png</c>, <c>.webp</c>) in the book's own folder,
+    /// where the Books page, the OPDS catalog and Audiobookshelf find it, and comes back to the book's page. Not for a
+    /// book in a series-layout library, whose folder its series' books share.
+    /// </summary>
+    public async Task<IActionResult> OnPostCoverAsync(string id, IFormFile? cover, CancellationToken cancellationToken)
+    {
+        if (!await LoadAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        var book = Book!;
+        if (!book.HasOwnFolder)
+        {
+            CoverError = "This book's library keeps a series' books in one folder, so a cover there would be every book's. A cover can only come from inside the book's file.";
+            return Page();
+        }
+
+        if (cover is null || cover.Length == 0)
+        {
+            CoverError = "Choose an image to upload.";
+            return Page();
+        }
+
+        if (cover.Length > BookCoverExtractor.MaxCoverBytes)
+        {
+            CoverError = $"The image is {Size(cover.Length)}; a cover may be at most {Size(BookCoverExtractor.MaxCoverBytes)}.";
+            return Page();
+        }
+
+        using var memory = new MemoryStream();
+        await cover.CopyToAsync(memory, cancellationToken);
+        var bytes = memory.ToArray();
+        if (FolderCover.ExtensionFor(bytes) is null)
+        {
+            CoverError = "The file isn't a JPEG, PNG or WebP image.";
+            return Page();
+        }
+
+        using (var gate = libraryWriteGate.TryAcquire())
+        {
+            if (gate is null)
+            {
+                CoverError = "The Link or Clean job, or a bulk action, is working on the library's files. Try again in a moment.";
+                return Page();
+            }
+
+            try
+            {
+                var path = FolderCover.Write(book.Folder, bytes);
+                logger.LogInformation("Cover uploaded for {Title}: {Path}", book.Title, path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning("Could not write the uploaded cover of {Title} into {Folder}: {Error}", book.Title, book.Folder, ex.Message);
+                CoverError = $"The cover couldn't be written into the book's folder: {ex.Message}";
+                return Page();
+            }
+        }
+
+        CoverSaved = "The cover was saved in the book's folder.";
+        return RedirectToPage(new { id });
     }
 
     private async Task LoadShelvesAsync(CancellationToken cancellationToken)
