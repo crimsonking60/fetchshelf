@@ -53,33 +53,10 @@ setup. If you use one, please report how it went, good or bad (see
   are confirmed.
 - `on_invalid_torrent` in `[[qbittorrent]]`.
 - `[search] unsat_buffer` and `wedge_buffer`.
-- The **Language** choice on the **Books** page.
-- The quality pill on a follow's finds.
-- The **Events** page's Cost and period filters, and the grabs' sizes and total.
-- The **Queue** page's order: moving rows, pausing and resuming them (one at a time or all matching the filters), and
-  torrents picked by hand going in at the top.
-- The **Queue** page's *Why it waits* column, and the message after a **Download** saying why a new selection waits.
-- Autograbs, lists and Upgrade queueing everything they match up to `max_active_downloads` (20 for an autograb), a
-  list book's place in the queue on its list's page, and swapping a queued torrent with **Match by hand**.
-- The Download job taking off the queue a waiting torrent whose book reached the library meanwhile.
-- **Upload cover** in a book's details on the **Books** page.
-- `[follow] hardcover_authors`, `hardcover_series` and `[[follow.hardcover_name]]`: following what is followed on
-  Hardcover, and *nothing on MAM under this name* on the **Following** page.
 - `[[hardcover_list]]`: matching by ISBN or ASIN, the weekly search for books MAM doesn't have, and searching again
   for a selection that was removed. Another user's list is confirmed.
 - `[follow] audiobookshelf_series` leaving the books Audiobookshelf has out of the Follow job's finds. Following the
   series and stopping one are confirmed.
-- Series suggestions from the book lookups, on a torrent's page and its Edit page, and as a Torrents page filter.
-- What the book lookups find, in `metadata.json`, `metadata.opf`, Audiobookshelf and OPDS (the year, and the genres
-  with `genres = true`), `description = "lookup"`, an ISBN MAM lacks for covers and list matching, and the first
-  published year set by hand on the Edit page.
-- `menu` and `home_page`: the top bar's sections and pages in another order, with pages left out under Others, and
-  another home page.
-- Renaming a list in config.toml: its job history and queued selections move to the new name, and a renamed
-  `[[file_list]]` keeps its books.
-- `media_type` in `[audiobookshelf]`: books of other media types, such as ebooks, are left out of Audiobookshelf, and
-  those matched before are let go.
-- `browser_url` in `[audiobookshelf]`: the links to Audiobookshelf at another address than the one Fetchshelf uses.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.
