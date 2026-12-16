@@ -163,7 +163,17 @@ public static class JobOutcomes
             {
                 (collections.Created, "made"), (collections.Updated, "updated"), (collections.Deleted, "deleted"), (collections.Failed, "failed, see the log"),
             };
-            line += "; shelf collections: " + string.Join(", ", done.Where(d => d.Count > 0).Select(d => $"{d.Count} {d.Text}"));
+            if (done.Any(d => d.Count > 0))
+            {
+                line += "; shelf collections: " + string.Join(", ", done.Where(d => d.Count > 0).Select(d => $"{d.Count} {d.Text}"));
+            }
+
+            var fromAbs = new (int Count, string Text)[] { (collections.PutOn, "put on"), (collections.TakenOff, "taken off") };
+            if (fromAbs.Any(d => d.Count > 0))
+            {
+                line += "; changed in Audiobookshelf: " + string.Join(", ", fromAbs.Where(d => d.Count > 0).Select(d => $"{Count(d.Count, "book", "books")} {d.Text}"))
+                    + " shelves";
+            }
         }
 
         return Finish(

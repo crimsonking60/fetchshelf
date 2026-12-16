@@ -182,7 +182,7 @@ public sealed class AbsCollectionSyncTests : IDisposable
         await store.PutAsync(shelfId, ["c"]);
         await store.RenameAsync(shelfId, "Holiday");
         await store.SetSortAsync(shelfId, CatalogSort.Title);
-        abs.Collections.Values.Single().Books.Add("item-x"); // added in Audiobookshelf by hand
+        abs.Collections.Values.Single().Books.Reverse(); // moved in Audiobookshelf
 
         var summary = await Sync(context, abs).RunAsync();
 
@@ -190,6 +190,73 @@ public sealed class AbsCollectionSyncTests : IDisposable
         var collection = abs.Collections.Values.Single();
         Assert.Equal("Holiday", collection.Name);
         Assert.Equal(["item-b", "item-c"], collection.Books);
+    }
+
+    [Fact]
+    public async Task Run_ABookAddedOrTakenOutInAudiobookshelf_GoesOnOrComesOffTheShelf_AndOneWithoutARecordStays()
+    {
+        using var context = Context();
+        await BookAsync(context, "a", "item-a", daysAgo: 3);
+        await BookAsync(context, "b", "item-b", daysAgo: 2);
+        await BookAsync(context, "c", "item-c", daysAgo: 1);
+        var shelfId = await ShelfAsync(context, "Read next", "a", "b");
+        var abs = new FakeAudiobookshelf();
+        await Sync(context, abs).RunAsync();
+
+        var books = abs.Collections.Values.Single().Books;
+        books.Remove("item-a");
+        books.Add("item-c");
+        books.Add("item-x"); // Audiobookshelf's own book, without a record in Fetchshelf
+
+        var summary = await Sync(context, abs).RunAsync();
+
+        Assert.Equal((1, 1), (summary.PutOn, summary.TakenOff));
+        var shelf = (await new ShelfStore(context).ReadAsync()).Find(shelfId)!;
+        Assert.Equal(["b", "c"], shelf.Items.Select(i => i.TorrentId).Order());
+        Assert.Equal(["item-c", "item-b", "item-x"], abs.Collections.Values.Single().Books);
+
+        // In step: nothing more is changed, and the book without a record stays.
+        Assert.False((await Sync(context, abs).RunAsync()).Any);
+        Assert.Equal(["item-c", "item-b", "item-x"], abs.Collections.Values.Single().Books);
+    }
+
+    [Fact]
+    public async Task Run_ACollectionMadeBeforeItsBooksWereKept_KeepsTheBooksAddedThere_OnTheShelf()
+    {
+        using var context = Context();
+        await BookAsync(context, "a", "item-a", daysAgo: 2);
+        await BookAsync(context, "b", "item-b", daysAgo: 1);
+        var shelfId = await ShelfAsync(context, "Read next", "a");
+        var abs = new FakeAudiobookshelf();
+        await Sync(context, abs).RunAsync();
+        await context.ShelfAbsCollections.ExecuteUpdateAsync(c => c.SetProperty(r => r.LastBooksJson, (string?)null));
+        abs.Collections.Values.Single().Books.Add("item-b");
+
+        var summary = await Sync(context, abs).RunAsync();
+
+        Assert.Equal((1, 0), (summary.PutOn, summary.TakenOff));
+        Assert.Equal(["a", "b"], (await new ShelfStore(context).ReadAsync()).Find(shelfId)!.Items.Select(i => i.TorrentId).Order());
+        Assert.Equal(["item-a", "item-b"], abs.Collections.Values.Single().Books.Order());
+    }
+
+    [Fact]
+    public async Task Run_AMagicShelfsCollection_KeepsABookAddedThere_WithoutPuttingItOnTheShelf()
+    {
+        using var context = Context();
+        await BookAsync(context, "a", "item-a", daysAgo: 2);
+        await BookAsync(context, "b", "item-b", daysAgo: 1);
+        var store = new ShelfStore(context);
+        var magic = await store.CreateMagicAsync(
+            "Book a", new ShelfRuleGroup(ShelfRuleJoin.And, [new ShelfRule(ShelfRuleFields.Title, ShelfRuleFields.Contains, ["Book a"])]));
+        await store.SetInAudiobookshelfAsync(magic.Id, true);
+        var abs = new FakeAudiobookshelf();
+        await Sync(context, abs).RunAsync();
+        abs.Collections.Values.Single().Books.Add("item-b");
+
+        var summary = await Sync(context, abs).RunAsync();
+
+        Assert.False(summary.Any);
+        Assert.Equal(["item-a", "item-b"], abs.Collections.Values.Single().Books);
     }
 
     [Fact]

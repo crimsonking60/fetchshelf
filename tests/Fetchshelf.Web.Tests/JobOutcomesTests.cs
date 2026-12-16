@@ -346,6 +346,9 @@ public class JobOutcomesTests
         Assert.Equal(
             "No linked books waiting to be matched; shelf collections: 1 made, 2 updated, 1 failed, see the log",
             JobOutcomes.Audiobookshelf(new AbsMatchSummary(0, 0, 0), new AbsCollectionSummary(1, 2, 0, 1)).Summary);
+        Assert.Equal(
+            "No linked books waiting to be matched; changed in Audiobookshelf: 2 books put on, 1 book taken off shelves",
+            JobOutcomes.Audiobookshelf(new AbsMatchSummary(0, 0, 0), new AbsCollectionSummary(0, 0, 0, 0, PutOn: 2, TakenOff: 1)).Summary);
     }
 
     [Fact]

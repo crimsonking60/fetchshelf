@@ -70,6 +70,12 @@ public sealed class ShelfAbsCollectionEntity
     public required string AbsLibraryId { get; set; }
 
     public required string CollectionId { get; set; }
+
+    /// <summary>
+    /// The shelf's books (Audiobookshelf item ids, as a JSON array) the last sync left in the collection: what was added
+    /// or taken out in Audiobookshelf since is found against it. Null for a collection made before it was kept.
+    /// </summary>
+    public string? LastBooksJson { get; set; }
 }
 
 /// <summary>
