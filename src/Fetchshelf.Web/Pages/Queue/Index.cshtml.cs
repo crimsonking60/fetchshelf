@@ -37,6 +37,10 @@ public class IndexModel(
     [BindProperty(SupportsGet = true)]
     public string? State { get; set; }
 
+    /// <summary>Only the selections with this cost (<c>Ratio</c>, <c>UseWedge</c>...); null or empty for every cost.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Cost { get; set; }
+
     [BindProperty(SupportsGet = true)]
     public int PageNumber { get; set; } = 1;
 
@@ -64,7 +68,20 @@ public class IndexModel(
     public static readonly IReadOnlyList<(string Value, string Label)> StateOptions =
         [("waiting", "Waiting"), ("paused", "Paused"), ("downloading", "Downloading")];
 
-    public bool IsFiltered => !string.IsNullOrEmpty(Source) || !string.IsNullOrEmpty(State);
+    /// <summary>The costs of the selections in the queue, for the Cost filter, in the order of <see cref="SelectedTorrentCost"/>.</summary>
+    public IReadOnlyList<string> CostOptions { get; private set; } = [];
+
+    public bool IsFiltered => !string.IsNullOrEmpty(Source) || !string.IsNullOrEmpty(State) || !string.IsNullOrEmpty(Cost);
+
+    /// <summary>The route values without the filters: what Clear filters leads to, keeping the sort and page size.</summary>
+    public Dictionary<string, string> ClearedRouteValues()
+    {
+        var values = RouteValues();
+        values.Remove(nameof(Source));
+        values.Remove(nameof(State));
+        values.Remove(nameof(Cost));
+        return values;
+    }
 
     /// <summary>The numbers above the table.</summary>
     public QueueSummary? Summary { get; private set; }
@@ -106,6 +123,11 @@ public class IndexModel(
         if (!string.IsNullOrEmpty(State))
         {
             values[nameof(State)] = State;
+        }
+
+        if (!string.IsNullOrEmpty(Cost))
+        {
+            values[nameof(Cost)] = Cost;
         }
 
         return values;
@@ -150,6 +172,13 @@ public class IndexModel(
             .GroupBy(r => r.GrabberName!)
             .Select(g => (g.Key, g.First().GrabberLabel ?? g.Key))
             .OrderBy(o => o.Item2, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        CostOptions = rows
+            .Select(r => r.CostDecision)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(cost => Enum.TryParse<SelectedTorrentCost>(cost, out var known) ? (int)known : int.MaxValue)
+            .ThenBy(cost => cost, StringComparer.Ordinal)
             .ToList();
 
         var matching = Filter(rows).ToList();
@@ -224,6 +253,11 @@ public class IndexModel(
         if (!string.IsNullOrEmpty(Source))
         {
             rows = rows.Where(r => r.GrabberName == Source);
+        }
+
+        if (!string.IsNullOrEmpty(Cost))
+        {
+            rows = rows.Where(r => r.CostDecision == Cost);
         }
 
         return State switch

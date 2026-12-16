@@ -83,6 +83,17 @@
                 <option value="@value" selected="@(value == Model.State)">@label</option>
             }
         </select>
+        <select name="Cost" aria-label="Cost" onchange="this.form.requestSubmit()">
+            <option value="">Any cost</option>
+            @foreach (var cost in Model.CostOptions)
+            {
+                <option value="@cost" selected="@(cost == Model.Cost)">@cost</option>
+            }
+        </select>
+        @if (Model.IsFiltered)
+        {
+            <a id="clear-filters" asp-page="/Queue/Index" asp-all-route-data="Model.ClearedRouteValues()">Clear filters</a>
+        }
     </form>
 }
 

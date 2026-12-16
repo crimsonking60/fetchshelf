@@ -652,6 +652,36 @@ public partial class QueuePageTests
         Assert.Contains("All 1 matching the filters", html);
     }
 
+    [Fact]
+    public async Task Get_CostFilter_ShowsOnlyThatCost_WithAClearFiltersLinkKeepingTheSort()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, position: 1, cost: "UseWedge");
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 2, position: 2, cost: "Ratio");
+        var client = fixture.CreateClient();
+
+        // The filter form alone: each waiting row has a cost dropdown of its own.
+        static string Filters(string html)
+        {
+            var start = html.IndexOf("id=\"queue-filters\"", StringComparison.Ordinal);
+            return html[start..html.IndexOf("</form>", start, StringComparison.Ordinal)];
+        }
+
+        var unfiltered = Filters(await client.GetStringAsync("/queue"));
+        Assert.DoesNotContain("id=\"clear-filters\"", unfiltered);
+        var costSelect = unfiltered[unfiltered.IndexOf("name=\"Cost\"", StringComparison.Ordinal)..];
+        Assert.Equal(
+            ["", "UseWedge", "Ratio"],
+            ValueAttributePattern().Matches(costSelect[..costSelect.IndexOf("</select>", StringComparison.Ordinal)]).Select(m => m.Groups[1].Value));
+
+        var html = await client.GetStringAsync("/queue?Cost=UseWedge&Sort=Title");
+
+        Assert.Contains(">Lantern</a>", html);
+        Assert.DoesNotContain(">Dusk</a>", html);
+        Assert.Contains("<option value=\"UseWedge\" selected=\"selected\">UseWedge</option>", Filters(html));
+        Assert.Contains("<a id=\"clear-filters\" href=\"/Queue?Sort=Title\">Clear filters</a>", Filters(html));
+    }
+
     [GeneratedRegex(@"<input[^>]*name=""__RequestVerificationToken""[^>]*>")]
     private static partial Regex AntiforgeryInputPattern();
 
