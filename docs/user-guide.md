@@ -1007,13 +1007,19 @@ matching books, each run puts the shelf's books that Audiobookshelf has (those m
 in the shelf's order, takes out those no longer on the shelf, and follows a rename. An Audiobookshelf collection holds
 one library's books, so a shelf with books in two Audiobookshelf libraries is a collection in each.
 
-- The collection is Fetchshelf's to keep: a book added to it, taken out or moved in Audiobookshelf is put back as the
-  shelf has it at the next run, and a collection deleted there is made again. Collections made in Audiobookshelf
-  itself are never touched.
-- Unticked, or the shelf deleted, the next run deletes its collections. A collection whose books have all left the
-  shelf is deleted too, as Audiobookshelf keeps no empty collection, and is made again when the shelf has books there.
+- Changes made to the collection in Audiobookshelf come back to the shelf at the next run: a book added there is put
+  on the shelf, and one taken out there is taken off it. When a book was changed on both sides since the last run,
+  the shelf wins.
+- A book added there that can't go on the shelf stays in the collection, after the shelf's books: one Fetchshelf has
+  no record of, or any book added to a magic shelf's collection, as its rules choose its books. A magic shelf's own
+  books taken out there are put back.
+- The order and the name are the shelf's: a book moved in Audiobookshelf is put back in the shelf's order, and a
+  collection deleted there is made again. Collections made in Audiobookshelf itself are never touched.
+- Unticked, or the shelf deleted, the next run deletes its collections. A collection with no books left is deleted
+  too, as Audiobookshelf keeps no empty collection, and is made again when the shelf has books there.
 - The Audiobookshelf API key's user needs permission to update and delete in Audiobookshelf.
-- The job's result counts the collections made, updated and deleted; one that fails is named in the log.
+- The job's result counts the collections made, updated and deleted, and the books put on or taken off shelves for
+  changes made in Audiobookshelf; a collection that fails is named in the log.
 
 ### Marking books as read
 

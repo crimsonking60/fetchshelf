@@ -759,6 +759,9 @@ namespace Fetchshelf.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("LastBooksJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ShelfId")
                         .HasColumnType("INTEGER");
 
