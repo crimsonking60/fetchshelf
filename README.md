@@ -51,8 +51,6 @@ setup. If you use one, please report how it went, good or bad (see
 - `mark_removed` in `[[autograb]]`.
 - VIP top-ups from `[bonus]` (`vip = true`): MAM's answer to them has not been seen yet. Wedges and upload credit
   are confirmed.
-- Shelves in Audiobookshelf both ways: a book added to a shelf's collection in Audiobookshelf put on the shelf, and
-  one taken out there taken off it.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.
