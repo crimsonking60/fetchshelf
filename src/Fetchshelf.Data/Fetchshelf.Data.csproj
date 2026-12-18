@@ -11,11 +11,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <!-- Decodes JPEG 2000 pictures in PDFs, for their covers. -->
     <PackageReference Include="CoreJ2K" Version="2.4.2.112" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
@@ -23,7 +23,7 @@
     <!-- Joins PDF covers cut into strips. The NoDependencies native assets need no fontconfig in the image. -->
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
-    <PackageReference Include="Tomlyn" Version="2.11.1" />
+    <PackageReference Include="Tomlyn" Version="2.11.2" />
     <PackageReference Include="YamlDotNet" Version="18.1.1" />
   </ItemGroup>
 
