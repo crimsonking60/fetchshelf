@@ -56,7 +56,7 @@ public static class BookCoverExtractor
         }
 
         // A comic's extension doesn't always tell the truth: a .cbr may be a zip, and a .cbz a RAR archive.
-        if (extension is ".cbz" or ".cbr" && IsRar(path))
+        if (extension is ".cbz" or ".cbr" && ComicAsZip.IsRar(path))
         {
             return RarFirstImage(path);
         }
@@ -200,13 +200,6 @@ public static class BookCoverExtractor
         var folder = Path.GetDirectoryName(opfPath)?.Replace('\\', '/') ?? string.Empty;
         var entryPath = NormalizePath(folder.Length == 0 ? Uri.UnescapeDataString(href) : $"{folder}/{Uri.UnescapeDataString(href)}");
         return zip.GetEntry(entryPath);
-    }
-
-    private static bool IsRar(string path)
-    {
-        Span<byte> magic = stackalloc byte[4];
-        using var stream = File.OpenRead(path);
-        return stream.ReadAtLeast(magic, 4, throwOnEndOfStream: false) == 4 && magic.SequenceEqual("Rar!"u8);
     }
 
     /// <summary>The first image of a RAR archive, as for a zip; null when it has none or isn't a readable RAR archive.</summary>

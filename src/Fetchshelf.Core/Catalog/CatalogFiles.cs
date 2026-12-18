@@ -34,7 +34,11 @@ public static class CatalogFiles
 
     /// <summary>The name a downloaded file gets: "Title - Author.epub", with a part number when there are several files.</summary>
     public static string DownloadName(CatalogBook book, IReadOnlyList<CatalogFile> files, int index) =>
-        NamedAfter(book, files.Count > 1 ? $" ({index + 1})" : string.Empty, files[index].Extension);
+        DownloadName(book, files, index, files[index].Extension);
+
+    /// <summary>As <see cref="DownloadName(CatalogBook, IReadOnlyList{CatalogFile}, int)"/>, with another extension: a cbr sent as a cbz.</summary>
+    public static string DownloadName(CatalogBook book, IReadOnlyList<CatalogFile> files, int index, string extension) =>
+        NamedAfter(book, files.Count > 1 ? $" ({index + 1})" : string.Empty, extension);
 
     /// <summary>"Title - Author" with <paramref name="suffix"/> and the extension, left with only characters a file name may have.</summary>
     public static string NamedAfter(CatalogBook book, string suffix, string extension)
