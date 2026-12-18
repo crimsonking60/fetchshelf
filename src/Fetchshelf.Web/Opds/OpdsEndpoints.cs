@@ -52,7 +52,7 @@ public static class OpdsEndpoints
 
         opds.MapGet("/books/{id}/files/{index:int}", async (BookCatalogCache cache, ILoggerFactory loggers, string id, int index, CancellationToken ct) =>
             (await cache.GetOpdsAsync(ct)).Find(id) is { } book
-                ? BookFiles.Serve(book, CatalogFileKind.Ebook, index, loggers.CreateLogger(typeof(OpdsEndpoints)))
+                ? BookFiles.ServeComicAsCbz(book, index, loggers.CreateLogger(typeof(OpdsEndpoints)))
                 : Results.NotFound());
 
         opds.MapGet("/books/{id}/cover", async (BookCatalogCache cache, OpdsCoverCache covers, HttpResponse response, string id, CancellationToken ct) =>

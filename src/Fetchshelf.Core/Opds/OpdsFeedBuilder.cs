@@ -188,8 +188,15 @@ public static class OpdsFeedBuilder
         for (var i = 0; i < book.EbookFiles.Count; i++)
         {
             var file = book.EbookFiles[i];
-            var link = Link("http://opds-spec.org/acquisition", FileHref(book, i), MediaTypeFor(file.Extension));
-            link.Add(new XAttribute("length", file.SizeBytes.ToString(CultureInfo.InvariantCulture)));
+            // A cbr is sent as a cbz, turned from RAR into a zip as it is sent, as many comic readers can't open RAR. Its
+            // length isn't known until the archive is read, so it is left out.
+            var asCbz = file.Extension.Equals("cbr", StringComparison.OrdinalIgnoreCase);
+            var link = Link("http://opds-spec.org/acquisition", FileHref(book, i), MediaTypeFor(asCbz ? "cbz" : file.Extension));
+            if (!asCbz)
+            {
+                link.Add(new XAttribute("length", file.SizeBytes.ToString(CultureInfo.InvariantCulture)));
+            }
+
             if (book.EbookFiles.Count > 1)
             {
                 link.Add(new XAttribute("title", $"Part {i + 1} of {book.EbookFiles.Count}"));

@@ -8,6 +8,7 @@ using Fetchshelf.Core.Organizer;
 using Fetchshelf.Data;
 using Fetchshelf.Data.Entities;
 using Fetchshelf.Data.Organizer;
+using Fetchshelf.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Fetchshelf.Web.Tests;
@@ -77,7 +78,7 @@ public sealed class BooksPageTests : IDisposable
             CreatedAt = createdAt ?? DateTimeOffset.UtcNow,
             LibraryPath = folder,
             ChosenAudioExtension = Chosen("m4b", "mp3"),
-            ChosenEbookExtension = Chosen("epub", "pdf"),
+            ChosenEbookExtension = Chosen("epub", "pdf", "cbr", "cbz"),
             AbsId = absId,
             LinkedFilesJson = JsonSerializer.Serialize(files.Select(file => new LinkedFileRecord(file, new FileInfo(Path.Combine(folder, file)).Length)).ToList()),
         });
@@ -526,6 +527,69 @@ public sealed class BooksPageTests : IDisposable
         Assert.Equal("audio/mp4", range.Content.Headers.ContentType?.MediaType);
         Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
         Assert.Equal(HttpStatusCode.NotFound, pastTheEnd.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cbr_OffersACbzDownload_TurnedFromRarIntoAZip_WithItsLength()
+    {
+        using var fixture = await LibraryAsync(Opds);
+        await SeedAsync(fixture, "saga", "Saga 001", MediaType.ComicBook, ["Saga 001.cbr"], author: "Ada Quill");
+        await SeedAsync(fixture, "nightfall", "Nightfall 001", MediaType.ComicBook, ["Nightfall 001.cbz"], author: "Ada Quill");
+        var folder = Path.Combine(Ebooks, "Ada Quill", "Saga 001");
+        TestRar.Write(folder, "Saga 001.cbr", ("page001.jpg", [0xFF, 0xD8, 0xFF, 0xE0, 1, 2]), ("page002.jpg", [0xFF, 0xD8, 0xFF, 0xE0, 3]));
+        var client = fixture.CreateClient();
+
+        var detail = await client.GetStringAsync("/books/saga");
+        var cbzDetail = await client.GetStringAsync("/books/nightfall");
+        using var original = await GetAsync(fixture, "/books/saga/ebook/0");
+        using var cbz = await GetAsync(fixture, "/books/saga/ebook/0/cbz");
+        using var opds = await GetAsync(fixture, "/opds/books/saga/files/0");
+        using var notAComic = await GetAsync(fixture, "/books/sword/ebook/0/cbz");
+
+        Assert.Contains("href=\"/books/saga/ebook/0/cbz\" download", detail);
+        Assert.DoesNotContain("/cbz\"", cbzDetail);
+        Assert.Equal("application/vnd.comicbook-rar", original.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("application/vnd.comicbook+zip", cbz.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("Saga 001 - Ada Quill.cbz", cbz.Content.Headers.ContentDisposition?.FileNameStar);
+        var bytes = await cbz.Content.ReadAsByteArrayAsync();
+        Assert.Equal(bytes.Length, cbz.Content.Headers.ContentLength);
+        using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        Assert.Equal(["page001.jpg", "page002.jpg"], zip.Entries.Select(entry => entry.FullName));
+        Assert.Equal(bytes, await opds.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, notAComic.StatusCode);
+    }
+
+    [Fact]
+    public async Task CbrThatIsReallyAZip_IsSentAsItIs_AsACbz()
+    {
+        using var fixture = await LibraryAsync();
+        await SeedAsync(fixture, "tide", "Tide Songs", MediaType.ComicBook, ["Tide Songs.cbr"], author: "Ada Quill");
+        var path = Path.Combine(Ebooks, "Ada Quill", "Tide Songs", "Tide Songs.cbr");
+        File.Delete(path);
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("page001.jpg");
+        }
+
+        using var cbz = await GetAsync(fixture, "/books/tide/ebook/0/cbz");
+
+        Assert.Equal("application/vnd.comicbook+zip", cbz.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("Tide Songs - Ada Quill.cbz", cbz.Content.Headers.ContentDisposition?.FileNameStar);
+        Assert.Equal(await File.ReadAllBytesAsync(path), await cbz.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task RarThatCantBeAZip_IsSentAsItIs()
+    {
+        using var fixture = await LibraryAsync();
+        await SeedAsync(fixture, "dusk", "Dusk", MediaType.ComicBook, ["Dusk.cbr"], author: "Ada Quill");
+        var path = Path.Combine(Ebooks, "Ada Quill", "Dusk", "Dusk.cbr");
+        await File.WriteAllBytesAsync(path, [.. "Rar!\x1a\x07\x00"u8.ToArray(), 1, 2, 3]);
+
+        using var response = await GetAsync(fixture, "/books/dusk/ebook/0/cbz");
+
+        Assert.Equal("application/vnd.comicbook-rar", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("Dusk - Ada Quill.cbr", response.Content.Headers.ContentDisposition?.FileNameStar);
     }
 
     [Fact]

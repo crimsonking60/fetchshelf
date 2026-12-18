@@ -815,6 +815,12 @@ The catalog offers:
   the start of its description, since OPDS has no series field.
 - **Downloads** of the ebook file Fetchshelf linked for the book, named like `Title - Author.epub`. A book
   split into several files offers each part.
+- **Comics as CBZ.** Many comic readers can't open CBR, the RAR form most comics come in, so a CBR is always offered
+  as a CBZ. Fetchshelf turns it from RAR into a zip while it downloads, with the pages as they are, so nothing is
+  written to disk and the library and seeding are left alone. The download has its size, so the reader shows its
+  progress, but an interrupted one starts over. A CBR that is really a zip, as some are, is sent as it is under the
+  CBZ name, and so is a CBZ; a CBZ that is really RAR is turned into a zip too. An encrypted, damaged or multi-volume
+  RAR can't be turned into a zip and is sent as the CBR it is; the log says why.
 - **Covers:** the image in the book's own folder, such as the `cover.jpg` that
   [`covers`](configuration.md#top-level-settings) writes, else the cover inside an EPUB file, the cover a MOBI, AZW
   or AZW3 file names, the first page of a CBZ or CBR comic, or the picture filling a PDF's first page, put together
@@ -916,6 +922,8 @@ the pages' password when [`password_hash`](configuration.md#logging-in-to-the-we
 otherwise; to keep them from anyone who can reach Fetchshelf, set it. A downloaded file is named like `Title - Author.m4b`, with the part number when
 a book has several.
 
+- **A CBR comic** can also be downloaded as a CBZ, with **as CBZ** beside it, for comic readers that can't open RAR.
+  It is turned into a zip while it downloads, as the [OPDS catalog](#reading-on-an-e-reader-opds) does.
 - **An audiobook in several files** can also be downloaded as one zip, `Title - Author.zip`, with the files as
   Fetchshelf placed them, `Disc N` folders included. The zip is built while it downloads, so the browser can't show
   how long is left, and an interrupted download has to start over; for a large book over a slow connection,

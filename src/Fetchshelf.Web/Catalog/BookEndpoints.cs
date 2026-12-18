@@ -19,6 +19,9 @@ public static class BookEndpoints
     public static string FileHref(CatalogBook book, CatalogFileKind kind, int index) =>
         $"/books/{Uri.EscapeDataString(book.Id)}/{(kind == CatalogFileKind.Audio ? "audio" : "ebook")}/{index}";
 
+    /// <summary>A comic file sent as a cbz, turned from RAR into a zip as it is sent.</summary>
+    public static string CbzHref(CatalogBook book, int index) => $"/books/{Uri.EscapeDataString(book.Id)}/ebook/{index}/cbz";
+
     public static void MapBookEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var books = endpoints.MapGroup("/books/{id}");
@@ -50,6 +53,10 @@ public static class BookEndpoints
                 : Results.NotFound());
         books.MapGet("/ebook/{index:int}", (BookCatalogCache cache, ILoggerFactory loggers, string id, int index, CancellationToken ct) =>
             ServeAsync(cache, loggers, id, CatalogFileKind.Ebook, index, ct));
+        books.MapGet("/ebook/{index:int}/cbz", async (BookCatalogCache cache, ILoggerFactory loggers, string id, int index, CancellationToken ct) =>
+            (await cache.GetAsync(ct)).Find(id) is { } book && index >= 0 && index < book.EbookFiles.Count && BookFiles.IsComic(book.EbookFiles[index].Extension)
+                ? BookFiles.ServeComicAsCbz(book, index, loggers.CreateLogger(typeof(BookEndpoints)))
+                : Results.NotFound());
     }
 
     private static async Task<IResult> ServeAsync(

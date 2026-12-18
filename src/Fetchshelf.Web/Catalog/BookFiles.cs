@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using Fetchshelf.Core.Catalog;
 using Fetchshelf.Core.Organizer;
+using Fetchshelf.Data.Opds;
 
 namespace Fetchshelf.Web.Catalog;
 
@@ -22,6 +23,79 @@ public static class BookFiles
 
         return Results.File(
             path, CatalogFiles.ContentTypeFor(files[index].Extension), CatalogFiles.DownloadName(book, files, index), enableRangeProcessing: true);
+    }
+
+    /// <summary>
+    /// The book's ebook file at <paramref name="index"/>, with a comic always sent as a cbz, for readers that can't open
+    /// RAR. A comic that is a RAR archive (most cbr files, and the odd misnamed cbz) is turned into a zip as it is sent:
+    /// stored, with its length known up front, without ranges. A cbr that is really a zip is sent as it is, under the
+    /// cbz name and type. A RAR that can't be turned into a zip (encrypted, multi-volume, damaged) is sent as it is,
+    /// and the log says why. Other files are served as by <see cref="Serve"/>.
+    /// </summary>
+    public static IResult ServeComicAsCbz(CatalogBook book, int index, ILogger logger)
+    {
+        var files = book.EbookFiles;
+        if (index < 0 || index >= files.Count || !IsComic(files[index].Extension))
+        {
+            return Serve(book, CatalogFileKind.Ebook, index, logger);
+        }
+
+        if (PathOf(book, files[index], logger) is not { } path)
+        {
+            return Results.NotFound();
+        }
+
+        var name = CatalogFiles.DownloadName(book, files, index, "cbz");
+        var cbz = CatalogFiles.ContentTypeFor("cbz");
+        if (!ComicAsZip.IsRar(path))
+        {
+            return Results.File(path, cbz, name, enableRangeProcessing: true);
+        }
+
+        var plan = ComicAsZip.Plan(path);
+        if (plan.Entries is null)
+        {
+            logger.LogWarning("Download of {Title}: {Path} is sent as it is, not as a cbz: {Reason}", book.Title, path, plan.Refusal);
+            return Serve(book, CatalogFileKind.Ebook, index, logger);
+        }
+
+        return new ComicZipResult(path, plan, name, logger);
+    }
+
+    /// <summary>Whether a file of this extension is a comic that can be sent as a cbz.</summary>
+    public static bool IsComic(string extension) => extension.ToLowerInvariant() is "cbr" or "cbz";
+
+    /// <summary>A RAR comic sent as a zip, with its exact length.</summary>
+    private sealed class ComicZipResult(string path, ComicZipPlan plan, string downloadName, ILogger logger) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext httpContext)
+        {
+            var response = httpContext.Response;
+            response.ContentType = CatalogFiles.ContentTypeFor("cbz");
+            response.ContentLength = plan.Length;
+            response.Headers.ContentDisposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("attachment")
+            {
+                FileNameStar = downloadName,
+            }.ToString();
+            if (HttpMethods.IsHead(httpContext.Request.Method))
+            {
+                return;
+            }
+
+            var output = new SyncWritesBuffered(response.Body);
+            try
+            {
+                await ComicAsZip.WriteAsync(path, plan, output, httpContext.RequestAborted);
+                await output.FlushAsync(httpContext.RequestAborted);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException && ComicAsZip.IsArchiveError(ex))
+            {
+                // Part of the zip is already sent: the download is cut off, so the reader sees it fail rather than
+                // keep a short, broken file.
+                logger.LogWarning(ex, "Sending {Path} as a cbz failed part way", path);
+                httpContext.Abort();
+            }
+        }
     }
 
     /// <summary>

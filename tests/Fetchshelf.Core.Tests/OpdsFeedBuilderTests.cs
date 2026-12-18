@@ -93,6 +93,19 @@ public class OpdsFeedBuilderTests
     }
 
     [Fact]
+    public void Acquisition_Cbr_IsOfferedAsACbz_WithoutALength()
+    {
+        XElement LinkOf(string extension) =>
+            OpdsFeedBuilder.Acquisition("urn:x", "Recent", "/opds/recent", Now, [Book(extension)], Page(1, 1)).Root!.Element(Atom + "entry")!
+                .Elements(Atom + "link").Single(link => (string?)link.Attribute("rel") == "http://opds-spec.org/acquisition");
+
+        Assert.Equal("application/vnd.comicbook+zip", (string?)LinkOf("cbr").Attribute("type"));
+        Assert.Null(LinkOf("cbr").Attribute("length"));
+        Assert.Equal("application/vnd.comicbook+zip", (string?)LinkOf("cbz").Attribute("type"));
+        Assert.Equal("1000", (string?)LinkOf("cbz").Attribute("length"));
+    }
+
+    [Fact]
     public void Acquisition_PdfInParts_HasALinkPerPart_AndACoverEvenInASharedFolder()
     {
         XElement EntryOf(CatalogBook book) =>
