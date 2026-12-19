@@ -822,8 +822,8 @@ The catalog offers:
   CBZ name, and so is a CBZ; a CBZ that is really RAR is turned into a zip too. An encrypted, damaged or multi-volume
   RAR can't be turned into a zip and is sent as the CBR it is; the log says why.
 - **Covers:** the image in the book's own folder, such as the `cover.jpg` that
-  [`covers`](configuration.md#top-level-settings) writes, else the cover inside an EPUB file, the cover a MOBI, AZW
-  or AZW3 file names, the first page of a CBZ or CBR comic, or the picture filling a PDF's first page, put together
+  [`covers`](configuration.md#top-level-settings) writes, else the cover inside an EPUB file (or, when the EPUB names
+  none, the one picture its cover page or first page shows on its own), the cover a MOBI, AZW or AZW3 file names, the first page of a CBZ or CBR comic, or the picture filling a PDF's first page, put together
   when a scan cut it into strips or into pictures of different sizes that fill the page, and turned into a JPEG when
   it is JPEG 2000. A PDF whose cover is drawn as text and shapes, made of pictures apart or layered over each other,
   or scanned in black and white (JBIG2 or fax pictures), a MOBI, AZW or AZW3 that names no cover, and other formats,
@@ -2129,7 +2129,8 @@ With `covers` set to a number, such as `covers = 20`, the Link job writes a cove
 linked book that has no image file, under any name: `cover.jpg`, or `cover.png` or `cover.webp` for those types. A
 cover put there by you, by Audiobookshelf or by an earlier run is never replaced. The cover comes from:
 
-1. **The book's own files**, first: the cover inside an EPUB, the cover a MOBI, AZW or AZW3 file names, the first
+1. **The book's own files**, first: the cover inside an EPUB (or the one picture of its first page, when it names no
+   cover and that page shows nothing else), the cover a MOBI, AZW or AZW3 file names, the first
    page of a CBZ or CBR comic, the picture embedded in an m4b, m4a or mp3 audiobook, or the picture filling a PDF's first page. This costs no request, so it isn't limited by the number, but each Link
    run spends at most about 20 seconds on it: a large library is filled in over a few runs, and the Link job never
    takes much longer than it did.

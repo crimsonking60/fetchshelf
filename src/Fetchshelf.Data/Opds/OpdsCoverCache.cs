@@ -19,9 +19,9 @@ public sealed class OpdsCoverCache(string folder, ILogger<OpdsCoverCache>? logge
     /// <summary>
     /// The cache name's part for a cover read out of the book's file, with the version of how it is read: raised when
     /// covers come out differently, so each is read again, and the old ones are pruned (from 2, the stencil of a layered
-    /// PDF scan was taken for the cover).
+    /// PDF scan was taken for the cover; from 3, an EPUB that declares no cover gives the picture of its first page).
     /// </summary>
-    private const string FileKind = "file2";
+    private const string FileKind = "file3";
 
     private const string FolderKind = "folder";
 
