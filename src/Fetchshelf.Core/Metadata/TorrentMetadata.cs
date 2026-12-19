@@ -52,10 +52,17 @@ public sealed record TorrentMetadata
     public required DateTimeOffset UploadTime { get; init; }
 
     /// <summary>
-    /// Not one of the shared metadata fields; added for `metadata.json`. Absent until a
-    /// metadata source (MAM lookup, or a future manual-edit extension) populates it.
+    /// The description as HTML, as MAM sends it; one written on the Edit page is stored the same way. Absent when MAM has
+    /// none.
     /// </summary>
     public string? Description { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="Description"/> was written on the Edit page: it is then used in place of a looked-up
+    /// description, even with `description = "lookup"`. Left out of the stored JSON when false.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DescriptionEditedByHand { get; init; }
 
     public string? Isbn { get; init; }
 

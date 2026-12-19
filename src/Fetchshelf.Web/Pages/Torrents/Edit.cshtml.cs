@@ -24,6 +24,9 @@ public class EditModel(FetchshelfDbContext dbContext, LinkRunner linkRunner, Fet
     /// <summary>The year the book lookups found, shown beside the field.</summary>
     public int? LookedUpYear { get; private set; }
 
+    /// <summary>Why the ISBN wasn't saved.</summary>
+    public string? IsbnError { get; private set; }
+
     /// <summary>Why the year wasn't saved.</summary>
     public string? YearError { get; private set; }
 
@@ -96,11 +99,18 @@ public class EditModel(FetchshelfDbContext dbContext, LinkRunner linkRunner, Fet
         }
 
         var original = await OriginalMetadataAsync(id);
+        if (Input.IsbnError(original) is { } isbnError)
+        {
+            IsbnError = isbnError;
+            await LoadYearAsync(id);
+            return Page();
+        }
+
         var edited = Input.ToMetadata(original);
         var stored = await dbContext.Torrents.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
         var yearChanged = stored is not null && stored.EditedPublishedYear != year;
         // A year changed on its own doesn't make MAM's details hand-edited: a refresh still updates them.
-        if (!yearChanged || original is null || MetadataDiff.Between(original, edited).Count > 0)
+        if (!yearChanged || original is null || MetadataDiff.ByHand(original, edited).Count > 0)
         {
             await linkRunner.SetManualMetadataAsync(id, edited, original);
         }

@@ -19,10 +19,10 @@ public class MetadataDiffTests
     };
 
     [Fact]
-    public void Fields_AreEveryFieldBetweenRecords_InItsOrder_ThenFirstPublished() =>
+    public void Fields_AreEveryFieldByHandRecords_InItsOrder_ThenFirstPublished() =>
         Assert.Equal(
             MetadataDiff.Fields.Except([MetadataDiff.FirstPublished]),
-            MetadataDiff.Between(Original, Original with
+            MetadataDiff.ByHand(Original, Original with
             {
                 Title = "Dune Messiah",
                 Authors = ["Brian Herbert"],
@@ -33,6 +33,8 @@ public class MetadataDiffTests
                 FictionCategory = FictionCategory.Fiction,
                 GenreCategories = new HashSet<GenreCategory> { GenreCategory.ScienceFiction },
                 Flags = BookFlags.Violence,
+                Description = "Spice",
+                Isbn = "9780441013593",
             }).Select(change => change.Field));
 
     [Fact]
@@ -72,4 +74,27 @@ public class MetadataDiffTests
     [Fact]
     public void Between_OnlyAnUnrecordedFieldChanged_IsEmpty() =>
         Assert.Empty(MetadataDiff.Between(Original, Original with { VipStatus = VipStatus.Permanent }));
+
+    [Fact]
+    public void Between_DescriptionAndIsbn_AreNotRecorded() =>
+        Assert.Empty(MetadataDiff.Between(Original, Original with { Description = "<p>New</p>", Isbn = "9780441013593" }));
+
+    [Fact]
+    public void ByHand_DescriptionAndIsbn_AreRecordedAfterTheOtherFields() =>
+        Assert.Equal(
+            [
+                new FieldChange("Title", "Dune", "Dune Messiah"),
+                new FieldChange("Description", "", "A long story about sand, spice and the people who fight over…"),
+                new FieldChange("Isbn", "", "9780441013593"),
+            ],
+            MetadataDiff.ByHand(Original, Original with
+            {
+                Title = "Dune Messiah",
+                Description = "A long story about sand,<br />spice and the people who fight over it for a very long time.",
+                Isbn = "9780441013593",
+            }));
+
+    [Fact]
+    public void ByHand_TheSameDescriptionInOtherMarkup_IsNoChange() =>
+        Assert.Empty(MetadataDiff.ByHand(Original with { Description = "<p>Sand &amp; spice</p>" }, Original with { Description = "Sand &amp; spice" }));
 }

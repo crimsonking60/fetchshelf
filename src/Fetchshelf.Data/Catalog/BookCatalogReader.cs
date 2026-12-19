@@ -46,8 +46,9 @@ public sealed class BookCatalogReader(
             }
 
             var files = row.LinkedFilesJson is null ? [] : JsonSerializer.Deserialize<List<LinkedFileRecord>>(row.LinkedFilesJson) ?? [];
+            var metadata = TorrentMetadataSerializer.Deserialize(row.MetadataJson);
             var book = CatalogBooks.From(
-                row.Id, TorrentMetadataSerializer.Deserialize(row.MetadataJson), row.LibraryPath!, row.CreatedAt, index,
+                row.Id, metadata, row.LibraryPath!, row.CreatedAt, index,
                 row.ChosenAudioExtension, row.ChosenEbookExtension, files.Select(file => (file.RelativePath, file.SizeBytes)), mamGenreNames);
             if (book is not null)
             {
@@ -57,7 +58,8 @@ public sealed class BookCatalogReader(
                     AbsId = row.AbsId,
                     HasOwnFolder = !libraries[index].IsSeriesLayout,
                     PublishedYear = row.EditedPublishedYear ?? lookup?.PublishedYear,
-                    Description = string.IsNullOrWhiteSpace(lookup?.Description) ? book.Description : lookup.Description,
+                    // A description written by hand comes before a looked-up one.
+                    Description = metadata.DescriptionEditedByHand || string.IsNullOrWhiteSpace(lookup?.Description) ? book.Description : lookup.Description,
                     GrabbedBy = grabbed.GetValueOrDefault(row.CollectionTorrentId ?? row.Id),
                 });
             }

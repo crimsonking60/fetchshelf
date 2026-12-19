@@ -46,4 +46,14 @@ public sealed class BookIdentifiersTests
         Assert.True(fromHardcover.Overlaps(fromMam));
         Assert.Equal(["0306406152", "9780306406157", "B0FRHR1QD3"], fromHardcover.Order(StringComparer.Ordinal));
     }
+
+    [Theory]
+    [InlineData("978-0-441-01359-3", "9780441013593")]
+    [InlineData(" 0 441 01359 7 ", "0441013597")]
+    [InlineData("080442957x", "080442957X")]
+    [InlineData("9780441013594", null)]
+    [InlineData("B00B7NPRY8", null)]
+    [InlineData("", null)]
+    public void Isbn_IsAValidIsbnWithoutSeparators(string value, string? expected) =>
+        Assert.Equal(expected, BookIdentifiers.Isbn(value));
 }

@@ -51,6 +51,16 @@ public static partial class BookIdentifiers
         }
     }
 
+    /// <summary>
+    /// A valid ISBN-10 or ISBN-13 without its hyphens and spaces, with an <c>X</c> check digit upper-cased; null for
+    /// anything else, such as a wrong check digit or an ASIN.
+    /// </summary>
+    public static string? Isbn(string? value)
+    {
+        var compact = Separators().Replace(value ?? string.Empty, string.Empty).ToUpperInvariant();
+        return IsIsbn13(compact) || IsIsbn10(compact) ? compact : null;
+    }
+
     private static bool IsIsbn13(string value)
     {
         if (value.Length != 13 || !value.All(char.IsAsciiDigit) || !(value.StartsWith("978", StringComparison.Ordinal) || value.StartsWith("979", StringComparison.Ordinal)))

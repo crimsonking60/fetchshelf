@@ -17,4 +17,19 @@ public class DescriptionTextTests
     [InlineData("  ")]
     [InlineData("<p> </p><br>")]
     public void From_NothingLeft_IsNull(string? html) => Assert.Null(DescriptionText.From(html));
+
+    [Fact]
+    public void ToHtml_EscapesMarkupAndKeepsLines()
+    {
+        var html = DescriptionText.ToHtml("  Fish & <chips>\r\nSecond line  \n\nThird\n ");
+
+        Assert.Equal("Fish &amp; &lt;chips&gt;<br />Second line<br /><br />Third", html);
+        Assert.Equal("Fish & <chips>\nSecond line\n\nThird", DescriptionText.From(html));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" \r\n ")]
+    [InlineData(null)]
+    public void ToHtml_BlankText_IsNull(string? text) => Assert.Null(DescriptionText.ToHtml(text));
 }

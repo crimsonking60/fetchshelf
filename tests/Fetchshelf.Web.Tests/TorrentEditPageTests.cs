@@ -92,6 +92,78 @@ public partial class TorrentEditPageTests
     }
 
     [Fact]
+    public async Task Post_DescriptionAndIsbnLeftAsShown_KeepMamsHtmlAndIsbn()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", OrganizerTestSupport.BuildMetadata("Original Title") with
+        {
+            Description = "<p>Fish &amp; chips  </p><br>Second",
+            Isbn = "not an isbn",
+        });
+        var client = fixture.CreateClient();
+
+        var editHtml = await client.GetStringAsync("/torrents/hash1/edit");
+        // A browser sends the text area's line breaks as CR LF.
+        (await PostEditAsync(client, "hash1", ("Input.Description", "Fish & chips\r\n\r\nSecond\r\n"), ("Input.Isbn", "not an isbn"))).EnsureSuccessStatusCode();
+
+        Assert.Contains("Fish &amp; chips", editHtml);
+        var stored = await StoredAsync(fixture, "hash1");
+        Assert.Equal("<p>Fish &amp; chips  </p><br>Second", stored.Description);
+        Assert.False(stored.DescriptionEditedByHand);
+        Assert.Equal("not an isbn", stored.Isbn);
+    }
+
+    [Fact]
+    public async Task Post_DescriptionAndIsbnChanged_AreStored_AndRecordedAsEditedByHand()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", OrganizerTestSupport.BuildMetadata("Genre Book") with { Description = "<b>Old</b>" });
+        var client = fixture.CreateClient();
+
+        (await PostEditAsync(client, "hash1", ("Input.Description", "New <text>\r\nLine two"), ("Input.Isbn", "978-0-441-01359-3"))).EnsureSuccessStatusCode();
+
+        var stored = await StoredAsync(fixture, "hash1");
+        Assert.Equal("New &lt;text&gt;<br />Line two", stored.Description);
+        Assert.True(stored.DescriptionEditedByHand);
+        Assert.Equal("9780441013593", stored.Isbn);
+        using var scope = fixture.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+        var updated = await dbContext.Events.AsNoTracking().SingleAsync(e => e.Kind == EventKind.Updated);
+        Assert.True(updated.EditedByHand);
+        Assert.Contains("\"Description\"", updated.FieldChangesJson, StringComparison.Ordinal);
+        Assert.Contains("\"9780441013593\"", updated.FieldChangesJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Post_DescriptionAndIsbnEmptied_AreCleared()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", OrganizerTestSupport.BuildMetadata("Genre Book") with { Description = "Old", Isbn = "9780441013593" });
+        var client = fixture.CreateClient();
+
+        (await PostEditAsync(client, "hash1", ("Input.Description", ""), ("Input.Isbn", ""))).EnsureSuccessStatusCode();
+
+        var stored = await StoredAsync(fixture, "hash1");
+        Assert.Null(stored.Description);
+        Assert.False(stored.DescriptionEditedByHand);
+        Assert.Null(stored.Isbn);
+    }
+
+    [Fact]
+    public async Task Post_IsbnChangedToAnInvalidOne_SaysSo_AndSavesNothing()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", OrganizerTestSupport.BuildMetadata("Original Title") with { Isbn = "9780441013593" });
+        var client = fixture.CreateClient();
+
+        var response = await PostEditAsync(client, "hash1", ("Input.Isbn", "9780441013594"));
+
+        Assert.Contains("ISBN must be a valid ISBN-10 or ISBN-13", await response.Content.ReadAsStringAsync());
+        var stored = await StoredAsync(fixture, "hash1");
+        Assert.Equal(("Original Title", "9780441013593"), (stored.Title, stored.Isbn));
+    }
+
+    [Fact]
     public async Task Post_FirstPublishedAlone_KeepsTheYear_WithoutMakingMamsDetailsHandEdited()
     {
         using var fixture = new FetchshelfWebAppFixture();
