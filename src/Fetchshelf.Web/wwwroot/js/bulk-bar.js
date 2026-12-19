@@ -1,7 +1,8 @@
 // The bulk-action bar under a list with checkboxes. Without this script the bar is an ordinary row of buttons
 // under the list; with it the bar shows only while rows are ticked, says how many, and stays fixed to the bottom
 // of the window (see .bulk-bar in site.css). It looks at the checkboxes of its own form, so a list swapped in by
-// htmx is picked up too. It also places the strip of a running bulk action on the Torrents page (placeProgress).
+// htmx is picked up too. It also places the strip of a running bulk action on the Torrents page (placeProgress), and
+// reloads the page from an ended one's Reload link.
 (function () {
     function update() {
         document.querySelectorAll('[data-bulk-bar]').forEach(function (bar) {
@@ -35,6 +36,13 @@
 
     // A click covers the "select all" box, whose handler ticks the others without a change event of their own;
     // it runs before this one, as the target's handlers come before an ancestor's.
+    // "Reload the page" or "Reload the list" on an ended bulk action (_BulkOperationsPartial).
+    document.addEventListener('click', function (event) {
+        if (event.target.closest('[data-bulk-reload]')) {
+            event.preventDefault();
+            location.reload();
+        }
+    });
     document.addEventListener('click', update);
     document.addEventListener('change', update);
     document.body.addEventListener('htmx:afterSwap', function () {
