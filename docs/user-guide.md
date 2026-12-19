@@ -2451,8 +2451,8 @@ the page and changes nothing.
 It runs in the background, the way the Torrents page's bulk actions do, so the page comes back at once. A panel at
 the top of the page shows how far it has got and updates itself, counting the files as they are placed, or the books
 of a collection split into its books. You can leave the page meanwhile; the **Jobs** page lists it too. It waits while the Link or
-Clean job or a bulk action works on library files, and **Cancel** stops it until it starts. When it ends, the panel
-says how it went, with **Reload the page** to see the changes, until you **Dismiss** it. A book of a collection shows
+Clean job or a bulk action works on library files, and **Cancel** stops it until it starts. When it ends, the page
+reloads by itself to show the changes, and the panel says how it went until you **Dismiss** it. A book of a collection shows
 its collection's on its page as well.
 
 **Refresh** on its own only updates the details from MAM, without moving files, and replaces details you
