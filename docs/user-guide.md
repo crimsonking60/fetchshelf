@@ -2775,9 +2775,12 @@ waits** to sort the rows by their reason.
   separated by commas, and press **Set category and tags**. Any other category no library uses is only offered
   when the torrent already has it.
 - **Edit.** If MAM's metadata is wrong, **Edit** lets you correct the title, authors, narrators, series
-  (one `Name #number` per line), language, category and flags, and, with [`genres = true`](#sorting-books-by-genre),
-  its main category (fiction, nonfiction or neither) and genres. Everything else MAM said about the torrent,
-  such as its description, ISBN and file types, is kept. A hand-edited torrent keeps your values
+  (one `Name #number` per line), description, ISBN, language, category and flags, and, with
+  [`genres = true`](#sorting-books-by-genre), its main category (fiction, nonfiction or neither) and genres. The
+  description is shown and edited as plain text; left as it is, MAM's description is kept as MAM wrote it, and one
+  written here is used in place of a looked-up one, even with `description = "lookup"`. A changed ISBN must be a valid
+  ISBN-10 or ISBN-13 (hyphens and spaces are dropped), or empty; one left as it is is kept even when it isn't valid.
+  Everything else MAM said about the torrent, such as its ASIN and file types, is kept. A hand-edited torrent keeps your values
   through link runs, **Refresh and relink**, and autograbs, lists and Follow coming across the
   torrent again; only **Refresh** replaces them with MAM's details, and on a hand-edited torrent it asks first.
   To apply an edit to the library folder, use **Refresh and relink**, which keeps it. What an edit changed is recorded on the
@@ -2786,7 +2789,8 @@ waits** to sort the rows by their reason.
 ### Events
 
 An audit log, newest first. Each entry says what happened to which torrent and, for metadata changes, which
-fields changed: title, authors, narrators, series, language, category or flags, and whether they were
+fields changed: title, authors, narrators, series, language, category or flags (and the description and ISBN, for an
+edit by hand), and whether they were
 edited by hand or came from MAM (an autograb, list or Follow coming across a torrent already in the library,
 **Refresh**, or a relink). Details longer than 200 characters, such as a long library path, show their first
 180 characters and **... more**, which opens the whole text over the page. Events are never edited, so you can

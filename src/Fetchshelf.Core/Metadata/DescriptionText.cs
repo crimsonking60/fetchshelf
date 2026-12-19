@@ -28,6 +28,18 @@ public static partial class DescriptionText
         return text.Trim() is { Length: > 0 } trimmed ? trimmed : null;
     }
 
+    /// <summary>
+    /// Plain text, such as a description written on the Edit page, as HTML that <see cref="From"/> turns back into the
+    /// same text: markup characters escaped and each line break a <c>&lt;br /&gt;</c>. Null when the text is blank.
+    /// </summary>
+    public static string? ToHtml(string? text)
+    {
+        var trimmed = (text ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+        return trimmed.Length == 0
+            ? null
+            : string.Join("<br />", trimmed.Split('\n').Select(line => WebUtility.HtmlEncode(line.TrimEnd())));
+    }
+
     [GeneratedRegex(@"<\s*br\s*/?\s*>|<\s*/\s*p\s*>|<\s*/\s*div\s*>", RegexOptions.IgnoreCase)]
     private static partial Regex LineBreakPattern();
 

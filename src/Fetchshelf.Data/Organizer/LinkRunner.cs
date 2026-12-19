@@ -1481,7 +1481,7 @@ public sealed class LinkRunner(
         var existing = await dbContext.Torrents.FirstOrDefaultAsync(t => t.Id == torrentId, cancellationToken);
 
         // What the edit changed, against the details stored before (or MAM's, for a torrent without a record yet).
-        var changes = MetadataDiff.Between(
+        var changes = MetadataDiff.ByHand(
             existing is null ? before ?? manualMetadata : TorrentMetadataSerializer.Deserialize(existing.MetadataJson), manualMetadata);
 
         if (existing is null)
