@@ -157,6 +157,11 @@
                     }
                     <a href="@BookEndpoints.FileHref(book, kind, i)" download>@file.RelativePath</a>
                     <span class="muted">@label, @file.Extension.ToUpperInvariant(), @Fetchshelf.Web.Pages.Books.DetailModel.Size(file.SizeBytes)</span>
+                    @if (kind == CatalogFileKind.Ebook && EpubContent.IsEpub(file.Extension))
+                    {
+                        @* The book a chapter at a time, under a check of the file: for spot checks, not long reading. *@
+                        <a class="book-file-read" href="@BookEndpoints.ReadHref(book, i)" title="Read the epub here, with a check of the file">Read</a>
+                    }
                     @if (kind == CatalogFileKind.Ebook && file.Extension.Equals("cbr", StringComparison.OrdinalIgnoreCase))
                     {
                         @* Turned from RAR into a zip as it is downloaded, for comic readers that can't open RAR; the OPDS catalog always sends this. *@

@@ -1063,6 +1063,44 @@ table.burndown { width: auto; min-width: 20rem; }
 .book-files li { margin-bottom: 0.25rem; overflow-wrap: anywhere; }
 .book-audio-quality .label { color: var(--text-muted); margin-right: 0.5rem; }
 .book-file-quality:not(:empty)::before { content: "· "; }
+.book-file-read { margin-left: 0.4rem; }
+
+/* The epub reader: the check above, collapsed unless it found more than notes, and the chapter in a frame. */
+.epub-reader-head h2 { margin-bottom: 0.2rem; }
+.epub-reader-head p { margin-top: 0; overflow-wrap: anywhere; }
+.epub-check { margin: 0.5rem 0 1rem; }
+.epub-check > summary { cursor: pointer; width: fit-content; }
+.epub-check > summary > h3 { display: inline; margin-right: 0.4rem; }
+.epub-check h4 { margin: 0.8rem 0 0.3rem; }
+.epub-summary { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; }
+.epub-summary .label { color: var(--text-muted); margin-right: 0.3rem; }
+.epub-findings { padding-left: 1.2rem; margin: 0; }
+.epub-findings > li { margin-bottom: 0.3rem; overflow-wrap: anywhere; }
+.epub-finding-files { margin: 0.15rem 0 0; padding-left: 1.2rem; font-size: 0.9em; }
+.epub-severity {
+    --badge: var(--text-muted);
+    display: inline-block; min-width: 4.2rem; text-align: center;
+    padding: 0 0.4rem; margin-right: 0.3rem;
+    font-size: 0.75rem; font-weight: 600; line-height: 1.5;
+    color: var(--badge);
+    background: color-mix(in srgb, var(--badge) 14%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--badge) 55%, transparent);
+    border-radius: 3px;
+}
+.epub-severity-error { --badge: var(--c-danger); }
+.epub-severity-warning { --badge: var(--c-warn); }
+.epub-severity-note { --badge: var(--c-info); }
+.epub-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin: 0.5rem 0; }
+.epub-nav select { max-width: min(30rem, 70vw); }
+.epub-nav a[data-epub-step] {
+    padding: 0.2rem 0.7rem; border: 1px solid var(--border-strong); border-radius: 4px; text-decoration: none;
+}
+.epub-nav a[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+/* Most epub stylesheets assume a white page, so the chapter keeps one in dark mode too. */
+.epub-chapter {
+    display: block; width: 100%; height: calc(100vh - 10rem); min-height: 24rem;
+    border: 1px solid var(--border-strong); background: #fff; color-scheme: light;
+}
 
 /* The login page: a narrow form on its own, as the menus aren't shown before logging in. */
 .login { max-width: 26rem; margin: 2rem auto; }
