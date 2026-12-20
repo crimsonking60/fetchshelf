@@ -380,6 +380,55 @@ public sealed class BooksPageTests : IDisposable
         Assert.Contains("Ann Leckie, Martha Wells, Becky Chambers</span>", page);
     }
 
+    private const string Follow = "\n[follow]\ncategory = \"audiobooks\"\n\n[[follow.grab]]\ncost = \"free\"\n";
+
+    [Fact]
+    public async Task WithFollow_ABooksSeriesAndAuthors_CanBeFollowed_AndFollowingComesBackToThePageThatOpenedTheDialog()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config(Follow));
+        await SeedAsync(fixture, "ancillary", "Ancillary Justice", MediaType.Ebook, ["Ancillary Justice.epub"],
+            series: SeriesParser.Parse("Imperial Radch", "1"), authors: ["Ann Leckie", "Martha Wells"]);
+        var client = fixture.CreateClient();
+
+        var page = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books/ancillary"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/books/ancillary?handler=Partial");
+        request.Headers.Add("HX-Request", "true");
+        request.Headers.Add("HX-Current-URL", "http://localhost/books?Author=Ann%20Leckie&Page=2");
+        var dialog = System.Net.WebUtility.HtmlDecode(await (await client.SendAsync(request)).Content.ReadAsStringAsync());
+
+        // A browser ends a <p> where a <form> starts, which would spill the buttons out of the details' grid.
+        Assert.Contains("<div id=\"follow-buttons\">", page);
+        Assert.Contains(">Follow Imperial Radch</button>", page);
+        Assert.Contains(">Follow Ann Leckie</button>", page);
+        Assert.Contains(">Follow Martha Wells</button>", page);
+        Assert.Contains("name=\"key\" value=\"annleckie\"", page);
+        // On the book's own page, following comes back to it; in the dialog, to the Books page as it was.
+        Assert.Contains("name=\"returnUrl\" value=\"/books/ancillary\"", page);
+        Assert.Contains("name=\"returnUrl\" value=\"/books?Author=Ann%20Leckie&Page=2\"", dialog);
+
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            dbContext.Follows.Add(new FollowEntity { Kind = FollowKind.Author, NameKey = "annleckie", DisplayName = "Ann Leckie", Mode = FollowMode.Watch, CreatedAt = DateTimeOffset.UtcNow });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var after = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books/ancillary"));
+        Assert.Contains(">Following Ann Leckie</a>", after);
+        Assert.DoesNotContain(">Follow Ann Leckie</button>", after);
+        Assert.Contains(">Follow Martha Wells</button>", after);
+    }
+
+    [Fact]
+    public async Task WithoutFollow_ABookHasNoFollowButtons()
+    {
+        using var fixture = new FetchshelfWebAppFixture(Config());
+        await SeedAsync(fixture, "ancillary", "Ancillary Justice", MediaType.Ebook, ["Ancillary Justice.epub"], series: SeriesParser.Parse("Imperial Radch", "1"));
+        var client = fixture.CreateClient();
+
+        Assert.DoesNotContain("follow-buttons", await client.GetStringAsync("/books/ancillary"));
+    }
+
     [Fact]
     public async Task TheFilterBox_FindsBooksByTitleOrAuthor_InTheViewShown()
     {

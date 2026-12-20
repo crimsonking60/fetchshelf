@@ -19,6 +19,7 @@ public class DetailModel(
     ReadStatusStore readStatusStore,
     AudioQualityReader audioQualityReader,
     LibraryWriteGate libraryWriteGate,
+    Fetchshelf.Data.FetchshelfDbContext dbContext,
     ILogger<DetailModel> logger)
     : PageModel
 {
@@ -59,6 +60,36 @@ public class DetailModel(
 
     /// <summary>The audio files' quality together; null when none could be read.</summary>
     public BookAudioQuality? AudioQuality { get; private set; }
+
+    /// <summary>Whether the book's series and authors get Follow buttons: with `[follow]`.</summary>
+    public bool ShowsFollow => settings.Follow is not null;
+
+    /// <summary>Everything followed, for the Follow buttons; empty without `[follow]`.</summary>
+    public IReadOnlyDictionary<(Fetchshelf.Data.Entities.FollowKind, string), Following.FollowState> Followed { get; private set; } =
+        new Dictionary<(Fetchshelf.Data.Entities.FollowKind, string), Following.FollowState>();
+
+    /// <summary>The book's authors, with the keys they are followed by.</summary>
+    public IReadOnlyList<Torrents.NameLink> FollowAuthors => Book is null
+        ? []
+        : Book.Authors.Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => new Torrents.NameLink(name.Trim(), PersonNameKey.Of(name))).ToList();
+
+    /// <summary>The book's series, each once, with the keys they are followed by.</summary>
+    public IReadOnlyList<Torrents.NameLink> FollowSeries => Book is null
+        ? []
+        : Book.Series.Where(series => !string.IsNullOrWhiteSpace(series.Name))
+            .Select(series => new Torrents.NameLink(series.Name.Trim(), SeriesNameKey.Of(series.Name)))
+            .DistinctBy(link => link.Key)
+            .ToList();
+
+    /// <summary>
+    /// Where following one comes back to: in the Books page's dialog, the page that opened it (htmx names it), so its
+    /// filters stay; else the book's own page.
+    /// </summary>
+    public string FollowReturnUrl =>
+        InDialog && Uri.TryCreate(Request.Headers["HX-Current-URL"].ToString(), UriKind.Absolute, out var opener)
+            && string.Equals(opener.Authority, Request.Host.Value, StringComparison.OrdinalIgnoreCase)
+            ? opener.PathAndQuery
+            : Url.Page("/Books/Detail", new { id = Book?.Id }) ?? "/books";
 
     public string LanguageName => Book is null ? string.Empty : LanguageNameResolver.DisplayName(Book.Language);
 
@@ -228,6 +259,11 @@ public class DetailModel(
             : null;
         await LoadShelvesAsync(cancellationToken);
         IsRead = settings.ReadStatus && await readStatusStore.IsReadAsync(book.Id, cancellationToken);
+        if (ShowsFollow)
+        {
+            Followed = await Following.FollowButtonsViewModel.LoadFollowedAsync(dbContext, cancellationToken);
+        }
+
         return true;
     }
 

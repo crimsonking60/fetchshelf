@@ -915,6 +915,9 @@ Each book:
   details**, its page under **Torrents**. A book on one of the [lists](#lists) has a **Lists** row naming them, each a
   link to the list's books here, under **Lists**. On a phone the cover shows above the details, with each name above its value.
 - **Upload cover**, in a book's details, saves an image as the book's cover in its folder: see [Covers](#covers).
+- **Follow**, in a book's details with a [`[follow]`](configuration.md#follow) section, follows its series or an author,
+  as on a torrent's page: see [Completing series and following authors](#completing-series-and-following-authors). One already followed shows
+  as a link to its page on the **Following** page.
 - **I have read this**, in a book's details with [`read_status = true`](#marking-books-as-read), marks it as read.
 
 **Downloads.** A book's files, audiobooks included, can be downloaded from it. Like the page, the downloads ask for
@@ -1672,8 +1675,8 @@ on the **Torrents** page.
 
 Following needs a [`[follow]`](configuration.md#follow) section in the configuration. Without one, the
 **Series** page only lists series, without its **Follow**, **Auto** and **Ignore** buttons; there are no
-**Follow** buttons for a series or author on a torrent's page, next to a filter on the **Torrents** page or on the
-**Search** page;
+**Follow** buttons for a series or author on a torrent's page, in a book's details on the **Books** page, next to a
+filter on the **Torrents** page or on the **Search** page;
 and the **Following** page isn't in the menu. A minimal section:
 
 ```toml
@@ -1691,8 +1694,9 @@ categories = { ebook = false }
   through the same rules as automatic downloads. They are selected even when no unsatisfied-snatch slot is free, and
   wait on the **Queue** page until the Download job can start them.
 - **Ignore** a series to leave it out of the series with missing books.
-- **Follow** a series or an author with the button on a torrent's page, or next to an author or series filter
-  on the **Torrents** page. One with nothing in the library yet can be followed from MAM's search results: a search
+- **Follow** a series or an author with the button on a torrent's page, in a book's details on the **Books** page
+  (in its dialog, following comes back to the **Books** page as it was), or next to an author or series filter on
+  the **Torrents** page. One with nothing in the library yet can be followed from MAM's search results: a search
   result's page and its dialog on the **Search** page have the same buttons for its series and authors, and a search
   for one name in the **Series** or **Author** field only, as the links to more in a series or by an author on a
   search result are, has a button above the results for that series or author, as MAM spells it. It is followed to
