@@ -18,6 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\Epub\*.cs" Link="Shared\Epub\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Fetchshelf.Core\Fetchshelf.Core.csproj" />
   </ItemGroup>
 

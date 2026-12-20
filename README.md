@@ -55,6 +55,7 @@ setup. If you use one, please report how it went, good or bad (see
 - The description and ISBN on a torrent's **Edit** page.
 - **Follow** buttons in a book's details on the **Books** page.
 - **Ignore selected** on the **Library check** page.
+- **Read** for an epub on the **Books** page: the reader and its check of the file.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.

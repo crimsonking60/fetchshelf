@@ -943,6 +943,46 @@ a book has several.
   mono or stereo, and the length. A book in several files shows each file's on its line as well. MP3, M4B and M4A
   (AAC, ALAC), FLAC, Opus and Vorbis are read; a file that can't be read, such as a damaged one, is left out and
   counted.
+- **An epub** has **Read** beside its download, which opens it on a page of its own a chapter at a time, under a
+  check of the file: see [Reading and checking an epub](#reading-and-checking-an-epub).
+
+### Reading and checking an epub
+
+**Read**, beside an epub in a book's details, opens a page that shows the book one chapter at a time, to see whether a
+file is good without downloading it: whether it opens, whether the text and pictures are there, and whether it is
+DRM-locked. It is meant for spot checks, not for reading a book through: there are no pages, no saved position and no
+bookmarks. Audiobookshelf and [OPDS readers](#reading-on-an-e-reader-opds) cover those. Other formats have no
+**Read**: a PDF opens in the browser through its download link already.
+
+- **Moving around.** The **Chapter** dropdown lists the book's reading order, named by its table of contents (or by
+  file name where it names none). **Previous**, **Next** and the left and right arrow keys move a chapter at a time.
+  The chapter is in the page's address, so a chapter can be linked to and reloaded.
+- **How it shows.** The chapter is shown by the browser as the book's own stylesheet lays it out, on a white page,
+  also with a dark theme, as most books assume one.
+- **Safe to open.** Scripts in a book never run, whether the chapter is shown on the page or its address is opened
+  directly, and nothing a book names on the internet, such as a remote image or font, is loaded. A link in the book
+  can't take over the page. The check lists any of these the book has.
+
+**The check**, above the chapter, reads the whole file each time the page is shown, and nothing is stored. It opens by
+itself when it finds an **Error** (the book won't read properly) or a **Warning** (it may not, or something is
+unusual), and stays closed when it has only **Notes** (worth knowing). It looks at three areas:
+
+- **Structure**: whether the file is a zip and an epub at all (its `mimetype`, `META-INF/container.xml` and package
+  document), files the package lists that are missing, chapters that aren't well-formed XHTML, DRM (Adobe ADEPT,
+  Readium LCP, Apple FairPlay, or content encrypted in `META-INF/encryption.xml`; obfuscated fonts alone are a note),
+  the table of contents and where it points, files the package doesn't list, the EPUB version, fixed layout, and the
+  sizes.
+- **Metadata**: a missing or placeholder title or author ("Unknown", "Untitled", a file name), a title, authors or
+  language unlike the book's on the **Books** page (case, punctuation, a leading "The", a subtitle and "Last, First"
+  order don't count), a missing identifier, an ISBN that fails its checksum, and a missing or broken cover. The
+  publisher, date, series and description length show as they are.
+- **Content**: what a book doesn't need: scripts (script elements, event attributes, `javascript:` links, `.js` files,
+  items marked scripted), remote images, stylesheets and fonts (links to websites in the text are normal and not
+  listed), frames, objects, forms and page refreshes, programs and archives inside the epub, unsafe file names in the
+  zip, and files very large or compressed as a zip bomb is. Each finding names the files. XHTML, SVG and CSS files are
+  read up to 10 MB each and 200 MB in all; the check says so when it stopped there.
+
+The check only reports: Fetchshelf never changes a book's file.
 
 ### The gallery and the list
 

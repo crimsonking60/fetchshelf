@@ -22,6 +22,9 @@ public static class BookEndpoints
     /// <summary>A comic file sent as a cbz, turned from RAR into a zip as it is sent.</summary>
     public static string CbzHref(CatalogBook book, int index) => $"/books/{Uri.EscapeDataString(book.Id)}/ebook/{index}/cbz";
 
+    /// <summary>The reader page of an epub among the book's ebook files.</summary>
+    public static string ReadHref(CatalogBook book, int index) => $"/books/{Uri.EscapeDataString(book.Id)}/ebook/{index}/read";
+
     public static void MapBookEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var books = endpoints.MapGroup("/books/{id}");
@@ -57,6 +60,7 @@ public static class BookEndpoints
             (await cache.GetAsync(ct)).Find(id) is { } book && index >= 0 && index < book.EbookFiles.Count && BookFiles.IsComic(book.EbookFiles[index].Extension)
                 ? BookFiles.ServeComicAsCbz(book, index, loggers.CreateLogger(typeof(BookEndpoints)))
                 : Results.NotFound());
+        books.MapEpubContent();
     }
 
     private static async Task<IResult> ServeAsync(

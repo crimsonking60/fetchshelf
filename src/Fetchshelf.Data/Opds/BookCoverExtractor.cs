@@ -20,7 +20,6 @@ public static class BookCoverExtractor
     /// <summary>Covers larger than this are left out, as MAM covers are.</summary>
     public const int MaxCoverBytes = 5 * 1024 * 1024;
 
-    private static readonly XNamespace Container = "urn:oasis:names:tc:opendocument:xmlns:container";
     private static readonly XNamespace Opf = "http://www.idpf.org/2007/opf";
     private static readonly XNamespace XLink = "http://www.w3.org/1999/xlink";
 
@@ -169,27 +168,9 @@ public static class BookCoverExtractor
     /// </summary>
     private static ZipArchiveEntry? EpubCoverEntry(ZipArchive zip)
     {
-        var containerEntry = zip.GetEntry("META-INF/container.xml");
-        if (containerEntry is null)
+        if (Fetchshelf.Core.Metadata.EpubZip.ReadPackage(zip) is not var (opfPath, opf))
         {
             return null;
-        }
-
-        string? opfPath;
-        using (var stream = containerEntry.Open())
-        {
-            opfPath = (string?)XDocument.Load(stream).Descendants(Container + "rootfile").FirstOrDefault()?.Attribute("full-path");
-        }
-
-        if (string.IsNullOrEmpty(opfPath) || zip.GetEntry(opfPath) is not { } opfEntry)
-        {
-            return null;
-        }
-
-        XDocument opf;
-        using (var stream = opfEntry.Open())
-        {
-            opf = XDocument.Load(stream);
         }
 
         var items = opf.Descendants(Opf + "item").ToList();
@@ -240,8 +221,7 @@ public static class BookCoverExtractor
         {
             using var stream = page.Open();
             // Pages name the XHTML DTD; it is neither fetched nor read.
-            using var reader = System.Xml.XmlReader.Create(stream, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, XmlResolver = null });
-            document = XDocument.Load(reader);
+            document = Fetchshelf.Core.Metadata.EpubZip.Load(stream);
         }
         catch (System.Xml.XmlException)
         {
@@ -269,11 +249,7 @@ public static class BookCoverExtractor
     }
 
     /// <summary>An address inside the EPUB, relative to <paramref name="folder"/> and perhaps percent-encoded, as a zip entry name.</summary>
-    private static string Resolve(string folder, string href)
-    {
-        var path = Uri.UnescapeDataString(href.Split('#')[0]);
-        return NormalizePath(folder.Length == 0 ? path : $"{folder}/{path}");
-    }
+    private static string Resolve(string folder, string href) => Fetchshelf.Core.Metadata.EpubZip.Resolve(folder, href) ?? string.Empty;
 
     /// <summary>The first image of a RAR archive, as for a zip; null when it has none or isn't a readable RAR archive.</summary>
     private static BookCover? RarFirstImage(string path)
@@ -341,27 +317,5 @@ public static class BookCoverExtractor
 
         var bytes = buffer.ToArray();
         return SniffImageType(bytes) is { } contentType ? new BookCover(bytes, contentType) : null;
-    }
-
-    /// <summary>Resolves "." and ".." in a path inside the zip.</summary>
-    private static string NormalizePath(string path)
-    {
-        var parts = new List<string>();
-        foreach (var part in path.Split('/'))
-        {
-            if (part == "..")
-            {
-                if (parts.Count > 0)
-                {
-                    parts.RemoveAt(parts.Count - 1);
-                }
-            }
-            else if (part is not ("." or ""))
-            {
-                parts.Add(part);
-            }
-        }
-
-        return string.Join('/', parts);
     }
 }

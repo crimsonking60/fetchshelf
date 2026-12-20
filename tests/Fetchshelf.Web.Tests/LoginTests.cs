@@ -232,6 +232,8 @@ public sealed partial class LoginTests : IDisposable
     [InlineData("/books/some-book/audio/0")]
     [InlineData("/books/some-book/audio.zip")]
     [InlineData("/books/some-book/ebook/0")]
+    [InlineData("/books/some-book/ebook/0/read")]
+    [InlineData("/books/some-book/ebook/0/content/OEBPS/text/ch1.xhtml")]
     [InlineData("/books/some-book/cover")]
     public async Task BooksPageDownloadsAndCovers_AskForTheLogin_EvenWithAnOpdsLogin(string path)
     {
