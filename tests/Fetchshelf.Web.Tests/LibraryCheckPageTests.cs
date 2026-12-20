@@ -469,7 +469,7 @@ public sealed class LibraryCheckPageTests : IDisposable
         Assert.Equal([Path.Combine(LibraryDir, "Author/Old")], Results(fixture).Findings.Select(f => f.Finding.Path));
         Assert.True(Directory.Exists(folder));
         Assert.True(File.Exists(file));
-        Assert.Contains("<details id=\"ignored\">", page);
+        Assert.Contains("<details id=\"ignored\"", page);
         Assert.Contains("Ignored (2)", page);
     }
 
@@ -522,7 +522,7 @@ public sealed class LibraryCheckPageTests : IDisposable
         Assert.Contains("no longer there", goneRow[..goneRow.IndexOf("</tr>", StringComparison.Ordinal)]);
         Assert.Contains("Stopped ignoring 2 folders or files; the next check lists them again if still unknown.", after);
         Assert.Empty(Ignores(fixture));
-        Assert.DoesNotContain("<details id=\"ignored\">", after);
+        Assert.DoesNotContain("<details id=\"ignored\"", after);
     }
 
     [Fact]
