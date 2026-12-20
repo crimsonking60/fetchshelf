@@ -2873,8 +2873,8 @@ any are ticked, as on the **Torrents** page.
 
 | Finding | Means | Actions |
 |---|---|---|
-| **Unknown folder** | A folder that no book's folder is, or is inside of, and that holds files: an old folder left behind, or a book Fetchshelf no longer knows. Or an empty one, with no files anywhere below it, such as an author or series folder that versions before 2026.11.9 left behind when they cleaned or moved a book. | **Delete selected** |
-| **Unknown file** | In a series library, a file in a series folder that none of its books lists; anywhere, a file in a library's own folder or in a folder above book folders, such as an author or series folder. Not a file inside a book's own folder (see below). | **Delete selected** |
+| **Unknown folder** | A folder that no book's folder is, or is inside of, and that holds files: an old folder left behind, or a book Fetchshelf no longer knows. Or an empty one, with no files anywhere below it, such as an author or series folder that versions before 2026.11.9 left behind when they cleaned or moved a book. | **Delete selected**, **Ignore selected** |
+| **Unknown file** | In a series library, a file in a series folder that none of its books lists; anywhere, a file in a library's own folder or in a folder above book folders, such as an author or series folder. Not a file inside a book's own folder (see below). | **Delete selected**, **Ignore selected** |
 | **Folder missing** | A linked book whose folder is gone. | **Relink selected**, **Remove record** |
 | **Files missing** | A linked book whose folder is there, but some of its files aren't. | **Relink selected**, **Remove record** |
 | **Collection not split** | A torrent linked as one book that **Relink** would [split into its books](#collections): in a library whose `split_collections` is on, with no choice of its own on its page, linked before splitting was on or before its file names could be read as a collection's. Found from its file list in qBittorrent, with the number of books. | **Relink selected** |
@@ -2918,7 +2918,20 @@ any are ticked, as on the **Torrents** page.
 - Folders and files whose name starts with `.` or `@`, such as a NAS's `@eaDir`, are left out, and folder links aren't
   followed. A relative path, in the configuration or on record from an older configuration, is taken from Fetchshelf's
   working folder, as its file operations take it, and shown in full. Books in a `no_link` library have no folder of their own, so they are never missing.
-- Keep books you add by hand outside the libraries' folders: the check lists them as unknown every time.
+- **Ignore selected** keeps unknown folders and files that are there on purpose, such as books placed by hand, a
+  folder another program keeps or a readme beside the author folders: they leave the list at once, and every later
+  check leaves them out, along with everything below an ignored folder. Nothing on the disk changes, so it asks for no
+  confirmation and doesn't run in the background. The job's result says how many findings were ignored. Only unknown
+  folders and files can be ignored; a book's findings are put right with **Relink selected** or **Remove record**.
+- **Ignored**, at the end of the page and collapsed, lists what is ignored, following the library dropdown, with when
+  each was ignored. A path that is gone is marked *no longer there*, but stays listed, as a library folder that is
+  missing for a while, such as an unmounted share, would otherwise lose them all. **Stop ignoring selected** forgets
+  the ticked ones; the next check lists them again if they are still unknown.
+- Ignored folders and files are matched by their full path, so an ignored folder whose contents change stays ignored.
+  After a library's `library_dir` changes, its ignored folders are listed as unknown again at their new place, and
+  the old ones show as *no longer there*: ignore them again, and stop ignoring the old ones.
+- Books you add by hand are best kept outside the libraries' folders; inside them, ignore them, or the check lists
+  them as unknown every time.
 
 ### Duplicates
 

@@ -79,6 +79,16 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void LibraryCheck_WithIgnoredFindings_SaysHowMany()
+    {
+        var outcome = JobOutcomes.LibraryCheck(new LibraryCheckSummary(1, 0, 0, 0, Ignored: 3));
+
+        Assert.Equal("1 unknown folder; see the Library check page (3 ignored)", outcome.Summary);
+        Assert.Equal(3, outcome.Counts!["ignored"]);
+        Assert.Equal("The library matches the records (2 ignored)", JobOutcomes.LibraryCheck(new LibraryCheckSummary(0, 0, 0, 0, Ignored: 2)).Summary);
+    }
+
+    [Fact]
     public void Link_SomeFailed_FinishesWithErrorsCarryingTheWholeLine()
     {
         var exception = Assert.Throws<JobCompletedWithErrorsException>(() => JobOutcomes.Link(new LinkRunSummary(Linked: 2, Failed: 1)));

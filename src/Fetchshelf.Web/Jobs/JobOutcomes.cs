@@ -113,8 +113,9 @@ public static class JobOutcomes
             summary.FilesMissing > 0 ? Count(summary.FilesMissing, "book", "books") + " with files missing" : null,
             summary.CollectionsNotSplit > 0 ? Count(summary.CollectionsNotSplit, "collection", "collections") + " not split" : null,
         }.OfType<string>().ToList();
+        var ignored = summary.Ignored > 0 ? $" ({summary.Ignored} ignored)" : string.Empty;
         return new JobOutcome(
-            parts.Count == 0 ? "The library matches the records" : string.Join(", ", parts) + "; see the Library check page",
+            (parts.Count == 0 ? "The library matches the records" : string.Join(", ", parts) + "; see the Library check page") + ignored,
             new Dictionary<string, long>
             {
                 ["unknown_folders"] = summary.UnknownFolders,
@@ -122,6 +123,7 @@ public static class JobOutcomes
                 ["folders_missing"] = summary.FoldersMissing,
                 ["files_missing"] = summary.FilesMissing,
                 ["collections_not_split"] = summary.CollectionsNotSplit,
+                ["ignored"] = summary.Ignored,
             });
     }
 

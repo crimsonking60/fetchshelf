@@ -119,6 +119,9 @@ main {
 .site-footer { max-width: var(--content-max-width); margin: 0 auto; padding: 0 var(--page-gutter) 1.5rem; }
 .shortcuts { flex-basis: 100%; color: var(--text-muted); font-size: 0.8125rem; }
 .shortcuts > summary { cursor: pointer; width: fit-content; }
+/* The Library check's Ignored list: a section heading that folds, its marker on the heading's line. */
+.ignored-section > summary { cursor: pointer; width: fit-content; margin: 1rem 0 0.5rem; }
+.ignored-section > summary > h3 { display: inline; }
 .shortcuts ul { list-style: none; margin: 0.4rem 0 0; padding: 0; columns: 2 18rem; }
 .shortcuts kbd { padding: 0 0.35rem; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--surface); color: var(--text); }
 .shortcuts li { break-inside: avoid; }

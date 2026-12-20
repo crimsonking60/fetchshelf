@@ -68,7 +68,8 @@ public sealed class LibraryCheckResults
 }
 
 /// <summary>What one Library check found, by kind.</summary>
-public sealed record LibraryCheckSummary(int UnknownFolders, int UnknownFiles, int FoldersMissing, int FilesMissing, int CollectionsNotSplit = 0)
+/// <param name="Ignored">Unknown folders and files left out because they are ignored; not part of <see cref="Total"/>.</param>
+public sealed record LibraryCheckSummary(int UnknownFolders, int UnknownFiles, int FoldersMissing, int FilesMissing, int CollectionsNotSplit = 0, int Ignored = 0)
 {
     public int Total => UnknownFolders + UnknownFiles + FoldersMissing + FilesMissing + CollectionsNotSplit;
 }
@@ -78,7 +79,8 @@ public sealed record LibraryCheckSummary(int UnknownFolders, int UnknownFiles, i
 /// <see cref="LibraryCheckComparer"/>, keeping what doesn't match in <see cref="LibraryCheckResults"/>. It holds the
 /// library write gate while it walks, so a Link or Clean run can't make a folder look unknown halfway. Hidden folders
 /// and files (a name starting with <c>.</c> or <c>@</c>, such as a NAS's <c>@eaDir</c>) are left out, and folder
-/// links aren't followed. Relative paths, in the configuration or on record, are taken from Fetchshelf's working folder,
+/// links aren't followed. Unknown folders and files ignored on the page (<see cref="LibraryCheckIgnoreFilter"/>) are left
+/// out, and only counted. Relative paths, in the configuration or on record, are taken from Fetchshelf's working folder,
 /// as its file operations take them, and shown as full paths.
 /// </summary>
 public sealed class LibraryChecker(
@@ -135,7 +137,10 @@ public sealed class LibraryChecker(
         var checkedLibraries = libraries
             .Select(l => new CheckedLibrary(l.Name ?? l.LibraryDir, Path.GetFullPath(l.LibraryDir), l.IsSeriesLayout, l.Method != LibraryLinkMethod.NoLink))
             .ToList();
-        var findings = LibraryCheckComparer.Compare(checkedLibraries, folders, books, ReadIdentity);
+        var ignores = await dbContext.LibraryCheckIgnores.AsNoTracking()
+            .Select(i => new LibraryCheckIgnore(i.Path, i.IsFolder))
+            .ToListAsync(cancellationToken);
+        var (findings, ignored) = LibraryCheckIgnoreFilter.Apply(LibraryCheckComparer.Compare(checkedLibraries, folders, books, ReadIdentity), ignores);
         if (linkRunner is not null && connections is not null)
         {
             findings = await WithRelinkBlockersAsync(findings, connections, cancellationToken);
@@ -146,10 +151,11 @@ public sealed class LibraryChecker(
         var summary = new LibraryCheckSummary(
             findings.Count(f => f.Kind == LibraryFindingKind.UnknownFolder), findings.Count(f => f.Kind == LibraryFindingKind.UnknownFile),
             findings.Count(f => f.Kind == LibraryFindingKind.FolderMissing), findings.Count(f => f.Kind == LibraryFindingKind.FilesMissing),
-            findings.Count(f => f.Kind == LibraryFindingKind.CollectionNotSplit));
+            findings.Count(f => f.Kind == LibraryFindingKind.CollectionNotSplit),
+            ignored);
         _logger.LogInformation(
-            "{Folders} folders walked, {Books} linked books; {Findings} findings",
-            folders.Count, books.Count, summary.Total);
+            "{Folders} folders walked, {Books} linked books; {Findings} findings, {Ignored} ignored",
+            folders.Count, books.Count, summary.Total, summary.Ignored);
         return summary;
     }
 
