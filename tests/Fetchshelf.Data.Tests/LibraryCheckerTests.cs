@@ -65,6 +65,27 @@ public sealed class LibraryCheckerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_IgnoredFoldersAndFiles_AreLeftOut_AndCounted()
+    {
+        using var context = CreateContext();
+        Write("Author/Book/book.m4b");
+        Write("Hand Placed/Saga/saga.m4b");
+        Write("readme.txt");
+        Write("Author/Old/book.m4b");
+        await LinkAsync(context, 1, "Author/Book", "book.m4b");
+        context.LibraryCheckIgnores.AddRange(
+            new LibraryCheckIgnoreEntity { Path = Path.Combine(LibraryDir, "Hand Placed"), IsFolder = true, LibraryName = "Audiobooks", IgnoredAt = DateTimeOffset.UtcNow },
+            new LibraryCheckIgnoreEntity { Path = Path.Combine(LibraryDir, "readme.txt"), IsFolder = false, LibraryName = "Audiobooks", IgnoredAt = DateTimeOffset.UtcNow });
+        await context.SaveChangesAsync();
+        var results = new LibraryCheckResults();
+
+        var summary = await new LibraryChecker(context, Libraries, results).RunAsync();
+
+        Assert.Equal(new LibraryCheckSummary(UnknownFolders: 1, UnknownFiles: 0, FoldersMissing: 0, FilesMissing: 0, Ignored: 2), summary);
+        Assert.Equal([Path.Combine(LibraryDir, "Author/Old")], results.Findings.Select(f => f.Finding.Path));
+    }
+
+    [Fact]
     public async Task RunAsync_RelativePathsOnRecordAndInTheConfiguration_AreTakenFromTheWorkingFolder()
     {
         using var context = CreateContext();

@@ -7,7 +7,7 @@
 }
 
 <h2>Library check</h2>
-@await Html.PartialAsync("_PageExplanation", "The Library check compares the library folders with what Fetchshelf has on record: folders no book points at, such as an old folder left behind after going back to a database backup, books whose folder or files are gone, and collections linked as one book that Relink would split into their books. Run it after the Link job has caught up. Each folder or file is checked again before it is deleted, so one a book uses by then is left alone.")
+@await Html.PartialAsync("_PageExplanation", "The Library check compares the library folders with what Fetchshelf has on record: folders no book points at, such as an old folder left behind after going back to a database backup, books whose folder or files are gone, and collections linked as one book that Relink would split into their books. Run it after the Link job has caught up. Each folder or file is checked again before it is deleted, so one a book uses by then is left alone. A folder or file there on purpose can be ignored, which leaves it out of later checks.")
 
 @if (Model.ActionMessage is { } actionMessage)
 {
@@ -81,7 +81,7 @@
 @if (unknownFolders.Count + unknownFiles.Count > 0)
 {
     <h3>Unknown folders and files</h3>
-    <p>No book points at these, or they are empty, such as an author folder left behind. Deleting removes them from the disk, and the folders left empty above them.</p>
+    <p>No book points at these, or they are empty, such as an author folder left behind. Deleting removes them from the disk, and the folders left empty above them. Ignoring keeps them as they are, such as books placed by hand, and leaves them out of later checks.</p>
     <form method="post" asp-page-handler="Delete">
         @Html.AntiForgeryToken()
         <input type="hidden" name="Library" value="@Model.Library" />
@@ -120,6 +120,7 @@
             <span class="bulk-count" data-bulk-count>Nothing selected</span>
             <button type="submit" class="danger" disabled="@Model.Running" data-confirm-noun="folder or file|folders or files"
                 data-confirm="Delete {n} from the disk? This can't be undone." data-confirm-label="Delete">Delete selected</button>
+            <button type="submit" asp-page-handler="Ignore" disabled="@Model.Running" title="Leave them out of every later check, until no longer ignored">Ignore selected</button>
         </div>
     </form>
 }
@@ -254,4 +255,49 @@
             <button type="submit" asp-page-handler="Relink" disabled="@Model.Running">Relink selected</button>
         </div>
     </form>
+}
+
+@if (Model.Ignored.Count > 0)
+{
+    <details id="ignored">
+        <summary><h3>Ignored (@Model.Ignored.Count)</h3></summary>
+        <p>
+            The check leaves these out, and everything below an ignored folder. They are matched by their path, so a
+            library whose <code>library_dir</code> changed lists them as unknown again at its new place. One no longer
+            there stays listed until it is no longer ignored, as a library folder may only be missing for a while.
+        </p>
+        <form method="post" asp-page-handler="StopIgnoring">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Library" value="@Model.Library" />
+            <table id="ignored-paths">
+                <thead>
+                    <tr>
+                        <th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('.ignored-select').forEach(c => c.checked = this.checked)" /></th>
+                        <th>Folder or file</th>
+                        <th>Library</th>
+                        <th>Ignored</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var ignored in Model.Ignored)
+                    {
+                        <tr>
+                            <td><input class="ignored-select" type="checkbox" name="ignoreIds" value="@ignored.Id" aria-label="Select @ignored.Path" /></td>
+                            <td class="break">@ignored.Path@(ignored.IsFolder ? " (folder)" : "")@if (!ignored.Exists)
+                                {
+                                    <text> </text><em class="muted ignored-gone">no longer there</em>
+                                }</td>
+                            <td>@ignored.LibraryName</td>
+                            <td><local-time value="ignored.IgnoredAt" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @* Fixed to the bottom of the window while rows are ticked, so the button is in reach at the end of a long list (bulk-bar.js). *@
+            <div class="bulk-bar" data-bulk-bar>
+                <span class="bulk-count" data-bulk-count>Nothing selected</span>
+                <button type="submit">Stop ignoring selected</button>
+            </div>
+        </form>
+    </details>
 }

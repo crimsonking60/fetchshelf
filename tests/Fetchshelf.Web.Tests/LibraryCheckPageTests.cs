@@ -428,4 +428,122 @@ public sealed class LibraryCheckPageTests : IDisposable
 
         Assert.Matches("data-confirm=\"Delete \\{n\\} from the disk\\? This can't be undone.\"[^>]*>Delete selected</button>", page);
     }
+
+    private static List<LibraryCheckIgnoreEntity> Ignores(FetchshelfWebAppFixture fixture)
+    {
+        using var scope = fixture.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().LibraryCheckIgnores.AsNoTracking().OrderBy(i => i.Path).ToList();
+    }
+
+    private static async Task<string> StopIgnoringAsync(HttpClient client, params int[] ids)
+    {
+        var html = await client.GetStringAsync("/LibraryCheck");
+        var form = ids.Select(id => new KeyValuePair<string, string>("ignoreIds", id.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            .Append(new("__RequestVerificationToken", Token(html)));
+        using var content = new FormUrlEncodedContent(form);
+        var response = await client.PostAsync("/LibraryCheck?handler=StopIgnoring", content);
+        return System.Net.WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task IgnoreSelected_WritesTheRows_AndTakesTheFindingsOffTheList_LeavingTheDiskAlone()
+    {
+        using var fixture = Fixture();
+        var client = fixture.CreateClient();
+        var folder = MakeFolder("Hand Placed");
+        var file = Path.Combine(LibraryDir, "readme.txt");
+        File.WriteAllText(file, "x");
+        Results(fixture).Set(
+            [
+                new LibraryFinding(LibraryFindingKind.UnknownFolder, folder, "Audiobooks"),
+                new LibraryFinding(LibraryFindingKind.UnknownFile, file, "Audiobooks"),
+                new LibraryFinding(LibraryFindingKind.UnknownFolder, Path.Combine(LibraryDir, "Author/Old"), "Audiobooks"),
+            ],
+            DateTimeOffset.UtcNow);
+        var ids = Results(fixture).Findings.Take(2).Select(f => f.Id).ToArray();
+
+        var page = await PostAsync(client, "Ignore", ids);
+
+        Assert.Contains("Ignored 2 folders or files; the next checks leave them out.", page);
+        Assert.Equal([(folder, true, "Audiobooks"), (file, false, "Audiobooks")], Ignores(fixture).Select(i => (i.Path, i.IsFolder, i.LibraryName)));
+        Assert.Equal([Path.Combine(LibraryDir, "Author/Old")], Results(fixture).Findings.Select(f => f.Finding.Path));
+        Assert.True(Directory.Exists(folder));
+        Assert.True(File.Exists(file));
+        Assert.Contains("<details id=\"ignored\">", page);
+        Assert.Contains("Ignored (2)", page);
+    }
+
+    [Fact]
+    public async Task IgnoreSelected_WhileACheckRuns_IsRefused()
+    {
+        using var fixture = Fixture();
+        var client = fixture.CreateClient();
+        Results(fixture).Set([new LibraryFinding(LibraryFindingKind.UnknownFolder, MakeFolder("Hand Placed"), "Audiobooks")], DateTimeOffset.UtcNow);
+        var started = new TaskCompletionSource();
+        fixture.JobRegistry.Register(Fetchshelf.Data.Configuration.JobNames.LibraryCheck, async ct =>
+        {
+            started.SetResult();
+            await Task.Delay(Timeout.Infinite, ct);
+        });
+        var run = fixture.JobRegistry.TriggerAsync(Fetchshelf.Data.Configuration.JobNames.LibraryCheck);
+        await started.Task;
+
+        var page = await PostAsync(client, "Ignore", Results(fixture).Findings[0].Id);
+
+        Assert.Contains("The Library check is running, so these are the previous check's findings.", page);
+        Assert.Empty(Ignores(fixture));
+        Assert.Single(Results(fixture).Findings);
+        fixture.JobRegistry.Cancel(Fetchshelf.Data.Configuration.JobNames.LibraryCheck);
+        await run;
+    }
+
+    [Fact]
+    public async Task TheIgnoredList_MarksAPathNoLongerThere_AndStopIgnoringSelectedDeletesTheRows()
+    {
+        using var fixture = Fixture();
+        var client = fixture.CreateClient();
+        var kept = MakeFolder("Hand Placed");
+        var gone = Path.Combine(LibraryDir, "Gone");
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            dbContext.LibraryCheckIgnores.AddRange(
+                new LibraryCheckIgnoreEntity { Path = kept, IsFolder = true, LibraryName = "Audiobooks", IgnoredAt = DateTimeOffset.UtcNow },
+                new LibraryCheckIgnoreEntity { Path = gone, IsFolder = true, LibraryName = "Audiobooks", IgnoredAt = DateTimeOffset.UtcNow });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var page = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/LibraryCheck"));
+        var keptRow = page[page.IndexOf($"Select {kept}\"", StringComparison.Ordinal)..];
+        var goneRow = page[page.IndexOf($"Select {gone}\"", StringComparison.Ordinal)..];
+        var after = await StopIgnoringAsync(client, Ignores(fixture).Select(i => i.Id).ToArray());
+
+        Assert.DoesNotContain("no longer there", keptRow[..keptRow.IndexOf("</tr>", StringComparison.Ordinal)]);
+        Assert.Contains("no longer there", goneRow[..goneRow.IndexOf("</tr>", StringComparison.Ordinal)]);
+        Assert.Contains("Stopped ignoring 2 folders or files; the next check lists them again if still unknown.", after);
+        Assert.Empty(Ignores(fixture));
+        Assert.DoesNotContain("<details id=\"ignored\">", after);
+    }
+
+    [Fact]
+    public async Task TheIgnoredList_FollowsTheLibraryFilter()
+    {
+        using var fixture = TwoLibraries();
+        var client = fixture.CreateClient();
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            dbContext.LibraryCheckIgnores.AddRange(
+                new LibraryCheckIgnoreEntity { Path = "/lib/audio extras", IsFolder = true, LibraryName = "Audiobooks", IgnoredAt = DateTimeOffset.UtcNow },
+                new LibraryCheckIgnoreEntity { Path = "/lib/ebook extras", IsFolder = true, LibraryName = EbookDir, IgnoredAt = DateTimeOffset.UtcNow });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var audio = await client.GetStringAsync("/LibraryCheck?Library=Audiobooks");
+        var all = await client.GetStringAsync("/LibraryCheck");
+
+        Assert.Contains("/lib/audio extras", audio);
+        Assert.DoesNotContain("/lib/ebook extras", audio);
+        Assert.Contains("Ignored (2)", all);
+    }
 }
