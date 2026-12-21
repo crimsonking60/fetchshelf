@@ -170,7 +170,7 @@
                     @if (kind == CatalogFileKind.Ebook && file.Extension.Equals("cbr", StringComparison.OrdinalIgnoreCase))
                     {
                         @* Turned from RAR into a zip as it is downloaded, for comic readers that can't open RAR; the OPDS catalog always sends this. *@
-                        <a class="book-file-cbz" href="@BookEndpoints.CbzHref(book, i)" download title="The same comic as a zip, for readers that can't open CBR">as CBZ</a>
+                        <a class="book-file-cbz" href="@BookEndpoints.CbzHref(book, i)" download title="The same comic as a zip, for readers that can't open CBR">Download as CBZ</a>
                     }
                     @if (kind == CatalogFileKind.Audio && files.Count > 1)
                     {

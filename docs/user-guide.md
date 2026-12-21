@@ -925,8 +925,8 @@ the pages' password when [`password_hash`](configuration.md#logging-in-to-the-we
 otherwise; to keep them from anyone who can reach Fetchshelf, set it. A downloaded file is named like `Title - Author.m4b`, with the part number when
 a book has several.
 
-- **A CBR comic** can also be downloaded as a CBZ, with **as CBZ** beside it, for comic readers that can't open RAR.
-  It is turned into a zip while it downloads, as the [OPDS catalog](#reading-on-an-e-reader-opds) does.
+- **A CBR comic** can also be downloaded as a CBZ, with **Download as CBZ** beside it, for comic readers that can't
+  open RAR. It is turned into a zip while it downloads, as the [OPDS catalog](#reading-on-an-e-reader-opds) does.
 - **An audiobook in several files** can also be downloaded as one zip, `Title - Author.zip`, with the files as
   Fetchshelf placed them, `Disc N` folders included. The zip is built while it downloads, so the browser can't show
   how long is left, and an interrupted download has to start over; for a large book over a slow connection,

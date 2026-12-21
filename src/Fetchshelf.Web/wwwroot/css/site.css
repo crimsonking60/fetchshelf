@@ -1063,7 +1063,7 @@ table.burndown { width: auto; min-width: 20rem; }
 .book-files li { margin-bottom: 0.25rem; overflow-wrap: anywhere; }
 .book-audio-quality .label { color: var(--text-muted); margin-right: 0.5rem; }
 .book-file-quality:not(:empty)::before { content: "· "; }
-.book-file-read { margin-left: 0.4rem; }
+.book-file-read, .book-file-cbz { margin-left: 0.4rem; }
 
 /* The epub and comic readers: the check above, collapsed unless it found more than notes, and the book below. */
 .book-reader-head h2 { margin-bottom: 0.2rem; }
