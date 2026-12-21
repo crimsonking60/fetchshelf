@@ -1065,19 +1065,19 @@ table.burndown { width: auto; min-width: 20rem; }
 .book-file-quality:not(:empty)::before { content: "· "; }
 .book-file-read { margin-left: 0.4rem; }
 
-/* The epub reader: the check above, collapsed unless it found more than notes, and the chapter in a frame. */
-.epub-reader-head h2 { margin-bottom: 0.2rem; }
-.epub-reader-head p { margin-top: 0; overflow-wrap: anywhere; }
-.epub-check { margin: 0.5rem 0 1rem; }
-.epub-check > summary { cursor: pointer; width: fit-content; }
-.epub-check > summary > h3 { display: inline; margin-right: 0.4rem; }
-.epub-check h4 { margin: 0.8rem 0 0.3rem; }
-.epub-summary { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; }
-.epub-summary .label { color: var(--text-muted); margin-right: 0.3rem; }
-.epub-findings { padding-left: 1.2rem; margin: 0; }
-.epub-findings > li { margin-bottom: 0.3rem; overflow-wrap: anywhere; }
-.epub-finding-files { margin: 0.15rem 0 0; padding-left: 1.2rem; font-size: 0.9em; }
-.epub-severity {
+/* The epub and comic readers: the check above, collapsed unless it found more than notes, and the book below. */
+.book-reader-head h2 { margin-bottom: 0.2rem; }
+.book-reader-head p { margin-top: 0; overflow-wrap: anywhere; }
+.book-check { margin: 0.5rem 0 1rem; }
+.book-check > summary { cursor: pointer; width: fit-content; }
+.book-check > summary > h3 { display: inline; margin-right: 0.4rem; }
+.book-check h4 { margin: 0.8rem 0 0.3rem; }
+.book-check-summary { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; }
+.book-check-summary .label { color: var(--text-muted); margin-right: 0.3rem; }
+.book-check-findings { padding-left: 1.2rem; margin: 0; }
+.book-check-findings > li { margin-bottom: 0.3rem; overflow-wrap: anywhere; }
+.book-check-files { margin: 0.15rem 0 0; padding-left: 1.2rem; font-size: 0.9em; }
+.book-check-severity {
     --badge: var(--text-muted);
     display: inline-block; min-width: 4.2rem; text-align: center;
     padding: 0 0.4rem; margin-right: 0.3rem;
@@ -1087,20 +1087,28 @@ table.burndown { width: auto; min-width: 20rem; }
     border: 1px solid color-mix(in srgb, var(--badge) 55%, transparent);
     border-radius: 3px;
 }
-.epub-severity-error { --badge: var(--c-danger); }
-.epub-severity-warning { --badge: var(--c-warn); }
-.epub-severity-note { --badge: var(--c-info); }
-.epub-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin: 0.5rem 0; }
-.epub-nav select { max-width: min(30rem, 70vw); }
-.epub-nav a[data-epub-step] {
+.book-check-severity-error { --badge: var(--c-danger); }
+.book-check-severity-warning { --badge: var(--c-warn); }
+.book-check-severity-note { --badge: var(--c-info); }
+.book-reader-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin: 0.5rem 0; }
+.book-reader-nav select { max-width: min(30rem, 70vw); }
+.book-reader-nav a.book-reader-step {
     padding: 0.2rem 0.7rem; border: 1px solid var(--border-strong); border-radius: 4px; text-decoration: none;
 }
-.epub-nav a[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+.book-reader-nav a[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 /* Most epub stylesheets assume a white page, so the chapter keeps one in dark mode too. */
 .epub-chapter {
     display: block; width: 100%; height: calc(100vh - 10rem); min-height: 24rem;
     border: 1px solid var(--border-strong); background: #fff; color-scheme: light;
 }
+
+/* The comic reader's page: fitted to the width or the height of the window, or at its own size, scrolling then. */
+.comic-hint { margin: 0 0 0.4rem; }
+.comic-page { overflow: auto; text-align: center; border: 1px solid var(--border-strong); background: var(--surface); }
+.comic-page img { display: block; margin: 0 auto; cursor: pointer; }
+.comic-page.fit-width img { width: 100%; height: auto; }
+.comic-page.fit-height img { height: calc(100vh - 12rem); min-height: 20rem; width: auto; max-width: 100%; object-fit: contain; }
+.comic-page.fit-original img { max-width: none; }
 
 /* The login page: a narrow form on its own, as the menus aren't shown before logging in. */
 .login { max-width: 26rem; margin: 2rem auto; }

@@ -13,7 +13,7 @@
 }
 
 <p><a id="back-to-book" asp-page="/Books/Detail" asp-route-id="@book.Id">Back to the book</a></p>
-<div class="epub-reader-head">
+<div class="book-reader-head">
     <h2 id="book-title">@book.Title</h2>
     <p class="muted">
         @if (book.Authors.Count > 0)
@@ -25,57 +25,14 @@
     </p>
 </div>
 
-<details id="epub-check" class="epub-check" open="@Model.CheckOpen">
-    <summary><h3>Check</h3> <span class="muted">@Model.FindingsSummary()@(report.Chapters > 0 ? $"; {report.Chapters} chapters, {report.Images} images, {EpubInspector.SizeText(report.Size)} unpacked" : "")</span></summary>
-    @if (report.Summary.Count > 0)
-    {
-        <p id="epub-summary" class="epub-summary">
-            @foreach (var (label, value) in report.Summary)
-            {
-                <span><span class="label">@label</span> @value</span>
-            }
-        </p>
-    }
-    @foreach (var area in new[] { EpubArea.Structure, EpubArea.Metadata, EpubArea.Content })
-    {
-        var findings = report.Findings.Where(f => f.Area == area).ToList();
-        <h4>@area</h4>
-        @if (findings.Count == 0)
-        {
-            <p class="muted">Nothing found.</p>
-        }
-        else
-        {
-            <ul class="epub-findings" id="epub-findings-@area.ToString().ToLowerInvariant()">
-                @foreach (var finding in findings)
-                {
-                    var name = Fetchshelf.Web.Pages.Books.ReadModel.SeverityName(finding.Severity);
-                    <li class="epub-finding-@name.ToLowerInvariant()">
-                        <span class="epub-severity epub-severity-@name.ToLowerInvariant()">@name</span>
-                        @finding.Text
-                        @if (finding.Files.Count > 0)
-                        {
-                            <ul class="epub-finding-files">
-                                @foreach (var file in finding.Files)
-                                {
-                                    <li><code>@file</code></li>
-                                }
-                            </ul>
-                        }
-                    </li>
-                }
-            </ul>
-        }
-    }
-    <p class="muted">Scripts in the book never run here, and nothing it names on the internet is loaded.</p>
-</details>
+<partial name="_BookCheckPartial" model="Model.Check" />
 
 @if (report.Readable)
 {
     var current = Model.Chapter;
     @* Without scripts the dropdown and buttons are a form and links; epub-reader.js swaps the chapter in place. *@
-    <form id="epub-nav" class="epub-nav" method="get" data-epub-reader data-chapters="@System.Text.Json.JsonSerializer.Serialize(hrefs)">
-        <a id="epub-previous" class="button-link" href="@(current > 1 ? ChapterLink(current - 1) : null)" data-epub-step="-1" aria-disabled="@(current <= 1 ? "true" : null)">Previous</a>
+    <form id="epub-nav" class="book-reader-nav" method="get" data-epub-reader data-chapters="@System.Text.Json.JsonSerializer.Serialize(hrefs)">
+        <a id="epub-previous" class="button-link book-reader-step" href="@(current > 1 ? ChapterLink(current - 1) : null)" data-epub-step="-1" aria-disabled="@(current <= 1 ? "true" : null)">Previous</a>
         <label>Chapter
             <select id="epub-chapter-choice" name="chapter">
                 @for (var i = 0; i < chapters.Count; i++)
@@ -85,7 +42,7 @@
             </select>
         </label>
         <button type="submit" data-epub-go>Go</button>
-        <a id="epub-next" class="button-link" href="@(current < chapters.Count ? ChapterLink(current + 1) : null)" data-epub-step="1" aria-disabled="@(current >= chapters.Count ? "true" : null)">Next</a>
+        <a id="epub-next" class="button-link book-reader-step" href="@(current < chapters.Count ? ChapterLink(current + 1) : null)" data-epub-step="1" aria-disabled="@(current >= chapters.Count ? "true" : null)">Next</a>
         <span class="muted">The arrow keys move between chapters.</span>
     </form>
     @* No scripts or forms run in the chapter, and it can't navigate this page: the sandbox and the content's own policy

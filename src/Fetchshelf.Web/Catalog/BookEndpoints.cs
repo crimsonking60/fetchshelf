@@ -61,6 +61,7 @@ public static class BookEndpoints
                 ? BookFiles.ServeComicAsCbz(book, index, loggers.CreateLogger(typeof(BookEndpoints)))
                 : Results.NotFound());
         books.MapEpubContent();
+        books.MapComicPages();
     }
 
     private static async Task<IResult> ServeAsync(

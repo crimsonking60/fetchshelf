@@ -11,14 +11,14 @@ public class EpubInspectorTests
     private static EpubReport Inspect(TestEpub epub, EpubBookFacts? book = null, long entryLimit = EpubInspector.DefaultEntryScanLimit, long totalLimit = EpubInspector.DefaultTotalScanLimit) =>
         EpubInspector.Inspect(epub.Zip(), book ?? Lantern, entryLimit, totalLimit);
 
-    private static EpubFinding Finding(EpubReport report, EpubSeverity severity, string text) =>
+    private static BookCheckFinding Finding(EpubReport report, BookCheckSeverity severity, string text) =>
         Assert.Single(report.Findings, f => f.Severity == severity && f.Text.Contains(text, StringComparison.Ordinal));
 
     private static void NoFinding(EpubReport report, string text) =>
         Assert.DoesNotContain(report.Findings, f => f.Text.Contains(text, StringComparison.Ordinal));
 
     private static void OnlyNotes(EpubReport report) =>
-        Assert.All(report.Findings, f => Assert.True(f.Severity == EpubSeverity.Note, $"{f.Severity}: {f.Text}"));
+        Assert.All(report.Findings, f => Assert.True(f.Severity == BookCheckSeverity.Note, $"{f.Severity}: {f.Text}"));
 
     private static TestEpub WithChapter(string body) => TestEpub.Clean3().Set("OEBPS/text/ch1.xhtml", TestEpub.Chapter(body));
 
@@ -31,7 +31,7 @@ public class EpubInspectorTests
         Assert.True(report.Readable);
         Assert.Equal(2, report.Chapters);
         Assert.Equal(1, report.Images);
-        Finding(report, EpubSeverity.Note, "EPUB 3.0");
+        Finding(report, BookCheckSeverity.Note, "EPUB 3.0");
         Assert.Contains(("Publisher", "Dusk Press"), report.Summary);
     }
 
@@ -41,7 +41,7 @@ public class EpubInspectorTests
         var report = Inspect(TestEpub.Clean2());
 
         OnlyNotes(report);
-        Finding(report, EpubSeverity.Note, "EPUB 2.0");
+        Finding(report, BookCheckSeverity.Note, "EPUB 2.0");
         NoFinding(report, "cover");
         NoFinding(report, "language");
     }
@@ -51,42 +51,42 @@ public class EpubInspectorTests
     {
         var report = EpubInspector.Inspect(new MemoryStream(Encoding.UTF8.GetBytes("not a zip at all")), Lantern);
 
-        Finding(report, EpubSeverity.Error, "isn't a zip");
+        Finding(report, BookCheckSeverity.Error, "isn't a zip");
         Assert.False(report.Readable);
     }
 
     [Fact]
     public void NoContainer_IsAnError() =>
-        Finding(Inspect(TestEpub.Clean3().Remove("META-INF/container.xml")), EpubSeverity.Error, "no META-INF/container.xml");
+        Finding(Inspect(TestEpub.Clean3().Remove("META-INF/container.xml")), BookCheckSeverity.Error, "no META-INF/container.xml");
 
     [Fact]
     public void MissingPackage_IsAnError() =>
-        Finding(Inspect(TestEpub.Clean3().Remove("OEBPS/content.opf")), EpubSeverity.Error, "isn't in the zip");
+        Finding(Inspect(TestEpub.Clean3().Remove("OEBPS/content.opf")), BookCheckSeverity.Error, "isn't in the zip");
 
     [Fact]
     public void PackageNotWellFormed_IsAnError() =>
-        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", "</manifest>", "")), EpubSeverity.Error, "isn't well-formed XML");
+        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", "</manifest>", "")), BookCheckSeverity.Error, "isn't well-formed XML");
 
     [Fact]
     public void EmptySpine_IsAnError_AndNotReadable()
     {
         var report = Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", """<itemref idref="ch1"/>""", "").Replace("OEBPS/content.opf", """<itemref idref="ch2"/>""", ""));
 
-        Finding(report, EpubSeverity.Error, "spine) is empty");
+        Finding(report, BookCheckSeverity.Error, "spine) is empty");
         Assert.False(report.Readable);
     }
 
     [Fact]
     public void SpineItemMissingFromTheManifest_IsAnError() =>
-        Assert.Equal(["gone"], Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", """<itemref idref="ch2"/>""", """<itemref idref="ch2"/><itemref idref="gone"/>""")), EpubSeverity.Error, "manifest doesn't have").Files);
+        Assert.Equal(["gone"], Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", """<itemref idref="ch2"/>""", """<itemref idref="ch2"/><itemref idref="gone"/>""")), BookCheckSeverity.Error, "manifest doesn't have").Files);
 
     [Fact]
     public void MissingManifestFiles_AnErrorForChapters_AWarningForOthers()
     {
         var report = Inspect(TestEpub.Clean3().Remove("OEBPS/text/ch 2.xhtml").Remove("OEBPS/styles/book.css"));
 
-        Assert.Equal(["OEBPS/text/ch 2.xhtml"], Finding(report, EpubSeverity.Error, "Chapters the package lists").Files);
-        Assert.Equal(["OEBPS/styles/book.css"], Finding(report, EpubSeverity.Warning, "Files the package lists").Files);
+        Assert.Equal(["OEBPS/text/ch 2.xhtml"], Finding(report, BookCheckSeverity.Error, "Chapters the package lists").Files);
+        Assert.Equal(["OEBPS/styles/book.css"], Finding(report, BookCheckSeverity.Warning, "Files the package lists").Files);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class EpubInspectorTests
     {
         var report = Inspect(WithChapter("<p>Open<br></p>"));
 
-        var finding = Finding(report, EpubSeverity.Warning, "aren't well-formed XHTML");
+        var finding = Finding(report, BookCheckSeverity.Warning, "aren't well-formed XHTML");
         Assert.StartsWith("OEBPS/text/ch1.xhtml (line ", Assert.Single(finding.Files), StringComparison.Ordinal);
     }
 
@@ -121,7 +121,7 @@ public class EpubInspectorTests
             </encryption>
             """).Set("META-INF/rights.xml", "<rights/>"));
 
-        Finding(report, EpubSeverity.Error, "DRM-protected: the text can't be read");
+        Finding(report, BookCheckSeverity.Error, "DRM-protected: the text can't be read");
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public class EpubInspectorTests
             </encryption>
             """));
 
-        Finding(report, EpubSeverity.Note, "fonts are obfuscated");
+        Finding(report, BookCheckSeverity.Note, "fonts are obfuscated");
         NoFinding(report, "DRM");
     }
 
@@ -143,36 +143,36 @@ public class EpubInspectorTests
     {
         var report = Inspect(TestEpub.Clean3().Set("mimetype", Encoding.UTF8.GetBytes(new string(' ', 200) + "application/epub+zip")).MoveToEnd("mimetype"));
 
-        var finding = Finding(report, EpubSeverity.Warning, "The mimetype file");
+        var finding = Finding(report, BookCheckSeverity.Warning, "The mimetype file");
         Assert.Contains("isn't the zip's first file", finding.Text, StringComparison.Ordinal);
         Assert.Contains("is compressed", finding.Text, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Mimetype_Missing_IsAWarning() =>
-        Finding(Inspect(TestEpub.Clean3().Remove("mimetype")), EpubSeverity.Warning, "no mimetype file");
+        Finding(Inspect(TestEpub.Clean3().Remove("mimetype")), BookCheckSeverity.Warning, "no mimetype file");
 
     [Fact]
     public void NoTableOfContents_IsAWarning() =>
-        Finding(Inspect(TestEpub.Clean3().Remove("OEBPS/nav.xhtml").Replace("OEBPS/content.opf", " properties=\"nav\"", "")), EpubSeverity.Warning, "no table of contents");
+        Finding(Inspect(TestEpub.Clean3().Remove("OEBPS/nav.xhtml").Replace("OEBPS/content.opf", " properties=\"nav\"", "")), BookCheckSeverity.Warning, "no table of contents");
 
     [Fact]
     public void TableOfContentsPointingAtMissingFiles_IsAWarning() =>
         Assert.Equal(
             ["OEBPS/text/gone.xhtml"],
-            Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/nav.xhtml", "text/ch1.xhtml", "text/gone.xhtml")), EpubSeverity.Warning, "table of contents points at").Files);
+            Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/nav.xhtml", "text/ch1.xhtml", "text/gone.xhtml")), BookCheckSeverity.Warning, "table of contents points at").Files);
 
     [Fact]
     public void FilesTheManifestDoesNotList_AreANote() =>
         Assert.Equal(
             ["OEBPS/notes.txt"],
-            Finding(Inspect(TestEpub.Clean3().Set("OEBPS/notes.txt", "x")), EpubSeverity.Note, "isn't listed in the package").Files);
+            Finding(Inspect(TestEpub.Clean3().Set("OEBPS/notes.txt", "x")), BookCheckSeverity.Note, "isn't listed in the package").Files);
 
     [Fact]
     public void FixedLayout_IsNoted() =>
         Finding(
             Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", "</metadata>", """<meta property="rendition:layout">pre-paginated</meta></metadata>""")),
-            EpubSeverity.Note, "fixed layout");
+            BookCheckSeverity.Note, "fixed layout");
 
     [Theory]
     [InlineData("<dc:title>Lantern</dc:title>", "<dc:title>Unknown</dc:title>", "title is a placeholder")]
@@ -181,15 +181,15 @@ public class EpubInspectorTests
     [InlineData("<dc:creator>Ada Quill</dc:creator>", "<dc:creator>Unknown Author</dc:creator>", "author is a placeholder")]
     [InlineData("<dc:creator>Ada Quill</dc:creator>", "", "names no author")]
     public void Metadata_MissingOrPlaceholder_IsAWarning(string old, string replacement, string text) =>
-        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", old, replacement)), EpubSeverity.Warning, text);
+        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", old, replacement)), BookCheckSeverity.Warning, text);
 
     [Fact]
     public void TitleAndAuthorUnlikeTheBooks_AreNotes_ShowingBoth()
     {
         var report = Inspect(TestEpub.Clean3(), new EpubBookFacts("Saga", ["Tide Songs"], Language.English));
 
-        Assert.Equal("The epub's title is \"Lantern\"; the book's is \"Saga\".", Finding(report, EpubSeverity.Note, "title is").Text);
-        Finding(report, EpubSeverity.Note, "the book's are \"Tide Songs\"");
+        Assert.Equal("The epub's title is \"Lantern\"; the book's is \"Saga\".", Finding(report, BookCheckSeverity.Note, "title is").Text);
+        Finding(report, BookCheckSeverity.Note, "the book's are \"Tide Songs\"");
     }
 
     [Fact]
@@ -206,8 +206,8 @@ public class EpubInspectorTests
     [Fact]
     public void Language_MissingOrUnlikeTheBooks_IsANote()
     {
-        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", "<dc:language>en</dc:language>", "")), EpubSeverity.Note, "gives no language");
-        Finding(Inspect(TestEpub.Clean3(), Lantern with { Language = Language.German }), EpubSeverity.Note, "language is \"en\"");
+        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", "<dc:language>en</dc:language>", "")), BookCheckSeverity.Note, "gives no language");
+        Finding(Inspect(TestEpub.Clean3(), Lantern with { Language = Language.German }), BookCheckSeverity.Note, "language is \"en\"");
     }
 
     [Theory]
@@ -223,17 +223,17 @@ public class EpubInspectorTests
 
     [Fact]
     public void IsbnFailingItsChecksum_IsANote() =>
-        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", "9780441013593", "9780441013594")), EpubSeverity.Note, "ISBN fails its checksum");
+        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", "9780441013593", "9780441013594")), BookCheckSeverity.Note, "ISBN fails its checksum");
 
     [Fact]
     public void NoIdentifier_IsANote() =>
-        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", """<dc:identifier id="id">urn:isbn:9780441013593</dc:identifier>""", "")), EpubSeverity.Note, "has no identifier");
+        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", """<dc:identifier id="id">urn:isbn:9780441013593</dc:identifier>""", "")), BookCheckSeverity.Note, "has no identifier");
 
     [Fact]
     public void NoCover_AndADeclaredCoverMissing_AreNotes()
     {
-        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", " properties=\"cover-image\"", "")), EpubSeverity.Note, "declares no cover");
-        Finding(Inspect(TestEpub.Clean3().Remove("OEBPS/images/cover.jpg")), EpubSeverity.Note, "isn't in the zip.");
+        Finding(Inspect(TestEpub.Clean3().Replace("OEBPS/content.opf", " properties=\"cover-image\"", "")), BookCheckSeverity.Note, "declares no cover");
+        Finding(Inspect(TestEpub.Clean3().Remove("OEBPS/images/cover.jpg")), BookCheckSeverity.Note, "isn't in the zip.");
     }
 
     [Theory]
@@ -241,13 +241,13 @@ public class EpubInspectorTests
     [InlineData("""<p onclick="alert(1)">Hi</p>""")]
     [InlineData("""<p><a href="javascript:alert(1)">Hi</a></p>""")]
     public void Scripts_InChapters_AreAWarning(string body) =>
-        Assert.Equal(["OEBPS/text/ch1.xhtml"], Finding(Inspect(WithChapter(body)), EpubSeverity.Warning, "Scripts").Files);
+        Assert.Equal(["OEBPS/text/ch1.xhtml"], Finding(Inspect(WithChapter(body)), BookCheckSeverity.Warning, "Scripts").Files);
 
     [Fact]
     public void Script_InAnSvg_IsAWarning() =>
         Assert.Equal(
             ["OEBPS/images/map.svg"],
-            Finding(Inspect(TestEpub.Clean3().Set("OEBPS/images/map.svg", """<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>""")), EpubSeverity.Warning, "Scripts").Files);
+            Finding(Inspect(TestEpub.Clean3().Set("OEBPS/images/map.svg", """<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>""")), BookCheckSeverity.Warning, "Scripts").Files);
 
     [Fact]
     public void JavaScriptFiles_AndScriptedItems_AreWarnings()
@@ -256,8 +256,8 @@ public class EpubInspectorTests
             .Set("OEBPS/js/app.js", "alert(1)")
             .Replace("OEBPS/content.opf", """<item id="ch1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/>""", """<item id="ch1" href="text/ch1.xhtml" media-type="application/xhtml+xml" properties="scripted"/>"""));
 
-        Assert.Equal(["OEBPS/js/app.js"], Finding(report, EpubSeverity.Warning, "JavaScript files").Files);
-        Assert.Equal(["OEBPS/text/ch1.xhtml"], Finding(report, EpubSeverity.Warning, "as scripted").Files);
+        Assert.Equal(["OEBPS/js/app.js"], Finding(report, BookCheckSeverity.Warning, "JavaScript files").Files);
+        Assert.Equal(["OEBPS/text/ch1.xhtml"], Finding(report, BookCheckSeverity.Warning, "as scripted").Files);
     }
 
     [Theory]
@@ -265,14 +265,14 @@ public class EpubInspectorTests
     [InlineData("""<p><img src="//tracker.example/pixel.gif" alt=""/></p>""")]
     [InlineData("""<link rel="stylesheet" href="http://example.org/book.css"/>""")]
     public void RemoteResources_InChapters_AreAWarning(string body) =>
-        Assert.Equal(["OEBPS/text/ch1.xhtml"], Finding(Inspect(WithChapter(body)), EpubSeverity.Warning, "Remote resources").Files);
+        Assert.Equal(["OEBPS/text/ch1.xhtml"], Finding(Inspect(WithChapter(body)), BookCheckSeverity.Warning, "Remote resources").Files);
 
     [Theory]
     [InlineData("h1 { background: url(\"https://example.org/a.png\"); }")]
     [InlineData("@import url(https://fonts.example/f.css);")]
     [InlineData("@import \"//fonts.example/f.css\";")]
     public void RemoteResources_InCss_AreAWarning(string css) =>
-        Assert.Equal(["OEBPS/styles/book.css"], Finding(Inspect(TestEpub.Clean3().Set("OEBPS/styles/book.css", css)), EpubSeverity.Warning, "Remote resources").Files);
+        Assert.Equal(["OEBPS/styles/book.css"], Finding(Inspect(TestEpub.Clean3().Set("OEBPS/styles/book.css", css)), BookCheckSeverity.Warning, "Remote resources").Files);
 
     [Fact]
     public void LinksToWebsites_AreNotRemoteResources() =>
@@ -283,34 +283,34 @@ public class EpubInspectorTests
     [InlineData("""<form action="x"><input name="a"/></form>""")]
     [InlineData("""<object data="a.swf"></object>""")]
     public void EmbeddedContent_IsAWarning(string body) =>
-        Finding(Inspect(WithChapter(body)), EpubSeverity.Warning, "Embedded content");
+        Finding(Inspect(WithChapter(body)), BookCheckSeverity.Warning, "Embedded content");
 
     [Fact]
     public void MetaRefresh_IsAWarning() =>
         Finding(
             Inspect(TestEpub.Clean3().Replace("OEBPS/text/ch1.xhtml", "<head>", """<head><meta http-equiv="refresh" content="0; url=x.xhtml"/>""")),
-            EpubSeverity.Warning, "Embedded content");
+            BookCheckSeverity.Warning, "Embedded content");
 
     [Fact]
     public void ProgramsAndArchives_AreAWarning() =>
         Assert.Equal(
             ["OEBPS/setup.exe", "OEBPS/more.zip"],
-            Finding(Inspect(TestEpub.Clean3().Set("OEBPS/setup.exe", "MZ").Set("OEBPS/more.zip", "PK")), EpubSeverity.Warning, "Programs or archives").Files);
+            Finding(Inspect(TestEpub.Clean3().Set("OEBPS/setup.exe", "MZ").Set("OEBPS/more.zip", "PK")), BookCheckSeverity.Warning, "Programs or archives").Files);
 
     [Fact]
     public void UnsafeEntryNames_AreAWarning() =>
-        Assert.Equal(["../evil.xhtml"], Finding(Inspect(TestEpub.Clean3().Set("../evil.xhtml", "x")), EpubSeverity.Warning, "Unsafe file names").Files);
+        Assert.Equal(["../evil.xhtml"], Finding(Inspect(TestEpub.Clean3().Set("../evil.xhtml", "x")), BookCheckSeverity.Warning, "Unsafe file names").Files);
 
     [Fact]
     public void HighlyCompressedEntry_IsAWarning() =>
-        Finding(Inspect(TestEpub.Clean3().Set("OEBPS/padding.txt", new string('a', 3 * 1024 * 1024))), EpubSeverity.Warning, "compressed over 100 to 1");
+        Finding(Inspect(TestEpub.Clean3().Set("OEBPS/padding.txt", new string('a', 3 * 1024 * 1024))), BookCheckSeverity.Warning, "compressed over 100 to 1");
 
     [Fact]
     public void ScanCap_IsReported()
     {
         var report = Inspect(WithChapter($"<p>{new string('x', 4096)}</p><script>alert(1)</script>"), entryLimit: 1024, totalLimit: 1500);
 
-        var finding = Finding(report, EpubSeverity.Note, "Not everything was checked");
+        var finding = Finding(report, BookCheckSeverity.Note, "Not everything was checked");
         Assert.Contains("only the first 1 KB of", finding.Text, StringComparison.Ordinal);
         Assert.Contains("unchecked", finding.Text, StringComparison.Ordinal);
         NoFinding(report, "Scripts");
@@ -322,6 +322,6 @@ public class EpubInspectorTests
         var report = Inspect(TestEpub.Clean3().Remove("OEBPS/text/ch 2.xhtml").Set("OEBPS/js/a.js", "x"));
 
         Assert.Equal(report.Findings.OrderBy(f => f.Severity).Select(f => f.Text), report.Findings.Select(f => f.Text));
-        Assert.Equal(EpubSeverity.Error, report.Worst);
+        Assert.Equal(BookCheckSeverity.Error, report.Worst);
     }
 }

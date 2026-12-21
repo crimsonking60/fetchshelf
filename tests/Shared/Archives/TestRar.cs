@@ -10,7 +10,14 @@ internal static class TestRar
     /// archive header, a header and the data for each file, and the end block. Each header's check is the low half of
     /// the CRC-32 of the rest of it.
     /// </summary>
-    public static string Write(string folder, string fileName, params (string Name, byte[] Bytes)[] entries)
+    public static string Write(string folder, string fileName, params (string Name, byte[] Bytes)[] entries) =>
+        Write(folder, fileName, solid: false, entries);
+
+    /// <summary>
+    /// As <see cref="Write(string, string, (string, byte[])[])"/>; with <paramref name="solid"/> the archive is marked
+    /// solid, and each file after the first as continuing the one before, so it is read front to back.
+    /// </summary>
+    public static string Write(string folder, string fileName, bool solid, params (string Name, byte[] Bytes)[] entries)
     {
         static byte[] Block(byte type, ushort flags, byte[] body)
         {
@@ -19,7 +26,8 @@ internal static class TestRar
         }
 
         var file = new List<byte>("Rar!\x1a\x07\x00"u8.ToArray());
-        file.AddRange(Block(0x73, 0, new byte[6]));
+        file.AddRange(Block(0x73, solid ? (ushort)0x0008 : (ushort)0, new byte[6]));
+        var first = true;
         foreach (var (name, bytes) in entries)
         {
             var nameBytes = Encoding.UTF8.GetBytes(name);
@@ -29,7 +37,8 @@ internal static class TestRar
                 .. BitConverter.GetBytes(Crc32(bytes)), .. BitConverter.GetBytes(0x5A210000u),
                 29, 0x30, .. BitConverter.GetBytes((ushort)nameBytes.Length), .. BitConverter.GetBytes(0x20u), .. nameBytes,
             ];
-            file.AddRange(Block(0x74, 0x8000, header));
+            file.AddRange(Block(0x74, (ushort)(0x8000 | (solid && !first ? 0x0010 : 0)), header));
+            first = false;
             file.AddRange(bytes);
         }
 
