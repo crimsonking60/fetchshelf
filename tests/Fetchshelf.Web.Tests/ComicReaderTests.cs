@@ -82,6 +82,14 @@ public sealed class ComicReaderTests : IDisposable
         var detail = await fixture.CreateClient().GetStringAsync("/books/nightfall");
 
         Assert.Contains("href=\"/books/nightfall/ebook/0/comic\"", detail);
+        // Beside Read, the CBZ download says what it does, so the two don't read as one "Read as CBZ".
+        Assert.Equal(extension == "cbr", detail.Contains(">Download as CBZ</a>", StringComparison.Ordinal));
+        Assert.DoesNotContain(">as CBZ</a>", detail);
+        // The downloads come first, then Read.
+        if (extension == "cbr")
+        {
+            Assert.True(detail.IndexOf(">Download as CBZ</a>", StringComparison.Ordinal) < detail.IndexOf("/ebook/0/comic", StringComparison.Ordinal));
+        }
     }
 
     [Fact]
