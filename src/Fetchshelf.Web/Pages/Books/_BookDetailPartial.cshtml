@@ -162,6 +162,11 @@
                         @* The book a chapter at a time, under a check of the file: for spot checks, not long reading. *@
                         <a class="book-file-read" href="@BookEndpoints.ReadHref(book, i)" title="Read the epub here, with a check of the file">Read</a>
                     }
+                    @if (kind == CatalogFileKind.Ebook && BookFiles.IsComic(file.Extension))
+                    {
+                        @* The comic a page at a time, under a check of the file: for spot checks, not long reading. *@
+                        <a class="book-file-read" href="@ComicPages.ReadHref(book, i)" title="Read the comic here, with a check of the file">Read</a>
+                    }
                     @if (kind == CatalogFileKind.Ebook && file.Extension.Equals("cbr", StringComparison.OrdinalIgnoreCase))
                     {
                         @* Turned from RAR into a zip as it is downloaded, for comic readers that can't open RAR; the OPDS catalog always sends this. *@

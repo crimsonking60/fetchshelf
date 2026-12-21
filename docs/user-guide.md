@@ -943,15 +943,17 @@ a book has several.
   mono or stereo, and the length. A book in several files shows each file's on its line as well. MP3, M4B and M4A
   (AAC, ALAC), FLAC, Opus and Vorbis are read; a file that can't be read, such as a damaged one, is left out and
   counted.
-- **An epub** has **Read** beside its download, which opens it on a page of its own a chapter at a time, under a
-  check of the file: see [Reading and checking an epub](#reading-and-checking-an-epub).
+- **An epub or a comic** (CBZ or CBR) has **Read** beside its download, which opens it on a page of its own a chapter
+  or a page at a time, under a check of the file: see
+  [Reading and checking an epub or a comic](#reading-and-checking-an-epub-or-a-comic).
 
-### Reading and checking an epub
+### Reading and checking an epub or a comic
 
 **Read**, beside an epub in a book's details, opens a page that shows the book one chapter at a time, to see whether a
 file is good without downloading it: whether it opens, whether the text and pictures are there, and whether it is
 DRM-locked. It is meant for spot checks, not for reading a book through: there are no pages, no saved position and no
-bookmarks. Audiobookshelf and [OPDS readers](#reading-on-an-e-reader-opds) cover those. Other formats have no
+bookmarks. Audiobookshelf and [OPDS readers](#reading-on-an-e-reader-opds) cover those. A comic (CBZ or CBR) has
+**Read** too, which shows it a page at a time (see [The comic reader](#the-comic-reader)). Other formats have no
 **Read**: a PDF opens in the browser through its download link already.
 
 - **Moving around.** The **Chapter** dropdown lists the book's reading order, named by its table of contents (or by
@@ -983,6 +985,37 @@ unusual), and stays closed when it has only **Notes** (worth knowing). It looks 
   read up to 10 MB each and 200 MB in all; the check says so when it stopped there.
 
 The check only reports: Fetchshelf never changes a book's file.
+
+#### The comic reader
+
+**Read**, beside a CBZ or CBR file, shows the comic one page at a time, with the same kind of check above it. A comic
+is read by what the file is, not by its extension: a `.cbr` that is really a zip opens as well.
+
+- **Moving around.** The **Page** dropdown lists the pages with their file names, in natural order (`page2` before
+  `page10`, case ignored, each folder's pages together). **Previous**, **Next**, the left and right arrow keys, and a
+  click on the left or right half of the page move a page at a time. The page is in the address (`?p=12`), so it can
+  be linked to and reloaded. The next page is loaded ahead.
+- **Fit** shows the page to the window's width, to its height, or at its own size; the browser remembers the choice.
+- **Right to left.** When the comic's `ComicInfo.xml` says it reads right to left (`<Manga>YesAndRightToLeft</Manga>`),
+  the left side, the left arrow key and the button on the left go forward, and a line under the controls says so.
+- **Safe to open.** Only the pages' images are shown, and a page is shown only when its first bytes are a JPEG, PNG,
+  GIF, WebP or AVIF image, so nothing in a comic can run in the browser. A page over 50 MB isn't shown.
+
+Its check looks at four areas:
+
+- **Structure**: whether the file is a zip or a RAR archive at all, an encrypted comic, one part of a multi-volume RAR
+  set, no images, pages that can't be read, a file named as the other kind (a `.cbr` that is a zip, which readers that
+  go by the extension may refuse), a solid RAR archive (pages further in take longer to show), pages in more than one
+  folder, and the sizes.
+- **Pages**: each page's first bytes are read (up to 2,000 pages or 2 GB) for its type and size: a page that isn't the
+  image its name says, gaps in the numbering when every page name ends in a number (a spread named like `004-005`
+  counts for both), names that readers sorting plainly would put out of order (`1, 10, 2`), double-page spreads, pages
+  much smaller than the rest such as stray thumbnails, and very large pages, slow on an e-reader.
+- **Metadata**: a missing `ComicInfo.xml` (a note), one that isn't well-formed, a page count unlike the pages found, and
+  a title or series, writer or number unlike the book's. The series and number, title, writer, volume, year,
+  publisher and manga show as they are.
+- **Content**: programs and archives inside the comic, unsafe file names, files very large or compressed as a zip
+  bomb is, and other files besides the pages and `ComicInfo.xml`, such as text files, `Thumbs.db` and `__MACOSX`.
 
 ### The gallery and the list
 

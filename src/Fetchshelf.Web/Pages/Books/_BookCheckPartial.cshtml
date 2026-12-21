@@ -1,0 +1,50 @@
+@model Fetchshelf.Web.Pages.Books.BookCheckViewModel
+@using Fetchshelf.Core.Metadata
+@* A book file's check, above the epub or comic reader: collapsed unless it found more than notes. *@
+<details id="book-check" class="book-check" open="@Model.Open">
+    <summary><h3>Check</h3> <span class="muted">@Model.Headline</span></summary>
+    @if (Model.Summary.Count > 0)
+    {
+        <p id="book-check-summary" class="book-check-summary">
+            @foreach (var (label, value) in Model.Summary)
+            {
+                <span><span class="label">@label</span> @value</span>
+            }
+        </p>
+    }
+    @foreach (var area in Model.Areas)
+    {
+        var findings = Model.Findings.Where(f => f.Area == area).ToList();
+        <h4>@area</h4>
+        @if (findings.Count == 0)
+        {
+            <p class="muted">Nothing found.</p>
+        }
+        else
+        {
+            <ul class="book-check-findings" id="book-check-findings-@area.ToString().ToLowerInvariant()">
+                @foreach (var finding in findings)
+                {
+                    var name = BookCheckRules.SeverityName(finding.Severity);
+                    <li class="book-check-finding-@name.ToLowerInvariant()">
+                        <span class="book-check-severity book-check-severity-@name.ToLowerInvariant()">@name</span>
+                        @finding.Text
+                        @if (finding.Files.Count > 0)
+                        {
+                            <ul class="book-check-files">
+                                @foreach (var file in finding.Files)
+                                {
+                                    <li><code>@file</code></li>
+                                }
+                            </ul>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    }
+    @if (Model.Footnote is not null)
+    {
+        <p class="muted">@Model.Footnote</p>
+    }
+</details>

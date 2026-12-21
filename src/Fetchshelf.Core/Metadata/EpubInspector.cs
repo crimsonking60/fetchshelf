@@ -7,43 +7,13 @@ using System.Xml.Linq;
 
 namespace Fetchshelf.Core.Metadata;
 
-/// <summary>How much a finding of the epub check matters.</summary>
-public enum EpubSeverity
-{
-    /// <summary>The book won't read properly.</summary>
-    Error,
-
-    /// <summary>It may not read properly, or something is unusual.</summary>
-    Warning,
-
-    /// <summary>Worth knowing.</summary>
-    Note,
-}
-
-/// <summary>What part of the epub a finding is about.</summary>
-public enum EpubArea
-{
-    Structure,
-    Metadata,
-    Content,
-}
-
-/// <summary>One finding of the epub check, with the files it is about (perhaps only the first few of them).</summary>
-public sealed record EpubFinding(EpubSeverity Severity, EpubArea Area, string Text, IReadOnlyList<string> Files)
-{
-    public EpubFinding(EpubSeverity severity, EpubArea area, string text)
-        : this(severity, area, text, [])
-    {
-    }
-}
-
 /// <summary>The book as Fetchshelf knows it, which the epub's own metadata is compared with.</summary>
 public sealed record EpubBookFacts(string Title, IReadOnlyList<string> Authors, Language Language);
 
 /// <summary>What the epub check found, and the package the reader shows when it could be read.</summary>
 /// <param name="Summary">Details shown as they are, such as the publisher, not findings.</param>
 public sealed record EpubReport(
-    IReadOnlyList<EpubFinding> Findings,
+    IReadOnlyList<BookCheckFinding> Findings,
     EpubPackage? Package,
     IReadOnlyList<(string Label, string Value)> Summary,
     int Chapters,
@@ -51,7 +21,7 @@ public sealed record EpubReport(
     long Size)
 {
     /// <summary>The most serious finding's severity; null when there are none.</summary>
-    public EpubSeverity? Worst => Findings.Count == 0 ? null : Findings.Min(f => f.Severity);
+    public BookCheckSeverity? Worst => Findings.Count == 0 ? null : Findings.Min(f => f.Severity);
 
     /// <summary>Whether the reader can show the book: its package was read and it has chapters.</summary>
     public bool Readable => Package is not null && Package.Spine.Any(s => s.Item is not null);
@@ -70,9 +40,9 @@ public static partial class EpubInspector
     public const long DefaultTotalScanLimit = 200L * 1024 * 1024;
 
     /// <summary>An entry larger than this, uncompressed, is unusual, and the reader doesn't serve it.</summary>
-    public const long LargeEntry = 50L * 1024 * 1024;
+    public const long LargeEntry = BookCheckRules.LargeEntry;
 
-    private const int ListedFiles = 5;
+    private const int ListedFiles = BookCheckRules.ListedFiles;
 
     private static readonly XNamespace Opf = EpubZip.Opf;
     private static readonly XNamespace Enc = "http://www.w3.org/2001/04/xmlenc#";
@@ -81,16 +51,6 @@ public static partial class EpubInspector
     {
         "http://www.idpf.org/2008/embedding",
         "http://ns.adobe.com/pdf/enc#RC",
-    };
-
-    private static readonly HashSet<string> Executables = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".exe", ".dll", ".bat", ".cmd", ".sh", ".ps1", ".vbs", ".jar", ".apk", ".scr", ".lnk", ".msi", ".com",
-    };
-
-    private static readonly HashSet<string> Archives = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".zip", ".rar", ".7z", ".gz", ".tgz", ".tar", ".bz2", ".xz", ".epub", ".cbz", ".cbr",
     };
 
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -125,7 +85,7 @@ public static partial class EpubInspector
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IOException)
         {
             return new EpubReport(
-                [new EpubFinding(EpubSeverity.Error, EpubArea.Structure, "The file isn't a zip, or is a damaged one: it isn't an epub that can be opened.")],
+                [new BookCheckFinding(BookCheckSeverity.Error, BookCheckArea.Structure, "The file isn't a zip, or is a damaged one: it isn't an epub that can be opened.")],
                 null, [], 0, 0, epub.CanSeek ? epub.Length : 0);
         }
 
@@ -245,19 +205,7 @@ public static partial class EpubInspector
     };
 
     /// <summary>A size as people read it: "812 KB", "1.4 MB".</summary>
-    public static string SizeText(long bytes)
-    {
-        string[] units = ["bytes", "KB", "MB", "GB"];
-        double size = bytes;
-        var unit = 0;
-        while (size >= 1024 && unit < units.Length - 1)
-        {
-            size /= 1024;
-            unit++;
-        }
-
-        return unit == 0 ? $"{bytes} bytes" : string.Create(CultureInfo.InvariantCulture, $"{size:0.#} {units[unit]}");
-    }
+    public static string SizeText(long bytes) => BookCheckRules.SizeText(bytes);
 
     [GeneratedRegex(@"<(?:[\w-]+:)?script\b", RegexOptions.IgnoreCase | RegexOptions.NonBacktracking)]
     private static partial Regex ScriptElement();
@@ -282,14 +230,14 @@ public static partial class EpubInspector
     [GeneratedRegex(@"<meta\b[^<>]*http-equiv\s*=\s*[""']?\s*refresh", RegexOptions.IgnoreCase | RegexOptions.NonBacktracking)]
     private static partial Regex MetaRefresh();
 
-    private static EpubFinding Listed(EpubSeverity severity, EpubArea area, string text, IReadOnlyCollection<string> files) =>
-        new(severity, area, files.Count > ListedFiles ? $"{text} ({files.Count} files, the first {ListedFiles} listed)." : $"{text}.", files.Take(ListedFiles).ToList());
+    private static BookCheckFinding Listed(BookCheckSeverity severity, BookCheckArea area, string text, IReadOnlyCollection<string> files) =>
+        BookCheckRules.Listed(severity, area, text, files);
 
-    private static string Count(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
+    private static string Count(int count, string one, string many) => BookCheckRules.Count(count, one, many);
 
     private sealed class Inspection(ZipArchive zip, EpubBookFacts? book, long entryScanLimit, long totalScanLimit)
     {
-        private readonly List<EpubFinding> _findings = [];
+        private readonly List<BookCheckFinding> _findings = [];
         private readonly List<(string, string)> _summary = [];
         private readonly Dictionary<string, string> _texts = new(StringComparer.Ordinal);
         private readonly HashSet<string> _cutShort = new(StringComparer.Ordinal);
@@ -306,12 +254,12 @@ public static partial class EpubInspector
                 _package = EpubPackage.Read(zip, out var problem);
                 if (problem is not null)
                 {
-                    _findings.Add(new EpubFinding(EpubSeverity.Error, EpubArea.Structure, problem));
+                    _findings.Add(new BookCheckFinding(BookCheckSeverity.Error, BookCheckArea.Structure, problem));
                 }
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Error, EpubArea.Structure, "The package document can't be read from the zip: the file is damaged."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Error, BookCheckArea.Structure, "The package document can't be read from the zip: the file is damaged."));
             }
 
             ScanTexts(entries);
@@ -332,7 +280,7 @@ public static partial class EpubInspector
             CheckContent(entries);
             if (_damaged.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Error, EpubArea.Structure, "Files in the zip are damaged and can't be read", _damaged));
+                _findings.Add(Listed(BookCheckSeverity.Error, BookCheckArea.Structure, "Files in the zip are damaged and can't be read", _damaged));
             }
 
             var size = entries.Sum(e => e.Length);
@@ -353,7 +301,7 @@ public static partial class EpubInspector
             var entries = zip.Entries;
             if (zip.GetEntry("mimetype") is not { } mimetype)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Warning, EpubArea.Structure, "There is no mimetype file, which marks the zip as an epub; some e-readers refuse it."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Warning, BookCheckArea.Structure, "There is no mimetype file, which marks the zip as an epub; some e-readers refuse it."));
                 return;
             }
 
@@ -375,7 +323,7 @@ public static partial class EpubInspector
 
             if (problems.Count > 0)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Warning, EpubArea.Structure, $"The mimetype file {string.Join(" and ", problems)}; some e-readers refuse such a file."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Warning, BookCheckArea.Structure, $"The mimetype file {string.Join(" and ", problems)}; some e-readers refuse such a file."));
             }
         }
 
@@ -402,13 +350,13 @@ public static partial class EpubInspector
         {
             if (package.Spine.Count == 0)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Error, EpubArea.Structure, "The reading order (spine) is empty: the book has no chapters to show."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Error, BookCheckArea.Structure, "The reading order (spine) is empty: the book has no chapters to show."));
             }
 
             var unknown = package.Spine.Where(s => s.Item is null).Select(s => s.IdRef).Distinct().ToList();
             if (unknown.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Error, EpubArea.Structure, "The reading order names items the manifest doesn't have", unknown));
+                _findings.Add(Listed(BookCheckSeverity.Error, BookCheckArea.Structure, "The reading order names items the manifest doesn't have", unknown));
             }
 
             var spinePaths = package.Spine.Where(s => s.Item is not null).Select(s => s.Item!.Path).ToHashSet(StringComparer.Ordinal);
@@ -417,12 +365,12 @@ public static partial class EpubInspector
             var missingOthers = missing.Where(p => !spinePaths.Contains(p)).ToList();
             if (missingChapters.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Error, EpubArea.Structure, "Chapters the package lists aren't in the zip", missingChapters));
+                _findings.Add(Listed(BookCheckSeverity.Error, BookCheckArea.Structure, "Chapters the package lists aren't in the zip", missingChapters));
             }
 
             if (missingOthers.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Warning, EpubArea.Structure, "Files the package lists aren't in the zip", missingOthers));
+                _findings.Add(Listed(BookCheckSeverity.Warning, BookCheckArea.Structure, "Files the package lists aren't in the zip", missingOthers));
             }
 
             var details = new List<string>();
@@ -438,7 +386,7 @@ public static partial class EpubInspector
 
             if (details.Count > 0)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Note, EpubArea.Structure, string.Join(", ", details) + "."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Note, BookCheckArea.Structure, string.Join(", ", details) + "."));
             }
         }
 
@@ -461,7 +409,7 @@ public static partial class EpubInspector
             if (broken.Count > 0)
             {
                 _findings.Add(Listed(
-                    EpubSeverity.Warning, EpubArea.Structure,
+                    BookCheckSeverity.Warning, BookCheckArea.Structure,
                     "Chapters aren't well-formed XHTML: browsers and the reader here show them, some e-readers may not", broken));
             }
         }
@@ -512,7 +460,7 @@ public static partial class EpubInspector
                 }
                 catch (XmlException)
                 {
-                    _findings.Add(new EpubFinding(EpubSeverity.Warning, EpubArea.Structure, "META-INF/encryption.xml isn't well-formed XML, so what it encrypts can't be told."));
+                    _findings.Add(new BookCheckFinding(BookCheckSeverity.Warning, BookCheckArea.Structure, "META-INF/encryption.xml isn't well-formed XML, so what it encrypts can't be told."));
                 }
                 catch (Exception ex) when (ex is InvalidDataException or IOException)
                 {
@@ -522,11 +470,11 @@ public static partial class EpubInspector
 
             if (drm.Count > 0)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Error, EpubArea.Structure, $"DRM-protected: the text can't be read. {string.Join("; ", drm)}."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Error, BookCheckArea.Structure, $"DRM-protected: the text can't be read. {string.Join("; ", drm)}."));
             }
             else if (fontsOnly)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Note, EpubArea.Structure, "Embedded fonts are obfuscated, as publishers do to protect them; the text isn't affected, though the reader here shows the fonts as missing."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Note, BookCheckArea.Structure, "Embedded fonts are obfuscated, as publishers do to protect them; the text isn't affected, though the reader here shows the fonts as missing."));
             }
         }
 
@@ -534,20 +482,20 @@ public static partial class EpubInspector
         {
             if (package.TocProblem is { } problem)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Warning, EpubArea.Structure, problem));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Warning, BookCheckArea.Structure, problem));
                 return;
             }
 
             if (package.TocPath is null)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Warning, EpubArea.Structure, "There is no table of contents (neither a nav document nor toc.ncx)."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Warning, BookCheckArea.Structure, "There is no table of contents (neither a nav document nor toc.ncx)."));
                 return;
             }
 
             var missing = package.TocTargets.Where(t => !names.Contains(t)).Distinct().ToList();
             if (missing.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Warning, EpubArea.Structure, "The table of contents points at files that aren't in the zip", missing));
+                _findings.Add(Listed(BookCheckSeverity.Warning, BookCheckArea.Structure, "The table of contents points at files that aren't in the zip", missing));
             }
         }
 
@@ -560,7 +508,7 @@ public static partial class EpubInspector
             if (unlisted.Count > 0)
             {
                 _findings.Add(Listed(
-                    EpubSeverity.Note, EpubArea.Structure, $"{Count(unlisted.Count, "file in the zip isn't", "files in the zip aren't")} listed in the package", unlisted));
+                    BookCheckSeverity.Note, BookCheckArea.Structure, $"{Count(unlisted.Count, "file in the zip isn't", "files in the zip aren't")} listed in the package", unlisted));
             }
         }
 
@@ -571,51 +519,51 @@ public static partial class EpubInspector
             var creators = metadata.Creators.Where(c => c.Length > 0).ToList();
             if (title is null)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Warning, EpubArea.Metadata, "The epub gives no title."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Warning, BookCheckArea.Metadata, "The epub gives no title."));
             }
             else if (PlaceholderTitles.Contains(title))
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Warning, EpubArea.Metadata, $"The epub's title is a placeholder: \"{title}\"."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Warning, BookCheckArea.Metadata, $"The epub's title is a placeholder: \"{title}\"."));
             }
             else if (FileNameEndings.Any(ending => title.EndsWith(ending, StringComparison.OrdinalIgnoreCase)))
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Warning, EpubArea.Metadata, $"The epub's title is a file name: \"{title}\"."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Warning, BookCheckArea.Metadata, $"The epub's title is a file name: \"{title}\"."));
             }
-            else if (book is not null && !SameTitle(title, book.Title))
+            else if (book is not null && !BookCheckRules.SameTitle(title, book.Title))
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Note, EpubArea.Metadata, $"The epub's title is \"{title}\"; the book's is \"{book.Title}\"."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Note, BookCheckArea.Metadata, $"The epub's title is \"{title}\"; the book's is \"{book.Title}\"."));
             }
 
             if (creators.Count == 0)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Warning, EpubArea.Metadata, "The epub names no author."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Warning, BookCheckArea.Metadata, "The epub names no author."));
             }
             else if (creators.FirstOrDefault(PlaceholderAuthors.Contains) is { } placeholder)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Warning, EpubArea.Metadata, $"The epub's author is a placeholder: \"{placeholder}\"."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Warning, BookCheckArea.Metadata, $"The epub's author is a placeholder: \"{placeholder}\"."));
             }
-            else if (book is { Authors.Count: > 0 } && !SameAuthors(creators, book.Authors))
+            else if (book is { Authors.Count: > 0 } && !BookCheckRules.SameAuthors(creators, book.Authors))
             {
-                _findings.Add(new EpubFinding(
-                    EpubSeverity.Note, EpubArea.Metadata,
+                _findings.Add(new BookCheckFinding(
+                    BookCheckSeverity.Note, BookCheckArea.Metadata,
                     $"The epub's authors are {string.Join(", ", creators.Select(c => $"\"{c}\""))}; the book's are {string.Join(", ", book.Authors.Select(a => $"\"{a}\""))}."));
             }
 
             var language = metadata.Languages.FirstOrDefault(l => l.Length > 0);
             if (language is null)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Note, EpubArea.Metadata, "The epub gives no language."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Note, BookCheckArea.Metadata, "The epub gives no language."));
             }
             else if (book is not null && !SameLanguage(language, book.Language))
             {
-                _findings.Add(new EpubFinding(
-                    EpubSeverity.Note, EpubArea.Metadata, $"The epub's language is \"{language}\"; the book's is {LanguageNameResolver.DisplayName(book.Language)}."));
+                _findings.Add(new BookCheckFinding(
+                    BookCheckSeverity.Note, BookCheckArea.Metadata, $"The epub's language is \"{language}\"; the book's is {LanguageNameResolver.DisplayName(book.Language)}."));
             }
 
             var identifiers = metadata.Identifiers.Where(i => i.Value.Length > 0).ToList();
             if (identifiers.Count == 0)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Note, EpubArea.Metadata, "The epub has no identifier."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Note, BookCheckArea.Metadata, "The epub has no identifier."));
             }
             else
             {
@@ -628,7 +576,7 @@ public static partial class EpubInspector
                     .ToList();
                 if (badIsbns.Count > 0)
                 {
-                    _findings.Add(new EpubFinding(EpubSeverity.Note, EpubArea.Metadata, $"The epub's ISBN fails its checksum: {string.Join(", ", badIsbns)}."));
+                    _findings.Add(new BookCheckFinding(BookCheckSeverity.Note, BookCheckArea.Metadata, $"The epub's ISBN fails its checksum: {string.Join(", ", badIsbns)}."));
                 }
             }
 
@@ -637,11 +585,11 @@ public static partial class EpubInspector
                 ?? package.Manifest.FirstOrDefault(i => coverId is not null && i.Id == coverId);
             if (cover is null)
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Note, EpubArea.Metadata, "The epub declares no cover image."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Note, BookCheckArea.Metadata, "The epub declares no cover image."));
             }
             else if (!names.Contains(cover.Path))
             {
-                _findings.Add(new EpubFinding(EpubSeverity.Note, EpubArea.Metadata, $"The cover the epub declares, {cover.Path}, isn't in the zip."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Note, BookCheckArea.Metadata, $"The cover the epub declares, {cover.Path}, isn't in the zip."));
             }
 
             if (metadata.Publisher is { } publisher)
@@ -663,25 +611,6 @@ public static partial class EpubInspector
             {
                 _summary.Add(("Description", Count(description.Length, "character", "characters")));
             }
-        }
-
-        private static bool SameTitle(string epubTitle, string bookTitle)
-        {
-            var epub = TitleNormalizer.Normalize(epubTitle);
-            var known = TitleNormalizer.Normalize(bookTitle);
-            // A subtitle on either side doesn't count.
-            return epub.Length == 0 || known.Length == 0 || epub.StartsWith(known, StringComparison.Ordinal) || known.StartsWith(epub, StringComparison.Ordinal);
-        }
-
-        private static bool SameAuthors(IEnumerable<string> creators, IEnumerable<string> authors)
-        {
-            var keys = authors.SelectMany(a => new[] { PersonNameKey.Of(a), PersonNameKey.WithoutMiddleInitials(a) }).Where(k => k.Length > 0).ToHashSet(StringComparer.Ordinal);
-            return creators.Any(creator =>
-            {
-                // "Herbert, Frank" is the file-as order some epubs use as the name.
-                var forms = creator.Split(',') is [var last, var first] ? new[] { creator, $"{first.Trim()} {last.Trim()}" } : [creator];
-                return forms.Any(form => keys.Contains(PersonNameKey.Of(form)) || keys.Contains(PersonNameKey.WithoutMiddleInitials(form)));
-            });
         }
 
         private void ScanTexts(List<ZipArchiveEntry> entries)
@@ -737,7 +666,7 @@ public static partial class EpubInspector
                     parts.Add($"the check stopped after {SizeText(totalScanLimit)}, leaving {Count(skipped, "file", "files")} unchecked");
                 }
 
-                _findings.Add(new EpubFinding(EpubSeverity.Note, EpubArea.Content, $"Not everything was checked for scripts and remote content: {string.Join("; ", parts)}."));
+                _findings.Add(new BookCheckFinding(BookCheckSeverity.Note, BookCheckArea.Content, $"Not everything was checked for scripts and remote content: {string.Join("; ", parts)}."));
             }
         }
 
@@ -781,7 +710,7 @@ public static partial class EpubInspector
 
             if (scripts.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Warning, EpubArea.Content, "Scripts: script elements, event attributes or javascript: links. They never run here", scripts));
+                _findings.Add(Listed(BookCheckSeverity.Warning, BookCheckArea.Content, "Scripts: script elements, event attributes or javascript: links. They never run here", scripts));
             }
 
             var jsFiles = entries.Select(e => e.FullName)
@@ -790,67 +719,61 @@ public static partial class EpubInspector
                 .ToList();
             if (jsFiles.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Warning, EpubArea.Content, "JavaScript files in the zip", jsFiles));
+                _findings.Add(Listed(BookCheckSeverity.Warning, BookCheckArea.Content, "JavaScript files in the zip", jsFiles));
             }
 
             var scripted = _package?.Manifest.Where(i => i.Properties.Contains("scripted")).Select(i => i.Path).ToList() ?? [];
             if (scripted.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Warning, EpubArea.Content, $"The package marks {Count(scripted.Count, "file", "files")} as scripted", scripted));
+                _findings.Add(Listed(BookCheckSeverity.Warning, BookCheckArea.Content, $"The package marks {Count(scripted.Count, "file", "files")} as scripted", scripted));
             }
 
             if (remote.Count > 0)
             {
                 _findings.Add(Listed(
-                    EpubSeverity.Warning, EpubArea.Content,
+                    BookCheckSeverity.Warning, BookCheckArea.Content,
                     "Remote resources: images, stylesheets or fonts from the internet, which can track the reader and are missing offline. They never load here",
                     remote));
             }
 
             if (embedded.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Warning, EpubArea.Content, "Embedded content: frames, objects, forms or a page refresh", embedded));
+                _findings.Add(Listed(BookCheckSeverity.Warning, BookCheckArea.Content, "Embedded content: frames, objects, forms or a page refresh", embedded));
             }
 
             var unexpected = entries.Select(e => e.FullName)
-                .Where(n => Executables.Contains(Path.GetExtension(n)) || Archives.Contains(Path.GetExtension(n)))
+                .Where(BookCheckRules.IsProgramOrArchive)
                 .ToList();
             if (unexpected.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Warning, EpubArea.Content, "Programs or archives inside the epub", unexpected));
+                _findings.Add(Listed(BookCheckSeverity.Warning, BookCheckArea.Content, "Programs or archives inside the epub", unexpected));
             }
 
-            var unsafeNames = zip.Entries.Select(e => e.FullName).Where(UnsafeName).ToList();
+            var unsafeNames = zip.Entries.Select(e => e.FullName).Where(BookCheckRules.UnsafeName).ToList();
             if (unsafeNames.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Warning, EpubArea.Content, "Unsafe file names in the zip: \"..\", absolute paths, backslashes or control characters", unsafeNames.Select(Printable).ToList()));
+                _findings.Add(Listed(BookCheckSeverity.Warning, BookCheckArea.Content, "Unsafe file names in the zip: \"..\", absolute paths, backslashes or control characters", unsafeNames.Select(BookCheckRules.Printable).ToList()));
             }
         }
 
         private void CheckSizes(List<ZipArchiveEntry> entries, long size)
         {
             var suspicious = entries
-                .Where(e => e.Length > LargeEntry || (e.Length > 1024 * 1024 && e.CompressedLength > 0 && e.Length / e.CompressedLength > 100))
+                .Where(e => BookCheckRules.SuspiciousSize(e.Length, e.CompressedLength))
                 .Select(e => $"{e.FullName} ({SizeText(e.Length)})")
                 .ToList();
             if (suspicious.Count > 0)
             {
-                _findings.Add(Listed(EpubSeverity.Warning, EpubArea.Content, "Files that are very large, or compressed over 100 to 1, as a zip bomb is", suspicious));
+                _findings.Add(Listed(BookCheckSeverity.Warning, BookCheckArea.Content, "Files that are very large, or compressed over 100 to 1, as a zip bomb is", suspicious));
             }
 
             if (entries.MaxBy(e => e.Length) is { } largest)
             {
-                _findings.Add(new EpubFinding(
-                    EpubSeverity.Note, EpubArea.Structure,
+                _findings.Add(new BookCheckFinding(
+                    BookCheckSeverity.Note, BookCheckArea.Structure,
                     $"{SizeText(size)} in {Count(entries.Count, "file", "files")} unpacked; the largest is {largest.FullName} ({SizeText(largest.Length)})."));
             }
         }
-
-        private static bool UnsafeName(string name) =>
-            name.StartsWith('/') || name.Contains('\\', StringComparison.Ordinal) || name.Split('/').Contains("..")
-            || (name.Length > 1 && name[1] == ':' && char.IsAsciiLetter(name[0])) || name.Any(char.IsControl);
-
-        private static string Printable(string name) => string.Concat(name.Select(c => char.IsControl(c) ? '?' : c));
 
         private static string Shorten(string text, int length) => text.Length <= length ? text : text[..length] + "…";
     }

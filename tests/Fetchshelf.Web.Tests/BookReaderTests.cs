@@ -87,7 +87,7 @@ public sealed class BookReaderTests : IDisposable
         Assert.Contains("<iframe id=\"epub-chapter\" class=\"epub-chapter\" sandbox=\"allow-same-origin\" title=\"The End\" src=\"/books/lantern/ebook/0/content/OEBPS/text/ch%202.xhtml\">", page);
         Assert.Contains("href=\"/books/lantern/ebook/0/read?chapter=1\"", page);
         // A clean book: the check stays closed.
-        Assert.Contains("<details id=\"epub-check\" class=\"epub-check\">", page);
+        Assert.Contains("<details id=\"book-check\" class=\"book-check\">", page);
         Assert.Contains("Dusk Press", page);
     }
 
@@ -98,8 +98,8 @@ public sealed class BookReaderTests : IDisposable
 
         var page = await fixture.CreateClient().GetStringAsync("/books/lantern/ebook/0/read");
 
-        Assert.Contains("<details id=\"epub-check\" class=\"epub-check\" open=\"open\">", page);
-        Assert.Contains("epub-severity-warning", page);
+        Assert.Contains("<details id=\"book-check\" class=\"book-check\" open=\"open\">", page);
+        Assert.Contains("book-check-severity-warning", page);
         Assert.Contains("<code>OEBPS/text/ch1.xhtml</code>", page);
     }
 
@@ -112,7 +112,7 @@ public sealed class BookReaderTests : IDisposable
 
         var page = await fixture.CreateClient().GetStringAsync("/books/broken/ebook/0/read");
 
-        Assert.Contains("epub-severity-error", page);
+        Assert.Contains("book-check-severity-error", page);
         Assert.Contains("or is a damaged one", page);
         Assert.DoesNotContain("<iframe", page);
     }

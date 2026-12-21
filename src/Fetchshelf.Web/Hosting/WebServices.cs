@@ -17,6 +17,7 @@ public static class WebServices
     {
         // The catalog and its covers serve both the OPDS feeds and the Books page, so they are there without `[opds]` too.
         services.AddSingleton<BookCatalogCache>();
+        services.AddSingleton<ComicPages>();
         services.AddSingleton<Fetchshelf.Data.Catalog.IBookCatalogSource>(sp => sp.GetRequiredService<BookCatalogCache>());
         // Shelves are read per request against the cached catalog, so a book put on one shows there at once.
         services.AddScoped(sp => new Fetchshelf.Data.Catalog.ShelfStore(sp.GetRequiredService<Fetchshelf.Data.FetchshelfDbContext>(), sp.GetRequiredService<TimeProvider>(),
@@ -46,6 +47,7 @@ public static class WebServices
             options.Conventions.AddPageRoute("/Search/Detail", "search/{mamId:long}");
             options.Conventions.AddPageRoute("/Books/Detail", "books/{id}");
             options.Conventions.AddPageRoute("/Books/Read", "books/{id}/ebook/{index:int}/read");
+            options.Conventions.AddPageRoute("/Books/Comic", "books/{id}/ebook/{index:int}/comic");
             options.Conventions.AddPageRoute("/Following/Detail", "following/{id:int}");
             options.Conventions.AddPageRoute("/Following/ToLookAt", "following/to-look-at");
         });
