@@ -109,8 +109,8 @@ public static partial class ComicInspector
         ComicListing listing, ComicHeadReader read, ComicBookFacts? book, int pageLimit = DefaultPageLimit, long byteLimit = DefaultByteLimit) =>
         new Inspection(listing, read, book, pageLimit, byteLimit).Run();
 
-    /// <summary>A page's trailing number, or numbers for a spread named like "p004-005"; null when its name ends otherwise.</summary>
-    [GeneratedRegex(@"(\d+)(?:\s*[-_]\s*(\d+))?$")]
+    /// <summary>A page's trailing number, with the one before it for a spread named like "p004-005".</summary>
+    [GeneratedRegex(@"(?:(\d+)\s*[-_]\s*)?(\d+)$")]
     private static partial Regex TrailingNumber();
 
     private sealed class Inspection(ComicListing listing, ComicHeadReader read, ComicBookFacts? book, int pageLimit, long byteLimit)
@@ -323,18 +323,23 @@ public static partial class ComicInspector
 
         private void CheckNumbering(IReadOnlyList<string> pages)
         {
+            // The part all names share, such as the series and issue in "Saga 012-003", is left out first, as far back
+            // as the digits it ends in, so only the page's own number is read.
+            var names = pages.Select(p => Path.GetFileNameWithoutExtension(p)).ToList();
+            var shared = names.Aggregate((a, b) => a[..CommonLength(a, b)]).TrimEnd("0123456789".ToCharArray()).Length;
             var numbers = new List<(long First, long Last)>();
-            foreach (var page in pages)
+            foreach (var name in names)
             {
-                var match = TrailingNumber().Match(Path.GetFileNameWithoutExtension(page));
-                if (!match.Success || !long.TryParse(match.Groups[1].Value, CultureInfo.InvariantCulture, out var first))
+                var match = TrailingNumber().Match(name[shared..]);
+                if (!match.Success || !long.TryParse(match.Groups[2].Value, CultureInfo.InvariantCulture, out var last))
                 {
                     return;
                 }
 
-                var last = match.Groups[2].Success && long.TryParse(match.Groups[2].Value, CultureInfo.InvariantCulture, out var end) && end > first && end - first < 10
-                    ? end
-                    : first;
+                // A spread named for both its pages, such as "004-005", covers both.
+                var first = match.Groups[1].Success && long.TryParse(match.Groups[1].Value, CultureInfo.InvariantCulture, out var start) && start < last && last - start < 10
+                    ? start
+                    : last;
                 numbers.Add((first, last));
             }
 
@@ -352,13 +357,25 @@ public static partial class ComicInspector
 
             var present = numbers.SelectMany(n => Enumerable.Range(0, (int)(n.Last - n.First + 1)).Select(i => n.First + i)).ToHashSet();
             var missing = Enumerable.Range(0, (int)(max - min + 1)).Select(i => min + i).Where(n => !present.Contains(n)).ToList();
-            if (missing.Count > 0)
+            // More numbers missing than there are pages: the names are numbered some other way.
+            if (missing.Count > 0 && missing.Count <= pages.Count)
             {
                 var shown = string.Join(", ", missing.Take(10).Select(n => n.ToString(CultureInfo.InvariantCulture)));
                 Add(
-                    BookCheckSeverity.Warning, BookCheckArea.Pages,
-                    $"Gaps in the page numbering: {BookCheckRules.Count(missing.Count, "number is", "numbers are")} missing ({shown}{(missing.Count > 10 ? ", …" : "")}).");
+                    BookCheckSeverity.Note, BookCheckArea.Pages,
+                    $"Gaps in the page numbering: {BookCheckRules.Count(missing.Count, "number is", "numbers are")} missing ({shown}{(missing.Count > 10 ? ", …" : "")}). Pages may be left out, or only ads.");
             }
+        }
+
+        private static int CommonLength(string a, string b)
+        {
+            var length = 0;
+            while (length < a.Length && length < b.Length && char.ToUpperInvariant(a[length]) == char.ToUpperInvariant(b[length]))
+            {
+                length++;
+            }
+
+            return length;
         }
 
         private void CheckPlainOrder(IReadOnlyList<string> pages)
@@ -414,8 +431,8 @@ public static partial class ComicInspector
             if (small.Count > 0)
             {
                 _findings.Add(BookCheckRules.Listed(
-                    BookCheckSeverity.Warning, BookCheckArea.Pages,
-                    $"Pages much smaller than the rest (the usual page is {widths[widths.Count / 2]} wide), such as stray thumbnails",
+                    BookCheckSeverity.Note, BookCheckArea.Pages,
+                    $"Pages much smaller than the rest (the usual page is {widths[widths.Count / 2]} wide), such as stray thumbnails or scanners' credits",
                     small));
             }
         }

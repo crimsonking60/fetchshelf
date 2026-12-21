@@ -110,17 +110,44 @@ public class ComicInspectorTests
     }
 
     [Fact]
-    public void GapsInTheNumbering_AreAWarning_ASpreadNamedForTwoPagesIsNone()
+    public void GapsInTheNumbering_AreANote_ASpreadNamedForTwoPagesIsNone()
     {
         var files = Clean();
         files.Remove("Nightfall 003/004.jpg");
         files.Remove("Nightfall 003/007.jpg");
-        Assert.Contains("2 numbers are missing (4, 7)", Finding(Inspect(files), "Gaps").Text);
+        var gaps = Finding(Inspect(files), "Gaps");
+        Assert.Equal(BookCheckSeverity.Note, gaps.Severity);
+        Assert.Contains("2 numbers are missing (4, 7)", gaps.Text);
 
         files = Clean();
         files.Remove("Nightfall 003/004.jpg");
         files.Remove("Nightfall 003/005.jpg");
         files["Nightfall 003/004-005.jpg"] = TestImages.Jpeg(3976, 3056);
+        Assert.DoesNotContain(Inspect(files).Findings, f => f.Text.Contains("Gaps", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Numbering_TheIssueNumberEveryNameShares_IsNoPageNumber()
+    {
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (var name in new[] { "Dusk697-00", "Dusk697-01", "Dusk697-02-03", "Dusk697-04", "Dusk697-06" })
+        {
+            files[$"{name}.jpg"] = TestImages.Jpeg(1988, 3056);
+        }
+
+        Assert.Contains("1 number is missing (5)", Finding(Inspect(files), "Gaps").Text);
+    }
+
+    [Fact]
+    public void Numbering_MoreMissingThanThereArePages_IsNoGap()
+    {
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["a1.jpg"] = TestImages.Jpeg(1988, 3056),
+            ["b50.jpg"] = TestImages.Jpeg(1988, 3056),
+            ["c99.jpg"] = TestImages.Jpeg(1988, 3056),
+        };
+
         Assert.DoesNotContain(Inspect(files).Findings, f => f.Text.Contains("Gaps", StringComparison.Ordinal));
     }
 
@@ -151,7 +178,7 @@ public class ComicInspectorTests
 
         Assert.Equal(["Nightfall 003/005.jpg"], Finding(report, "double-page spread").Files);
         var small = Finding(report, "much smaller");
-        Assert.Equal(BookCheckSeverity.Warning, small.Severity);
+        Assert.Equal(BookCheckSeverity.Note, small.Severity);
         Assert.Equal(["Nightfall 003/009.jpg (200 × 300)"], small.Files);
     }
 

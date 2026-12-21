@@ -1,6 +1,8 @@
 using System.IO.Compression;
 using Fetchshelf.Core.Metadata;
 using SharpCompress.Archives.Rar;
+using SharpCompress.Readers;
+using SharpCompress.Readers.Rar;
 
 namespace Fetchshelf.Data.Opds;
 
@@ -70,7 +72,9 @@ public static class ComicArchive
 
         try
         {
-            Each(path, listing, (name, open) =>
+            // A RAR's entries are read in one forward pass, solid or not: a part-read entry opened from the archive
+            // leaves the next one unreadable, while the reader moves past what wasn't read.
+            Each(path, listing, forward: true, (name, open) =>
             {
                 Read(name, open);
                 return wanted.Count > 0;
@@ -97,7 +101,7 @@ public static class ComicArchive
         }
 
         byte[]? bytes = null;
-        Each(path, listing, (entryName, open) =>
+        Each(path, listing, forward: false, (entryName, open) =>
         {
             if (entryName != name)
             {
@@ -113,16 +117,17 @@ public static class ComicArchive
 
     /// <summary>
     /// Goes through the archive's files in order, giving each one's name and a way to open it, while
-    /// <paramref name="visit"/> returns true. A solid RAR is read front to back, others by entry.
+    /// <paramref name="visit"/> returns true. A solid RAR, or any RAR with <paramref name="forward"/>, is read front to
+    /// back; otherwise each entry is opened by itself.
     /// </summary>
-    private static void Each(string path, ComicListing listing, Func<string, Func<Stream>, bool> visit)
+    private static void Each(string path, ComicListing listing, bool forward, Func<string, Func<Stream>, bool> visit)
     {
         if (listing.Kind == ComicArchiveKind.Rar)
         {
-            using var archive = RarArchive.OpenArchive(path);
-            if (archive.IsSolid)
+            if (listing.Solid || forward)
             {
-                using var reader = archive.ExtractAllEntries();
+                // The forward reader skips what isn't read, unpacking only where a solid archive needs it.
+                using var reader = RarReader.OpenReader(path, new ReaderOptions());
                 while (reader.MoveToNextEntry())
                 {
                     if (!reader.Entry.IsDirectory && !visit(NameOf(reader.Entry.Key), reader.OpenEntryStream))
@@ -134,6 +139,7 @@ public static class ComicArchive
                 return;
             }
 
+            using var archive = RarArchive.OpenArchive(path);
             foreach (var entry in archive.Entries.Where(e => !e.IsDirectory))
             {
                 if (!visit(NameOf(entry.Key), entry.OpenEntryStream))

@@ -1008,9 +1008,10 @@ Its check looks at four areas:
   go by the extension may refuse), a solid RAR archive (pages further in take longer to show), pages in more than one
   folder, and the sizes.
 - **Pages**: each page's first bytes are read (up to 2,000 pages or 2 GB) for its type and size: a page that isn't the
-  image its name says, gaps in the numbering when every page name ends in a number (a spread named like `004-005`
-  counts for both), names that readers sorting plainly would put out of order (`1, 10, 2`), double-page spreads, pages
-  much smaller than the rest such as stray thumbnails, and very large pages, slow on an e-reader.
+  image its name says, and these notes: gaps in the numbering when every page name ends in a number (a spread named
+  like `004-005` counts for both; a scan with the ads left out has gaps too), names that readers sorting plainly would
+  put out of order (`1, 10, 2`), double-page spreads, pages much smaller than the rest such as stray thumbnails or a
+  scanner's credits, and very large pages, slow on an e-reader.
 - **Metadata**: a missing `ComicInfo.xml` (a note), one that isn't well-formed, a page count unlike the pages found, and
   a title or series, writer or number unlike the book's. The series and number, title, writer, volume, year,
   publisher and manga show as they are.
