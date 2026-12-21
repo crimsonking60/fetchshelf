@@ -2721,8 +2721,8 @@ waits** to sort the rows by their reason.
 ![The Torrents page: every torrent with its title, author and series, format, category, status and when it was added](images/torrents-list.png)
 
 - **Search, sort and filter.** Search by title, author or series. Case and accents do not matter, and with
-  several words each must appear somewhere in those, in any order. The newest torrents come first; click
-  the **Title**, **Format**, **Category**, **Status** or **Added** heading to sort by it, and click it again to
+  several words each must appear somewhere in those, in any order. A torrent's info-hash, as qBittorrent shows it,
+  or its first 8 or more characters, finds that torrent. The newest torrents come first; click the **Title**, **Format**, **Category**, **Status** or **Added** heading to sort by it, and click it again to
   reverse the order. The dropdowns in the **Filters** panel below the search box show only some of the
   torrents, and apply as soon as you choose; the browser remembers whether the panel is open:
   - *Status*: *Linked*, or *Not linked*, which covers the four kinds below. *Waiting to be linked* means the
