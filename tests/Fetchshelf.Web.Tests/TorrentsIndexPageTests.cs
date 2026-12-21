@@ -25,6 +25,22 @@ public class TorrentsIndexPageTests
         Assert.Contains("The Beautiful American", byAuthor);
     }
 
+    [Theory]
+    [InlineData("0123456789ABCDEF0123456789ABCDEF01234567")]
+    [InlineData(" 01234567 ")]
+    public async Task Get_SearchByHashOrItsStart_FindsThatTorrent(string query)
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "0123456789abcdef0123456789abcdef01234567", OrganizerTestSupport.BuildMetadata("Lantern"));
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "fedcba9876543210fedcba9876543210fedcba98", OrganizerTestSupport.BuildMetadata("Nightfall"));
+        using var client = fixture.CreateClient();
+
+        var html = await client.GetStringAsync("/torrents?Q=" + Uri.EscapeDataString(query));
+
+        Assert.Contains("Lantern", html);
+        Assert.DoesNotContain("Nightfall", html);
+    }
+
     [Fact]
     public async Task Get_SeveralTorrents_ListsNewestFirst()
     {
