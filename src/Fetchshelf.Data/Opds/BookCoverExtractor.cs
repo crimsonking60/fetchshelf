@@ -8,8 +8,8 @@ namespace Fetchshelf.Data.Opds;
 public sealed record BookCover(byte[] Bytes, string ContentType);
 
 /// <summary>
-/// Reads the cover image out of a book file: an EPUB's declared cover, a CBZ or CBR's first image, a MOBI, AZW or AZW3's
-/// declared cover (<see cref="MobiCoverReader"/>), the cover embedded in an m4b, m4a or mp3 (<see cref="AudioCoverReader"/>),
+/// Reads the cover image out of a book file: an EPUB's declared cover (or the picture its first page shows), a CBZ or
+/// CBR's first image, a MOBI, AZW or AZW3's declared cover (<see cref="MobiCoverReader"/>), the cover embedded in an m4b, m4a or mp3 (<see cref="AudioCoverReader"/>),
 /// or the picture filling a PDF's first page.
 /// </summary>
 public static class BookCoverExtractor
@@ -20,8 +20,14 @@ public static class BookCoverExtractor
     /// <summary>Covers larger than this are left out, as MAM covers are.</summary>
     public const int MaxCoverBytes = 5 * 1024 * 1024;
 
-    private static readonly XNamespace Container = "urn:oasis:names:tc:opendocument:xmlns:container";
     private static readonly XNamespace Opf = "http://www.idpf.org/2007/opf";
+    private static readonly XNamespace XLink = "http://www.w3.org/1999/xlink";
+
+    /// <summary>A page longer than this isn't read for a picture: a cover page is short.</summary>
+    private const int MaxPageBytes = 64 * 1024;
+
+    /// <summary>A cover page may say a word or two, such as "Cover", besides its picture.</summary>
+    private const int MaxCoverPageText = 40;
     private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
 
     /// <summary>
@@ -56,7 +62,7 @@ public static class BookCoverExtractor
         }
 
         // A comic's extension doesn't always tell the truth: a .cbr may be a zip, and a .cbz a RAR archive.
-        if (extension is ".cbz" or ".cbr" && IsRar(path))
+        if (extension is ".cbz" or ".cbr" && ComicAsZip.IsRar(path))
         {
             return RarFirstImage(path);
         }
@@ -157,30 +163,14 @@ public static class BookCoverExtractor
     /// <summary>
     /// The cover declared in the EPUB's package: the manifest item with <c>properties="cover-image"</c> (EPUB 3), else
     /// the item named by <c>&lt;meta name="cover"&gt;</c> (EPUB 2), else an image item whose id or address says "cover".
+    /// An EPUB that declares none often still opens on its cover: then the one picture of the page the guide calls the
+    /// cover, or else of the first page to be read, when that page is nothing but the picture (<see cref="PicturePage"/>).
     /// </summary>
     private static ZipArchiveEntry? EpubCoverEntry(ZipArchive zip)
     {
-        var containerEntry = zip.GetEntry("META-INF/container.xml");
-        if (containerEntry is null)
+        if (Fetchshelf.Core.Metadata.EpubZip.ReadPackage(zip) is not var (opfPath, opf))
         {
             return null;
-        }
-
-        string? opfPath;
-        using (var stream = containerEntry.Open())
-        {
-            opfPath = (string?)XDocument.Load(stream).Descendants(Container + "rootfile").FirstOrDefault()?.Attribute("full-path");
-        }
-
-        if (string.IsNullOrEmpty(opfPath) || zip.GetEntry(opfPath) is not { } opfEntry)
-        {
-            return null;
-        }
-
-        XDocument opf;
-        using (var stream = opfEntry.Open())
-        {
-            opf = XDocument.Load(stream);
         }
 
         var items = opf.Descendants(Opf + "item").ToList();
@@ -191,23 +181,75 @@ public static class BookCoverExtractor
             ?? items.FirstOrDefault(i => ((string?)i.Attribute("media-type"))?.StartsWith("image/", StringComparison.Ordinal) == true
                 && (((string?)i.Attribute("id"))?.Contains("cover", StringComparison.OrdinalIgnoreCase) == true
                     || ((string?)i.Attribute("href"))?.Contains("cover", StringComparison.OrdinalIgnoreCase) == true));
-        if ((string?)item?.Attribute("href") is not { Length: > 0 } href)
+        // Addresses in the package are relative to it.
+        var folder = Path.GetDirectoryName(opfPath)?.Replace('\\', '/') ?? string.Empty;
+        if ((string?)item?.Attribute("href") is { Length: > 0 } href)
+        {
+            return zip.GetEntry(Resolve(folder, href));
+        }
+
+        var guideCover = opf.Descendants(Opf + "reference")
+            .FirstOrDefault(reference => string.Equals((string?)reference.Attribute("type"), "cover", StringComparison.OrdinalIgnoreCase));
+        var firstId = (string?)opf.Descendants(Opf + "itemref").FirstOrDefault()?.Attribute("idref");
+        var firstPage = items.FirstOrDefault(i => firstId is not null && (string?)i.Attribute("id") == firstId);
+        foreach (var page in new[] { (string?)guideCover?.Attribute("href"), (string?)firstPage?.Attribute("href") })
+        {
+            if (page is { Length: > 0 } && zip.GetEntry(Resolve(folder, page)) is { } pageEntry
+                && PicturePage(pageEntry) is { } picture)
+            {
+                var pageFolder = Path.GetDirectoryName(pageEntry.FullName)?.Replace('\\', '/') ?? string.Empty;
+                return zip.GetEntry(Resolve(pageFolder, picture));
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The address of a page's one picture, an <c>img</c> or an SVG <c>image</c>, when the page shows nothing else: no
+    /// other picture and hardly any text, as a cover page. Null for any other page, or one that isn't well-formed XHTML.
+    /// </summary>
+    private static string? PicturePage(ZipArchiveEntry page)
+    {
+        if (page.Length > MaxPageBytes)
         {
             return null;
         }
 
-        // The address is relative to the package file, and may be percent-encoded.
-        var folder = Path.GetDirectoryName(opfPath)?.Replace('\\', '/') ?? string.Empty;
-        var entryPath = NormalizePath(folder.Length == 0 ? Uri.UnescapeDataString(href) : $"{folder}/{Uri.UnescapeDataString(href)}");
-        return zip.GetEntry(entryPath);
+        XDocument document;
+        try
+        {
+            using var stream = page.Open();
+            // Pages name the XHTML DTD; it is neither fetched nor read.
+            document = Fetchshelf.Core.Metadata.EpubZip.Load(stream);
+        }
+        catch (System.Xml.XmlException)
+        {
+            return null;
+        }
+
+        if (document.Root?.Elements().FirstOrDefault(e => e.Name.LocalName == "body") is not { } body)
+        {
+            return null;
+        }
+
+        var pictures = body.Descendants()
+            .Select(e => e.Name.LocalName switch
+            {
+                "img" => (string?)e.Attribute("src") ?? string.Empty,
+                "image" => (string?)e.Attribute(XLink + "href") ?? (string?)e.Attribute("href") ?? string.Empty,
+                _ => null,
+            })
+            .Where(address => address is not null)
+            .ToList();
+        var text = string.Concat(body.DescendantNodes().OfType<XText>().Select(t => t.Value)).Count(c => !char.IsWhiteSpace(c));
+        return pictures is [{ Length: > 0 } address] && text <= MaxCoverPageText && !address.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
+            ? address
+            : null;
     }
 
-    private static bool IsRar(string path)
-    {
-        Span<byte> magic = stackalloc byte[4];
-        using var stream = File.OpenRead(path);
-        return stream.ReadAtLeast(magic, 4, throwOnEndOfStream: false) == 4 && magic.SequenceEqual("Rar!"u8);
-    }
+    /// <summary>An address inside the EPUB, relative to <paramref name="folder"/> and perhaps percent-encoded, as a zip entry name.</summary>
+    private static string Resolve(string folder, string href) => Fetchshelf.Core.Metadata.EpubZip.Resolve(folder, href) ?? string.Empty;
 
     /// <summary>The first image of a RAR archive, as for a zip; null when it has none or isn't a readable RAR archive.</summary>
     private static BookCover? RarFirstImage(string path)
@@ -275,27 +317,5 @@ public static class BookCoverExtractor
 
         var bytes = buffer.ToArray();
         return SniffImageType(bytes) is { } contentType ? new BookCover(bytes, contentType) : null;
-    }
-
-    /// <summary>Resolves "." and ".." in a path inside the zip.</summary>
-    private static string NormalizePath(string path)
-    {
-        var parts = new List<string>();
-        foreach (var part in path.Split('/'))
-        {
-            if (part == "..")
-            {
-                if (parts.Count > 0)
-                {
-                    parts.RemoveAt(parts.Count - 1);
-                }
-            }
-            else if (part is not ("." or ""))
-            {
-                parts.Add(part);
-            }
-        }
-
-        return string.Join('/', parts);
     }
 }

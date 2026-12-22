@@ -13,7 +13,8 @@ namespace Fetchshelf.Web.Pages.LibraryCheck;
 
 /// <summary>
 /// The Library check's findings (#25), with an action for each kind: delete an unknown folder or file, relink or remove
-/// the record of a book whose folder or files are gone. A finding acted on leaves the list; the rest wait for the next
+/// the record of a book whose folder or files are gone. Unknown folders and files can be ignored instead, which leaves them
+/// out of later checks; the ignored ones are listed at the end. A finding acted on leaves the list; the rest wait for the next
 /// check. While a check runs, the findings shown are the previous check's, and the actions are refused: the check holds
 /// the library write gate, and when it ends its findings replace the list the page showed.
 /// </summary>
@@ -49,8 +50,66 @@ public class IndexModel(
     /// <summary>Back to the page, with the library that was chosen.</summary>
     private RedirectToPageResult BackToPage() => RedirectToPage(new { Library = string.IsNullOrEmpty(Library) ? null : Library });
 
-    public void OnGet()
+    /// <summary>An ignored folder or file, for the list at the end of the page.</summary>
+    /// <param name="Exists">Whether the path is still there, looked at when the page is shown.</param>
+    public sealed record IgnoredPath(int Id, string Path, bool IsFolder, string? LibraryName, DateTimeOffset IgnoredAt, bool Exists);
+
+    /// <summary>The ignored folders and files in the chosen library, by path.</summary>
+    public IReadOnlyList<IgnoredPath> Ignored { get; private set; } = [];
+
+    public async Task OnGetAsync()
     {
+        var rows = await dbContext.LibraryCheckIgnores.AsNoTracking()
+            .Where(i => string.IsNullOrEmpty(Library) || i.LibraryName == Library)
+            .ToListAsync(HttpContext.RequestAborted);
+        Ignored = rows
+            .OrderBy(i => i.Path, StringComparer.Ordinal)
+            .Select(i => new IgnoredPath(i.Id, i.Path, i.IsFolder, i.LibraryName, i.IgnoredAt, i.IsFolder ? Directory.Exists(i.Path) : System.IO.File.Exists(i.Path)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// <b>Ignore selected</b>: the ticked unknown folders and files are left out of every later check, until no longer
+    /// ignored. They leave the list at once. Nothing on the disk is touched, so it is no bulk operation.
+    /// </summary>
+    public async Task<IActionResult> OnPostIgnoreAsync(List<int> selectedIds)
+    {
+        if (Refusal(selectedIds) is { } refusal)
+        {
+            return Refuse(refusal);
+        }
+
+        var unknown = selectedIds.Distinct().Select(results.Get).OfType<NumberedFinding>()
+            .Where(f => f.Finding.Kind is LibraryFindingKind.UnknownFolder or LibraryFindingKind.UnknownFile)
+            .ToList();
+        var paths = unknown.Select(f => f.Finding.Path).ToList();
+        var known = (await dbContext.LibraryCheckIgnores.Where(i => paths.Contains(i.Path)).Select(i => i.Path).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+        var now = DateTimeOffset.UtcNow;
+        foreach (var finding in unknown.Select(f => f.Finding).Where(f => known.Add(f.Path)))
+        {
+            dbContext.LibraryCheckIgnores.Add(new Data.Entities.LibraryCheckIgnoreEntity
+            {
+                Path = finding.Path,
+                IsFolder = finding.Kind == LibraryFindingKind.UnknownFolder,
+                LibraryName = finding.LibraryName,
+                IgnoredAt = now,
+            });
+        }
+
+        await dbContext.SaveChangesAsync();
+        results.Remove(unknown.Select(f => f.Id));
+        ActionMessage = $"Ignored {unknown.Count} {(unknown.Count == 1 ? "folder or file" : "folders or files")}; the next checks leave {(unknown.Count == 1 ? "it" : "them")} out.";
+        return BackToPage();
+    }
+
+    /// <summary><b>Stop ignoring selected</b>: forgets the ticked ignored paths; the next check lists those still unknown.</summary>
+    public async Task<IActionResult> OnPostStopIgnoringAsync(List<int> ignoreIds)
+    {
+        var rows = await dbContext.LibraryCheckIgnores.Where(i => ignoreIds.Contains(i.Id)).ToListAsync();
+        dbContext.LibraryCheckIgnores.RemoveRange(rows);
+        await dbContext.SaveChangesAsync();
+        ActionMessage = $"Stopped ignoring {rows.Count} {(rows.Count == 1 ? "folder or file" : "folders or files")}; the next check lists {(rows.Count == 1 ? "it" : "them")} again if still unknown.";
+        return BackToPage();
     }
 
     /// <summary>Polled while a check runs: nothing until it has ended, then a reload of the page, with its findings.</summary>

@@ -119,6 +119,9 @@ main {
 .site-footer { max-width: var(--content-max-width); margin: 0 auto; padding: 0 var(--page-gutter) 1.5rem; }
 .shortcuts { flex-basis: 100%; color: var(--text-muted); font-size: 0.8125rem; }
 .shortcuts > summary { cursor: pointer; width: fit-content; }
+/* The Library check's Ignored list: a section heading that folds, its marker on the heading's line. */
+.ignored-section > summary { cursor: pointer; width: fit-content; margin: 1rem 0 0.5rem; }
+.ignored-section > summary > h3 { display: inline; }
 .shortcuts ul { list-style: none; margin: 0.4rem 0 0; padding: 0; columns: 2 18rem; }
 .shortcuts kbd { padding: 0 0.35rem; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--surface); color: var(--text); }
 .shortcuts li { break-inside: avoid; }
@@ -1060,6 +1063,52 @@ table.burndown { width: auto; min-width: 20rem; }
 .book-files li { margin-bottom: 0.25rem; overflow-wrap: anywhere; }
 .book-audio-quality .label { color: var(--text-muted); margin-right: 0.5rem; }
 .book-file-quality:not(:empty)::before { content: "· "; }
+.book-file-read, .book-file-cbz { margin-left: 0.4rem; }
+
+/* The epub and comic readers: the check above, collapsed unless it found more than notes, and the book below. */
+.book-reader-head h2 { margin-bottom: 0.2rem; }
+.book-reader-head p { margin-top: 0; overflow-wrap: anywhere; }
+.book-check { margin: 0.5rem 0 1rem; }
+.book-check > summary { cursor: pointer; width: fit-content; }
+.book-check > summary > h3 { display: inline; margin-right: 0.4rem; }
+.book-check h4 { margin: 0.8rem 0 0.3rem; }
+.book-check-summary { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; }
+.book-check-summary .label { color: var(--text-muted); margin-right: 0.3rem; }
+.book-check-findings { padding-left: 1.2rem; margin: 0; }
+.book-check-findings > li { margin-bottom: 0.3rem; overflow-wrap: anywhere; }
+.book-check-files { margin: 0.15rem 0 0; padding-left: 1.2rem; font-size: 0.9em; }
+.book-check-severity {
+    --badge: var(--text-muted);
+    display: inline-block; min-width: 4.2rem; text-align: center;
+    padding: 0 0.4rem; margin-right: 0.3rem;
+    font-size: 0.75rem; font-weight: 600; line-height: 1.5;
+    color: var(--badge);
+    background: color-mix(in srgb, var(--badge) 14%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--badge) 55%, transparent);
+    border-radius: 3px;
+}
+.book-check-severity-error { --badge: var(--c-danger); }
+.book-check-severity-warning { --badge: var(--c-warn); }
+.book-check-severity-note { --badge: var(--c-info); }
+.book-reader-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin: 0.5rem 0; }
+.book-reader-nav select { max-width: min(30rem, 70vw); }
+.book-reader-nav a.book-reader-step {
+    padding: 0.2rem 0.7rem; border: 1px solid var(--border-strong); border-radius: 4px; text-decoration: none;
+}
+.book-reader-nav a[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+/* Most epub stylesheets assume a white page, so the chapter keeps one in dark mode too. */
+.epub-chapter {
+    display: block; width: 100%; height: calc(100vh - 10rem); min-height: 24rem;
+    border: 1px solid var(--border-strong); background: #fff; color-scheme: light;
+}
+
+/* The comic reader's page: fitted to the width or the height of the window, or at its own size, scrolling then. */
+.comic-hint { margin: 0 0 0.4rem; }
+.comic-page { overflow: auto; text-align: center; border: 1px solid var(--border-strong); background: var(--surface); }
+.comic-page img { display: block; margin: 0 auto; cursor: pointer; }
+.comic-page.fit-width img { width: 100%; height: auto; }
+.comic-page.fit-height img { height: calc(100vh - 12rem); min-height: 20rem; width: auto; max-width: 100%; object-fit: contain; }
+.comic-page.fit-original img { max-width: none; }
 
 /* The login page: a narrow form on its own, as the menus aren't shown before logging in. */
 .login { max-width: 26rem; margin: 2rem auto; }

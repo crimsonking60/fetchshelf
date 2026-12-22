@@ -72,9 +72,10 @@ public sealed partial class MamClient(
 
     /// <summary>
     /// The unsatisfied snatches counted with the torrents fetched since, while MAM may not count them yet (see
-    /// <see cref="UnsatCatchUpWindow"/>); null when there are none. A fetch also makes the next account read go to MAM.
+    /// <see cref="UnsatCatchUpWindow"/>), and the MAM ids of those torrents, each counted once however often its file is
+    /// fetched; null when there are none. A fetch also makes the next account read go to MAM.
     /// </summary>
-    private (long Count, DateTimeOffset LastFetchAt)? _unsatWithFetched;
+    private (long Count, DateTimeOffset LastFetchAt, HashSet<long> MamIds)? _unsatWithFetched;
     private bool _accountStateStale;
     private DateTimeOffset? _lastSuccessAt;
     private MamRefusal? _lastRefusal;
@@ -259,18 +260,35 @@ public sealed partial class MamClient(
 
     /// <summary>
     /// A torrent file was fetched: it takes an unsatisfied-snatch slot. The next account read goes to MAM, and counts it
-    /// until MAM does, for at most <see cref="UnsatCatchUpWindow"/>. Called with <see cref="_stateGate"/> not held.
+    /// until MAM does, for at most <see cref="UnsatCatchUpWindow"/>. A torrent whose file was fetched before within the
+    /// window, such as one fetched again with a wedge, is counted once. Called with <see cref="_stateGate"/> not held.
     /// </summary>
-    private void TorrentFetched()
+    private void TorrentFetched(long mamId)
     {
         var now = _timeProvider.GetUtcNow();
         lock (_stateGate)
         {
-            var counted = Math.Max(
-                _unsatWithFetched is { } pending && now - pending.LastFetchAt < UnsatCatchUpWindow ? pending.Count : 0,
-                _lastAccountState?.State.UnsatCount ?? 0);
-            _unsatWithFetched = (counted + 1, now);
+            var current = _unsatWithFetched is { } pending && now - pending.LastFetchAt < UnsatCatchUpWindow ? pending : default((long Count, DateTimeOffset LastFetchAt, HashSet<long> MamIds)?);
+            var mamIds = current?.MamIds ?? [];
+            var counted = Math.Max(current?.Count ?? 0, _lastAccountState?.State.UnsatCount ?? 0);
+            _unsatWithFetched = mamIds.Add(mamId) ? (counted + 1, now, mamIds) : (counted, now, mamIds);
             _accountStateStale = true;
+        }
+    }
+
+    /// <summary>
+    /// A fetched torrent wasn't added to qBittorrent, as qBittorrent had it already or it was no longer free: it takes no
+    /// new unsatisfied-snatch slot, so it stops being counted.
+    /// </summary>
+    public void TorrentNotAdded(long mamId)
+    {
+        lock (_stateGate)
+        {
+            if (_unsatWithFetched is { } pending && pending.MamIds.Remove(mamId))
+            {
+                _unsatWithFetched = pending with { Count = pending.Count - 1 };
+                _accountStateStale = true;
+            }
         }
     }
 

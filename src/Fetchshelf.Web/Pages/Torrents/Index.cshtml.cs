@@ -433,8 +433,8 @@ public class IndexModel(
         // The filters on columns and on the author and series rows run in SQL. Status, problems, the search text and
         // the sort still run in memory on what is left: the SQLite EF Core provider cannot translate an ORDER BY over a
         // DateTimeOffset column (CreatedAt), SQLite's substring match is case-sensitive, and the search text is matched
-        // against the serialized metadata. This app's realistic data volume (a self-hosted single-user library) makes
-        // that an acceptable trade-off.
+        // against the serialized metadata and the info-hash. This app's realistic data volume (a self-hosted single-user
+        // library) makes that an acceptable trade-off.
         var torrents = dbContext.Torrents.AsNoTracking();
         collectionsWithLinkedBooks = await TorrentListFilters.CollectionsWithLinkedBooksAsync(torrents, HttpContext.RequestAborted);
 
@@ -532,7 +532,9 @@ public class IndexModel(
         var matched = (await torrents.ToListAsync())
             .Where(t => TorrentListFilters.MatchesStatus(t, Status, collectionsWithLinkedBooks))
             .Where(t => TorrentListFilters.MatchesProblem(t, Problem, formatPreferenceLists))
-            .Where(t => string.IsNullOrWhiteSpace(Q) || TorrentSearchMatcher.Matches(metadataById[t.Id] = TorrentMetadataSerializer.Deserialize(t.MetadataJson), Q))
+            .Where(t => string.IsNullOrWhiteSpace(Q)
+                || TorrentSearchMatcher.Matches(metadataById[t.Id] = TorrentMetadataSerializer.Deserialize(t.MetadataJson), Q)
+                || TorrentSearchMatcher.MatchesHash(t.Id, Q))
             .ToList();
 
         var descending = SortState.From(Sort, Dir).Descending;

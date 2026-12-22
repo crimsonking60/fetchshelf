@@ -251,8 +251,21 @@ public class DetailModel(
         return RedirectToPage(new { id });
     }
 
-    /// <summary>The panel of this torrent's Refresh and relink, which polls itself while it waits or runs.</summary>
-    public PartialViewResult OnGetBulkOperations(string id) => Partial("_BulkOperationsPartial", BulkOperations);
+    /// <summary>
+    /// The panel of this torrent's Refresh and relink, which polls itself while it waits or runs. The poll that finds
+    /// them all ended reloads the page (HX-Refresh), as the details and files above it are those from before.
+    /// </summary>
+    public PartialViewResult OnGetBulkOperations(string id)
+    {
+        var panel = BulkOperations;
+        if (HttpMethods.IsGet(Request.Method) && Request.Headers.ContainsKey("HX-Request")
+            && panel.Operations.Count > 0 && panel.Operations.All(o => o.HasEnded))
+        {
+            Response.Headers["HX-Refresh"] = "true";
+        }
+
+        return Partial("_BulkOperationsPartial", panel);
+    }
 
     /// <summary><b>Cancel</b>: a Refresh and relink still waiting never starts; one running finishes the torrent.</summary>
     public IActionResult OnPostCancelBulk(string id, int operationId)

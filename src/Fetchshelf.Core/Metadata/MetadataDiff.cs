@@ -7,11 +7,14 @@ public sealed record FieldChange(string Field, string From, string To);
 public static class MetadataDiff
 {
     /// <summary>
-    /// Every field an Updated event can record, in the order <see cref="Between"/> records them, and last
+    /// Every field an Updated event can record, in the order <see cref="ByHand"/> records them, and last
     /// <see cref="FirstPublished"/>, which the Edit page records on its own.
     /// </summary>
     public static readonly IReadOnlyList<string> Fields =
-        ["Title", "Authors", "Narrators", "Series", "Language", "LegacyCategory", "MainCategory", "Genres", "Flags", FirstPublished];
+        ["Title", "Authors", "Narrators", "Series", "Language", "LegacyCategory", "MainCategory", "Genres", "Flags", "Description", "Isbn", FirstPublished];
+
+    /// <summary>How much of a description an Updated event shows, before an ellipsis.</summary>
+    private const int DescriptionShown = 60;
 
     /// <summary>The first published year set by hand, which isn't part of the metadata.</summary>
     public const string FirstPublished = "FirstPublished";
@@ -30,6 +33,32 @@ public static class MetadataDiff
         AddIfChanged(changes, "Genres", GenresText(from), GenresText(to));
         AddIfChanged(changes, "Flags", from.Flags.ToString(), to.Flags.ToString());
         return changes;
+    }
+
+    /// <summary>
+    /// The fields an edit by hand changed: those of <see cref="Between"/>, and the description and ISBN, which only the
+    /// Edit page changes. MAM's own changes to them aren't recorded, as they are kept with the rest of MAM's details
+    /// only when another field changes as well.
+    /// </summary>
+    public static List<FieldChange> ByHand(TorrentMetadata from, TorrentMetadata to)
+    {
+        var changes = Between(from, to);
+        var fromText = DescriptionText.From(from.Description) ?? string.Empty;
+        var toText = DescriptionText.From(to.Description) ?? string.Empty;
+        if (!string.Equals(fromText, toText, StringComparison.Ordinal))
+        {
+            changes.Add(new FieldChange("Description", Shortened(fromText), Shortened(toText)));
+        }
+
+        AddIfChanged(changes, "Isbn", from.Isbn ?? string.Empty, to.Isbn ?? string.Empty);
+        return changes;
+    }
+
+    /// <summary>A description's start, on one line.</summary>
+    private static string Shortened(string text)
+    {
+        var line = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return line.Length <= DescriptionShown ? line : line[..DescriptionShown].TrimEnd() + "…";
     }
 
     /// <summary>Every series on one line, as the edit page writes them: <c>Name #1,2; Other</c>.</summary>

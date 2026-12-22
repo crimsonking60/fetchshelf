@@ -93,6 +93,37 @@ public sealed class BookCatalogReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadAsync_ADescriptionWrittenByHand_ComesBeforeTheLookedUpOne()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await SeedAsync(context, "edited", "/library/ebooks/Author/Edited");
+        var torrent = await context.Torrents.SingleAsync(t => t.Id == "edited");
+        torrent.MetadataJson = TorrentMetadataSerializer.Serialize(TorrentMetadataSerializer.Deserialize(torrent.MetadataJson) with
+        {
+            Description = "Written by hand.",
+            DescriptionEditedByHand = true,
+            MetadataSource = MetadataSource.Manual,
+        });
+        context.BookLookups.Add(new BookLookupEntity { TorrentId = "edited", Source = "Hardcover", Description = "Looked up.", CheckedAt = DateTimeOffset.UtcNow });
+        await context.SaveChangesAsync();
+
+        var catalog = await new BookCatalogReader(context, Libraries, lookedUpDescription: true).ReadAsync();
+
+        Assert.Equal("Written by hand.", catalog.Find("edited")!.Description);
+    }
+
+    [Theory]
+    [InlineData(false, "Looked up.")]
+    [InlineData(true, null)]
+    public void LookedUpDetails_TheLookedUpDescription_OnlyWhenNoneWasWrittenByHand(bool byHand, string? expected)
+    {
+        var metadata = OrganizerTestSupport.BuildMetadata("Book") with { Description = "Mine.", DescriptionEditedByHand = byHand };
+        var lookup = new BookLookupEntity { TorrentId = "t", Source = "Hardcover", Description = "Looked up.", CheckedAt = DateTimeOffset.UtcNow };
+
+        Assert.Equal(expected, BookLookupDetails.From(lookup, null, metadata, lookedUpDescription: true).Description);
+    }
+
+    [Fact]
     public async Task ReadAsync_SplitCollection_HasEachBookButNotTheCollection()
     {
         using var context = OrganizerTestSupport.CreateContext(DbPath);

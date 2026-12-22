@@ -452,6 +452,33 @@ namespace Fetchshelf.Data.Migrations
                     b.ToTable("JobRuns");
                 });
 
+            modelBuilder.Entity("Fetchshelf.Data.Entities.LibraryCheckIgnoreEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("IgnoredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsFolder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LibraryName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Path")
+                        .IsUnique();
+
+                    b.ToTable("LibraryCheckIgnores");
+                });
+
             modelBuilder.Entity("Fetchshelf.Data.Entities.ListEntity", b =>
                 {
                     b.Property<string>("Id")
@@ -757,6 +784,9 @@ namespace Fetchshelf.Data.Migrations
 
                     b.Property<string>("CollectionId")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastBooksJson")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("ShelfId")

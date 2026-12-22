@@ -11,7 +11,7 @@
     @* A changed dropdown applies straight away; the button is for the search text. *@
     <form method="get" class="toolbar-stack">
         <div class="toolbar search-line">
-            <input type="text" name="Q" value="@Model.Q" placeholder="Search title, author, series" aria-label="Search" />
+            <input type="text" name="Q" value="@Model.Q" placeholder="Search title, author, series or hash" aria-label="Search" />
             <button type="submit" class="primary">Search</button>
             @if (Model.HasCollectionBooks || !string.IsNullOrEmpty(Model.CollectionBooks))
             {

@@ -1,0 +1,86 @@
+@page
+@model Fetchshelf.Web.Pages.Books.ComicModel
+@using Fetchshelf.Core.Catalog
+@using Fetchshelf.Web.Catalog
+@{
+    ViewData["Title"] = $"Read {Model.Book.Title}";
+    var book = Model.Book;
+    var report = Model.Report;
+    var pages = report.Pages;
+    var hrefs = Model.PageHrefs;
+    string PageLink(int page) => Url.Page("/Books/Comic", new { id = book.Id, index = Model.Index, p = page }) ?? string.Empty;
+}
+
+<p><a id="back-to-book" asp-page="/Books/Detail" asp-route-id="@book.Id">Back to the book</a></p>
+<div class="book-reader-head">
+    <h2 id="book-title">@book.Title</h2>
+    <p class="muted">
+        @if (book.Authors.Count > 0)
+        {
+            <text>@string.Join(", ", book.Authors) · </text>
+        }
+        @Model.ComicFile.RelativePath, @Fetchshelf.Web.Pages.Books.DetailModel.Size(Model.ComicFile.SizeBytes)
+        · <a id="comic-download" href="@BookEndpoints.FileHref(book, CatalogFileKind.Ebook, Model.Index)" download>Download</a>
+        @if (Model.IsCbr)
+        {
+            <text>· <a id="comic-download-cbz" href="@BookEndpoints.CbzHref(book, Model.Index)" download title="The same comic as a zip, for readers that can't open CBR">as CBZ</a></text>
+        }
+    </p>
+</div>
+
+<partial name="_BookCheckPartial" model="Model.Check" />
+
+@if (report.Readable)
+{
+    var current = Model.PageNumber;
+    var rtl = report.RightToLeft;
+    // Right to left, the button on the left goes forward, as the page turns that way.
+    var back = (Id: "comic-previous", Text: "Previous", Page: current - 1, Step: -1);
+    var forward = (Id: "comic-next", Text: "Next", Page: current + 1, Step: 1);
+    var (left, right) = rtl ? (forward, back) : (back, forward);
+    @* Without scripts the dropdown and buttons are a form and links; comic-reader.js swaps the page in place. *@
+    <form id="comic-nav" class="book-reader-nav" method="get" data-comic-reader data-pages="@System.Text.Json.JsonSerializer.Serialize(hrefs)" data-rtl="@(rtl ? "true" : "false")">
+        @foreach (var step in new[] { left, right })
+        {
+            if (step == right)
+            {
+                <label>Page
+                    <select id="comic-page-choice" name="p">
+                        @for (var i = 0; i < pages.Count; i++)
+                        {
+                            <option value="@(i + 1)" selected="@(i + 1 == current)">@(i + 1) of @pages.Count, @pages[i]</option>
+                        }
+                    </select>
+                </label>
+                <button type="submit" data-comic-go>Go</button>
+            }
+            var enabled = step.Page >= 1 && step.Page <= pages.Count;
+            <a id="@step.Id" class="button-link book-reader-step" href="@(enabled ? PageLink(step.Page) : null)" data-comic-step="@step.Step" aria-disabled="@(enabled ? null : "true")">@step.Text</a>
+        }
+        @* Only with the script, which applies it. *@
+        <label id="comic-fit-choice" hidden>Fit
+            <select id="comic-fit" data-comic-fit>
+                <option value="width">Width</option>
+                <option value="height">Height</option>
+                <option value="original">Original size</option>
+            </select>
+        </label>
+    </form>
+    <p class="muted comic-hint">
+        @if (rtl)
+        {
+            <text>This comic reads right to left (ComicInfo.xml says so): the left side of the page and the left arrow key go forward.</text>
+        }
+        else
+        {
+            <text>Click the right or left side of the page, or press the arrow keys, to move a page.</text>
+        }
+    </p>
+    <div id="comic-page-frame" class="comic-page fit-width">
+        <img id="comic-page" src="@hrefs[current - 1]" alt="Page @current of @pages.Count" />
+    </div>
+}
+
+@section Scripts {
+    <script src="~/js/comic-reader.js" asp-append-version="true" defer></script>
+}

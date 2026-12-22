@@ -113,8 +113,9 @@ public static class JobOutcomes
             summary.FilesMissing > 0 ? Count(summary.FilesMissing, "book", "books") + " with files missing" : null,
             summary.CollectionsNotSplit > 0 ? Count(summary.CollectionsNotSplit, "collection", "collections") + " not split" : null,
         }.OfType<string>().ToList();
+        var ignored = summary.Ignored > 0 ? $" ({summary.Ignored} ignored)" : string.Empty;
         return new JobOutcome(
-            parts.Count == 0 ? "The library matches the records" : string.Join(", ", parts) + "; see the Library check page",
+            (parts.Count == 0 ? "The library matches the records" : string.Join(", ", parts) + "; see the Library check page") + ignored,
             new Dictionary<string, long>
             {
                 ["unknown_folders"] = summary.UnknownFolders,
@@ -122,6 +123,7 @@ public static class JobOutcomes
                 ["folders_missing"] = summary.FoldersMissing,
                 ["files_missing"] = summary.FilesMissing,
                 ["collections_not_split"] = summary.CollectionsNotSplit,
+                ["ignored"] = summary.Ignored,
             });
     }
 
@@ -163,7 +165,17 @@ public static class JobOutcomes
             {
                 (collections.Created, "made"), (collections.Updated, "updated"), (collections.Deleted, "deleted"), (collections.Failed, "failed, see the log"),
             };
-            line += "; shelf collections: " + string.Join(", ", done.Where(d => d.Count > 0).Select(d => $"{d.Count} {d.Text}"));
+            if (done.Any(d => d.Count > 0))
+            {
+                line += "; shelf collections: " + string.Join(", ", done.Where(d => d.Count > 0).Select(d => $"{d.Count} {d.Text}"));
+            }
+
+            var fromAbs = new (int Count, string Text)[] { (collections.PutOn, "put on"), (collections.TakenOff, "taken off") };
+            if (fromAbs.Any(d => d.Count > 0))
+            {
+                line += "; changed in Audiobookshelf: " + string.Join(", ", fromAbs.Where(d => d.Count > 0).Select(d => $"{Count(d.Count, "book", "books")} {d.Text}"))
+                    + " shelves";
+            }
         }
 
         return Finish(

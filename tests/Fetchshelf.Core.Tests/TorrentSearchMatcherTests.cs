@@ -47,4 +47,15 @@ public class TorrentSearchMatcherTests
     public void Matches_TextOnlyInTheDescription_IsNoMatch() =>
         Assert.False(TorrentSearchMatcher.Matches(
             Book("The Way of Kings", ["Brandon Sanderson"], description: "Further adventures await."), "adventures"));
+
+    [Theory]
+    [InlineData("0123456789abcdef0123456789abcdef01234567", true)]
+    [InlineData("0123456789ABCDEF", true)]
+    [InlineData(" 01234567 ", true)]
+    [InlineData("0123456", false)]
+    [InlineData("abcdef01", false)]
+    [InlineData("01234567 89", false)]
+    [InlineData("0123456g", false)]
+    public void MatchesHash_TheHashOrItsStart_OfAtLeastEightDigits(string query, bool expected) =>
+        Assert.Equal(expected, TorrentSearchMatcher.MatchesHash("0123456789abcdef0123456789abcdef01234567", query));
 }

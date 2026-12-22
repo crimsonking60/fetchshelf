@@ -98,5 +98,10 @@ public static class EventLabels
     }
 
     /// <summary>A recorded field's name as the page shows it.</summary>
-    public static string FieldName(string field) => field == "LegacyCategory" ? "Category" : field;
+    public static string FieldName(string field) => field switch
+    {
+        "LegacyCategory" => "Category",
+        "Isbn" => "ISBN",
+        _ => field,
+    };
 }

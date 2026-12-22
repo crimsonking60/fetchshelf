@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using Fetchshelf.Core.Catalog;
 using Fetchshelf.Data.Opds;
+using Fetchshelf.Tests.Shared;
 
 namespace Fetchshelf.Data.Tests;
 
@@ -37,13 +38,86 @@ public sealed class BookCoverExtractorTests : IDisposable
         </container>
         """);
 
-    private static (string, byte[]) Opf(string metadata, string manifest, string path = "OEBPS/content.opf") => Text(path, $"""
+    private static (string, byte[]) Opf(string metadata, string manifest, string path = "OEBPS/content.opf", string after = "") => Text(path, $"""
         <?xml version="1.0"?>
         <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
           <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">{metadata}</metadata>
           <manifest>{manifest}</manifest>
+          {after}
         </package>
         """);
+
+    /// <summary>An XHTML page with the given body, naming the XHTML 1.1 DTD as Sigil's pages do.</summary>
+    private static (string, byte[]) Page(string name, string body) => Text(name, $"""
+        <?xml version="1.0" encoding="utf-8"?>
+        <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+        <html xmlns="http://www.w3.org/1999/xhtml" xmlns:svg="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+        <head><title></title></head>
+        <body>{body}</body>
+        </html>
+        """);
+
+    /// <summary>An EPUB without a declared cover, whose first page to be read has the given body.</summary>
+    private static string WriteEpubOpeningWith(string folder, string body) => WriteZip(folder, "magazine.epub",
+        ContainerXml(),
+        Opf("",
+            """
+            <item id="text" href="Text/story.xhtml" media-type="application/xhtml+xml"/>
+            <item id="main.xhtml" href="Text/main.xhtml" media-type="application/xhtml+xml"/>
+            <item id="pic" href="Images/fsf1956%20sept.jpg" media-type="image/jpeg"/>
+            <item id="art" href="Images/main-1.png" media-type="image/png"/>
+            """,
+            after: """<spine><itemref idref="main.xhtml"/><itemref idref="text"/></spine><guide></guide>"""),
+        Page("OEBPS/Text/main.xhtml", body),
+        Page("OEBPS/Text/story.xhtml", """<p>Once upon a time.</p><img src="../Images/main-1.png" alt=""/>"""),
+        ("OEBPS/Images/fsf1956 sept.jpg", Jpeg),
+        ("OEBPS/Images/main-1.png", Png));
+
+    [Fact]
+    public void Extract_NoDeclaredCover_TakesTheOnePictureOfTheFirstPage()
+    {
+        var path = WriteEpubOpeningWith(_root, """<div style="text-align: center;"><img alt="fsf1956 sept" src="../Images/fsf1956%20sept.jpg"/></div>""");
+
+        Assert.Equal(Jpeg, BookCoverExtractor.Extract(path)!.Bytes);
+    }
+
+    [Fact]
+    public void Extract_NoDeclaredCover_TakesAnSvgPictureOfTheFirstPage()
+    {
+        var path = WriteEpubOpeningWith(_root, """<p>Cover</p><svg:svg viewBox="0 0 600 841"><svg:image xlink:href="../Images/fsf1956%20sept.jpg"/></svg:svg>""");
+
+        Assert.Equal(Jpeg, BookCoverExtractor.Extract(path)!.Bytes);
+    }
+
+    [Theory]
+    [InlineData("""<p>Contents: the first story, the second story, the third story and the editor's note.</p><img src="../Images/fsf1956%20sept.jpg"/>""")]
+    [InlineData("""<img src="../Images/fsf1956%20sept.jpg"/><img src="../Images/main-1.png"/>""")]
+    [InlineData("""<p>No picture at all</p>""")]
+    public void Extract_NoDeclaredCover_AFirstPageThatIsMoreThanAPicture_IsNoCover(string body)
+    {
+        Assert.Null(BookCoverExtractor.Extract(WriteEpubOpeningWith(_root, body)));
+    }
+
+    [Fact]
+    public void Extract_NoDeclaredCover_TheGuidesCoverPageComesBeforeTheFirstPage()
+    {
+        var path = WriteZip(_root, "book.epub",
+            ContainerXml(),
+            Opf("",
+                """
+                <item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>
+                <item id="front" href="front.xhtml" media-type="application/xhtml+xml"/>
+                <item id="a" href="a.png" media-type="image/png"/>
+                <item id="b" href="b.jpg" media-type="image/jpeg"/>
+                """,
+                after: """<spine><itemref idref="title"/><itemref idref="front"/></spine><guide><reference type="cover" href="front.xhtml#top"/></guide>"""),
+            Page("OEBPS/title.xhtml", """<img src="a.png"/>"""),
+            Page("OEBPS/front.xhtml", """<img src="b.jpg"/>"""),
+            ("OEBPS/a.png", Png),
+            ("OEBPS/b.jpg", Jpeg));
+
+        Assert.Equal(Jpeg, BookCoverExtractor.Extract(path)!.Bytes);
+    }
 
     /// <summary>A small EPUB 3 with its cover declared by <c>properties="cover-image"</c>.</summary>
     internal static string WriteEpubWithCover(string folder, string fileName) => WriteZip(folder, fileName,
@@ -108,55 +182,8 @@ public sealed class BookCoverExtractorTests : IDisposable
         Assert.Equal(Png, BookCoverExtractor.Extract(path)!.Bytes);
     }
 
-    /// <summary>
-    /// A RAR 4 archive with its files stored uncompressed, built by hand since nothing here writes RAR: a marker, the
-    /// archive header, a header and the data for each file, and the end block. Each header's check is the low half of
-    /// the CRC-32 of the rest of it.
-    /// </summary>
-    internal static string WriteRar(string folder, string fileName, params (string Name, byte[] Bytes)[] entries)
-    {
-        static byte[] Block(byte type, ushort flags, byte[] body)
-        {
-            byte[] rest = [type, .. BitConverter.GetBytes(flags), .. BitConverter.GetBytes((ushort)(7 + body.Length)), .. body];
-            return [.. BitConverter.GetBytes((ushort)(Crc32(rest) & 0xFFFF)), .. rest];
-        }
-
-        var file = new List<byte>("Rar!\x1a\x07\x00"u8.ToArray());
-        file.AddRange(Block(0x73, 0, new byte[6]));
-        foreach (var (name, bytes) in entries)
-        {
-            var nameBytes = Encoding.UTF8.GetBytes(name);
-            byte[] header =
-            [
-                .. BitConverter.GetBytes((uint)bytes.Length), .. BitConverter.GetBytes((uint)bytes.Length), 0,
-                .. BitConverter.GetBytes(Crc32(bytes)), .. BitConverter.GetBytes(0x5A210000u),
-                29, 0x30, .. BitConverter.GetBytes((ushort)nameBytes.Length), .. BitConverter.GetBytes(0x20u), .. nameBytes,
-            ];
-            file.AddRange(Block(0x74, 0x8000, header));
-            file.AddRange(bytes);
-        }
-
-        file.AddRange(Block(0x7B, 0x4000, []));
-        var path = Path.Combine(folder, fileName);
-        File.WriteAllBytes(path, [.. file]);
-        return path;
-    }
-
-    /// <summary>The CRC-32 RAR and zip use (polynomial 0xEDB88320), bit by bit: short inputs only.</summary>
-    private static uint Crc32(byte[] bytes)
-    {
-        var crc = 0xFFFFFFFFu;
-        foreach (var b in bytes)
-        {
-            crc ^= b;
-            for (var bit = 0; bit < 8; bit++)
-            {
-                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
-            }
-        }
-
-        return ~crc;
-    }
+    private static string WriteRar(string folder, string fileName, params (string Name, byte[] Bytes)[] entries) =>
+        TestRar.Write(folder, fileName, entries);
 
     [Fact]
     public void Extract_CbrFirstImageByName()

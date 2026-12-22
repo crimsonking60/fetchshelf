@@ -96,6 +96,37 @@ public partial class TorrentDetailActionsTests
     }
 
     [Fact]
+    public async Task Panel_ThePollThatFindsRefreshAndRelinkEnded_ReloadsThePage()
+    {
+        // The details and files above the panel are those from before it ran, so the page reloads to show what changed.
+        using var fixture = new FetchshelfWebAppFixture(ConfigWithQBittorrent("/library"));
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, Hash, OrganizerTestSupport.BuildMetadata());
+        var client = fixture.CreateClient();
+        using var scope = fixture.CreateScope();
+        async Task<HttpResponseMessage> PollAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/torrents/{Hash}?handler=BulkOperations");
+            request.Headers.Add("HX-Request", "true");
+            return await client.SendAsync(request);
+        }
+
+        using (await scope.ServiceProvider.GetRequiredService<Data.Organizer.LibraryWriteGate>().AcquireAsync(CancellationToken.None))
+        {
+            await PostAsync(client, "RefreshAndRelink");
+            using var waiting = await PollAsync();
+            Assert.False(waiting.Headers.Contains("HX-Refresh"));
+        }
+
+        await OrganizerTestSupport.BulkOperationsEndedAsync(fixture);
+        using var ended = await PollAsync();
+        var html = await client.GetStringAsync($"/torrents/{Hash}");
+
+        Assert.Equal("true", Assert.Single(ended.Headers.GetValues("HX-Refresh")));
+        Assert.Contains("<a href=\"\" data-bulk-reload>Reload the page</a>", html);
+        Assert.DoesNotContain("hx-trigger=\"every 2s\"", html);
+    }
+
+    [Fact]
     public async Task ABooksPage_ShowsItsCollectionsRefreshAndRelink()
     {
         var collection = new string('c', 40);

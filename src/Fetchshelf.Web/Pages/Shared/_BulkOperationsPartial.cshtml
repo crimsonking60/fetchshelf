@@ -43,7 +43,8 @@
             }
             else if (operation.HasEnded)
             {
-                <a href="">@Model.ReloadLabel</a>
+                @* A reload of the page as it is, by bulk-bar.js: a link to the address the page is at doesn't reload it in every browser. *@
+                <a href="" data-bulk-reload>@Model.ReloadLabel</a>
                 <form method="post" asp-page="@bulkPage" asp-page-handler="DismissBulk" asp-route-id="@routeId"
                       hx-post="@Url.Page(bulkPage, "DismissBulk", new { id = routeId })" hx-target="#bulk-operations" hx-swap="outerHTML">
                     @Html.AntiForgeryToken()

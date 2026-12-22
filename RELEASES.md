@@ -5,6 +5,59 @@ number within that month. Container images are published as `ghcr.io/crimsonking
 
 Before upgrading, read the **Upgrading** notes of every release between your version and the new one.
 
+## 2026.12.3 - 2026-12-16
+
+The **queue is the backlog**: autograbs, lists and Upgrade queue everything they match, up to
+`max_active_downloads`, and the queue has **an order of its own**, with rows moved, paused and resumed, and **Why it
+waits** for each waiting row. **Authors and series followed on Hardcover** are followed here, under MAM's names. A
+book's details on the Books page get **Upload cover**.
+
+### Upgrading
+
+- **Database migrations** run at startup: new columns on `SelectedTorrents` (the queue's order, pausing, and the last
+  Download run's outcome) and `Follows`, and `StoppedSeries` becomes `StoppedFollows`, keeping the series stopped
+  before (#333, #335, #338). Data upgrade 10 numbers the waiting selections oldest first, so the queue starts in the
+  order it had, with nothing paused. Going back to an older version is not possible. With a
+  [`[backup]`](https://fetchshelf.readthedocs.io/en/v2026.12.3/configuration/#backup) section, a backup is taken first,
+  named `data-<time>-2026.12.2-before-2026.12.3.db`; without one, back up the data folder first.
+- **Autograb, list and Upgrade runs no longer stop at the free unsatisfied-snatch slots.** They queue everything that
+  matches, up to the block's `max_active_downloads`, and the torrents download as the account allows, in the queue's
+  order. A long list can put many torrents on the Queue page at once; set `max_active_downloads` on it to keep its
+  share small (#336).
+- **An autograb without `max_active_downloads` now has a cap of 20 waiting selections**; the autograbs without a
+  `name` share one. Set `max_active_downloads` (with a `name`) for another number (#336).
+- **The first Download run takes off the queue** what the library already has, and says how many (#337).
+- **New settings**, all off until set:
+  [`[follow] hardcover_authors`, `hardcover_series` and `[[follow.hardcover_name]]`](https://fetchshelf.readthedocs.io/en/v2026.12.3/configuration/#follows-from-hardcover)
+  (#338).
+- **Upload cover** writes into the library folders, which the Link job already has write access to (#340).
+
+### Added
+
+- **Queue**: an order of its own, with rows moved up and down, paused and resumed, one at a time or all matching the
+  filters; torrents picked by hand go in at the top (#333).
+- **Queue**: **Why it waits** for each waiting row, and what the last Download run found (#335).
+- **Following**: the authors and series followed on Hardcover, under MAM's names, with `[[follow.hardcover_name]]`
+  for names written otherwise on MAM; a follow whose name finds nothing on MAM says so (#338).
+- **Books**: **Upload cover** in a book's details saves an image as the book's cover in its folder (#340).
+
+### Changed
+
+- **Autograbs, lists and Upgrade** select everything they match, up to `max_active_downloads` (20 for an autograb
+  without it); a list book shows its place in the queue on its list's page, and **Match by hand** swaps a queued
+  torrent (#336).
+- **Download**: a queued torrent whose book reached the library meanwhile leaves the queue (#337).
+- **Download**: a new selection says why it waits, instead of that it is starting (#334).
+- **Download**: the run's summary counts every torrent that stays queued, with each reason; *Selections are waiting*
+  is also sent when the freeleech wedges hold them back (#342).
+- **Books**: a cover is checked again at each showing, so an uploaded one shows at once (#340).
+
+### Fixed
+
+- **Unsatisfied snatches**: a torrent fetched twice, as with a wedge, counts once, and one that isn't added to
+  qBittorrent doesn't count (#343).
+- **Books**: a book without a cover no longer logs a warning for each showing (#339).
+
 ## 2026.12.2 - 2026-12-14
 
 **Magic shelves** choose their books by rules, and shelves can be kept as **Audiobookshelf collections**. The Books

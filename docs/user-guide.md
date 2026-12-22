@@ -815,9 +815,15 @@ The catalog offers:
   the start of its description, since OPDS has no series field.
 - **Downloads** of the ebook file Fetchshelf linked for the book, named like `Title - Author.epub`. A book
   split into several files offers each part.
+- **Comics as CBZ.** Many comic readers can't open CBR, the RAR form most comics come in, so a CBR is always offered
+  as a CBZ. Fetchshelf turns it from RAR into a zip while it downloads, with the pages as they are, so nothing is
+  written to disk and the library and seeding are left alone. The download has its size, so the reader shows its
+  progress, but an interrupted one starts over. A CBR that is really a zip, as some are, is sent as it is under the
+  CBZ name, and so is a CBZ; a CBZ that is really RAR is turned into a zip too. An encrypted, damaged or multi-volume
+  RAR can't be turned into a zip and is sent as the CBR it is; the log says why.
 - **Covers:** the image in the book's own folder, such as the `cover.jpg` that
-  [`covers`](configuration.md#top-level-settings) writes, else the cover inside an EPUB file, the cover a MOBI, AZW
-  or AZW3 file names, the first page of a CBZ or CBR comic, or the picture filling a PDF's first page, put together
+  [`covers`](configuration.md#top-level-settings) writes, else the cover inside an EPUB file (or, when the EPUB names
+  none, the one picture its cover page or first page shows on its own), the cover a MOBI, AZW or AZW3 file names, the first page of a CBZ or CBR comic, or the picture filling a PDF's first page, put together
   when a scan cut it into strips or into pictures of different sizes that fill the page, and turned into a JPEG when
   it is JPEG 2000. A PDF whose cover is drawn as text and shapes, made of pictures apart or layered over each other,
   or scanned in black and white (JBIG2 or fax pictures), a MOBI, AZW or AZW3 that names no cover, and other formats,
@@ -909,6 +915,9 @@ Each book:
   details**, its page under **Torrents**. A book on one of the [lists](#lists) has a **Lists** row naming them, each a
   link to the list's books here, under **Lists**. On a phone the cover shows above the details, with each name above its value.
 - **Upload cover**, in a book's details, saves an image as the book's cover in its folder: see [Covers](#covers).
+- **Follow**, in a book's details with a [`[follow]`](configuration.md#follow) section, follows its series or an author,
+  as on a torrent's page: see [Completing series and following authors](#completing-series-and-following-authors). One already followed shows
+  as a link to its page on the **Following** page.
 - **I have read this**, in a book's details with [`read_status = true`](#marking-books-as-read), marks it as read.
 
 **Downloads.** A book's files, audiobooks included, can be downloaded from it. Like the page, the downloads ask for
@@ -916,6 +925,8 @@ the pages' password when [`password_hash`](configuration.md#logging-in-to-the-we
 otherwise; to keep them from anyone who can reach Fetchshelf, set it. A downloaded file is named like `Title - Author.m4b`, with the part number when
 a book has several.
 
+- **A CBR comic** can also be downloaded as a CBZ, with **Download as CBZ** beside it, for comic readers that can't
+  open RAR. It is turned into a zip while it downloads, as the [OPDS catalog](#reading-on-an-e-reader-opds) does.
 - **An audiobook in several files** can also be downloaded as one zip, `Title - Author.zip`, with the files as
   Fetchshelf placed them, `Disc N` folders included. The zip is built while it downloads, so the browser can't show
   how long is left, and an interrupted download has to start over; for a large book over a slow connection,
@@ -932,6 +943,80 @@ a book has several.
   mono or stereo, and the length. A book in several files shows each file's on its line as well. MP3, M4B and M4A
   (AAC, ALAC), FLAC, Opus and Vorbis are read; a file that can't be read, such as a damaged one, is left out and
   counted.
+- **An epub or a comic** (CBZ or CBR) has **Read** beside its download, which opens it on a page of its own a chapter
+  or a page at a time, under a check of the file: see
+  [Reading and checking an epub or a comic](#reading-and-checking-an-epub-or-a-comic).
+
+### Reading and checking an epub or a comic
+
+**Read**, beside an epub in a book's details, opens a page that shows the book one chapter at a time, to see whether a
+file is good without downloading it: whether it opens, whether the text and pictures are there, and whether it is
+DRM-locked. It is meant for spot checks, not for reading a book through: there are no pages, no saved position and no
+bookmarks. Audiobookshelf and [OPDS readers](#reading-on-an-e-reader-opds) cover those. A comic (CBZ or CBR) has
+**Read** too, which shows it a page at a time (see [The comic reader](#the-comic-reader)). Other formats have no
+**Read**: a PDF opens in the browser through its download link already.
+
+- **Moving around.** The **Chapter** dropdown lists the book's reading order, named by its table of contents (or by
+  file name where it names none). **Previous**, **Next** and the left and right arrow keys move a chapter at a time.
+  The chapter is in the page's address, so a chapter can be linked to and reloaded.
+- **How it shows.** The chapter is shown by the browser as the book's own stylesheet lays it out, on a white page,
+  also with a dark theme, as most books assume one.
+- **Safe to open.** Scripts in a book never run, whether the chapter is shown on the page or its address is opened
+  directly, and nothing a book names on the internet, such as a remote image or font, is loaded. A link in the book
+  can't take over the page. The check lists any of these the book has.
+
+**The check**, above the chapter, reads the whole file each time the page is shown, and nothing is stored. It opens by
+itself when it finds an **Error** (the book won't read properly) or a **Warning** (it may not, or something is
+unusual), and stays closed when it has only **Notes** (worth knowing). It looks at three areas:
+
+- **Structure**: whether the file is a zip and an epub at all (its `mimetype`, `META-INF/container.xml` and package
+  document), files the package lists that are missing, chapters that aren't well-formed XHTML, DRM (Adobe ADEPT,
+  Readium LCP, Apple FairPlay, or content encrypted in `META-INF/encryption.xml`; obfuscated fonts alone are a note),
+  the table of contents and where it points, files the package doesn't list, the EPUB version, fixed layout, and the
+  sizes.
+- **Metadata**: a missing or placeholder title or author ("Unknown", "Untitled", a file name), a title, authors or
+  language unlike the book's on the **Books** page (case, punctuation, a leading "The", a subtitle and "Last, First"
+  order don't count), a missing identifier, an ISBN that fails its checksum, and a missing or broken cover. The
+  publisher, date, series and description length show as they are.
+- **Content**: what a book doesn't need: scripts (script elements, event attributes, `javascript:` links, `.js` files,
+  items marked scripted), remote images, stylesheets and fonts (links to websites in the text are normal and not
+  listed), frames, objects, forms and page refreshes, programs and archives inside the epub, unsafe file names in the
+  zip, and files very large or compressed as a zip bomb is. Each finding names the files. XHTML, SVG and CSS files are
+  read up to 10 MB each and 200 MB in all; the check says so when it stopped there.
+
+The check only reports: Fetchshelf never changes a book's file.
+
+#### The comic reader
+
+**Read**, beside a CBZ or CBR file, shows the comic one page at a time, with the same kind of check above it. A comic
+is read by what the file is, not by its extension: a `.cbr` that is really a zip opens as well.
+
+- **Moving around.** The **Page** dropdown lists the pages with their file names, in natural order (`page2` before
+  `page10`, case ignored, each folder's pages together). **Previous**, **Next**, the left and right arrow keys, and a
+  click on the left or right half of the page move a page at a time. The page is in the address (`?p=12`), so it can
+  be linked to and reloaded. The next page is loaded ahead.
+- **Fit** shows the page to the window's width, to its height, or at its own size; the browser remembers the choice.
+- **Right to left.** When the comic's `ComicInfo.xml` says it reads right to left (`<Manga>YesAndRightToLeft</Manga>`),
+  the left side, the left arrow key and the button on the left go forward, and a line under the controls says so.
+- **Safe to open.** Only the pages' images are shown, and a page is shown only when its first bytes are a JPEG, PNG,
+  GIF, WebP or AVIF image, so nothing in a comic can run in the browser. A page over 50 MB isn't shown.
+
+Its check looks at four areas:
+
+- **Structure**: whether the file is a zip or a RAR archive at all, an encrypted comic, one part of a multi-volume RAR
+  set, no images, pages that can't be read, a file named as the other kind (a `.cbr` that is a zip, which readers that
+  go by the extension may refuse), a solid RAR archive (pages further in take longer to show), pages in more than one
+  folder, and the sizes.
+- **Pages**: each page's first bytes are read (up to 2,000 pages or 2 GB) for its type and size: a page that isn't the
+  image its name says, and these notes: gaps in the numbering when every page name ends in a number (a spread named
+  like `004-005` counts for both; a scan with the ads left out has gaps too), names that readers sorting plainly would
+  put out of order (`1, 10, 2`), double-page spreads, pages much smaller than the rest such as stray thumbnails or a
+  scanner's credits, and very large pages, slow on an e-reader.
+- **Metadata**: a missing `ComicInfo.xml` (a note), one that isn't well-formed, a page count unlike the pages found, and
+  a title or series, writer or number unlike the book's. The series and number, title, writer, volume, year,
+  publisher and manga show as they are.
+- **Content**: programs and archives inside the comic, unsafe file names, files very large or compressed as a zip
+  bomb is, and other files besides the pages and `ComicInfo.xml`, such as text files, `Thumbs.db` and `__MACOSX`.
 
 ### The gallery and the list
 
@@ -1007,13 +1092,19 @@ matching books, each run puts the shelf's books that Audiobookshelf has (those m
 in the shelf's order, takes out those no longer on the shelf, and follows a rename. An Audiobookshelf collection holds
 one library's books, so a shelf with books in two Audiobookshelf libraries is a collection in each.
 
-- The collection is Fetchshelf's to keep: a book added to it, taken out or moved in Audiobookshelf is put back as the
-  shelf has it at the next run, and a collection deleted there is made again. Collections made in Audiobookshelf
-  itself are never touched.
-- Unticked, or the shelf deleted, the next run deletes its collections. A collection whose books have all left the
-  shelf is deleted too, as Audiobookshelf keeps no empty collection, and is made again when the shelf has books there.
+- Changes made to the collection in Audiobookshelf come back to the shelf at the next run: a book added there is put
+  on the shelf, and one taken out there is taken off it. When a book was changed on both sides since the last run,
+  the shelf wins.
+- A book added there that can't go on the shelf stays in the collection, after the shelf's books: one Fetchshelf has
+  no record of, or any book added to a magic shelf's collection, as its rules choose its books. A magic shelf's own
+  books taken out there are put back.
+- The order and the name are the shelf's: a book moved in Audiobookshelf is put back in the shelf's order, and a
+  collection deleted there is made again. Collections made in Audiobookshelf itself are never touched.
+- Unticked, or the shelf deleted, the next run deletes its collections. A collection with no books left is deleted
+  too, as Audiobookshelf keeps no empty collection, and is made again when the shelf has books there.
 - The Audiobookshelf API key's user needs permission to update and delete in Audiobookshelf.
-- The job's result counts the collections made, updated and deleted; one that fails is named in the log.
+- The job's result counts the collections made, updated and deleted, and the books put on or taken off shelves for
+  changes made in Audiobookshelf; a collection that fails is named in the log.
 
 ### Marking books as read
 
@@ -1658,8 +1749,8 @@ on the **Torrents** page.
 
 Following needs a [`[follow]`](configuration.md#follow) section in the configuration. Without one, the
 **Series** page only lists series, without its **Follow**, **Auto** and **Ignore** buttons; there are no
-**Follow** buttons for a series or author on a torrent's page, next to a filter on the **Torrents** page or on the
-**Search** page;
+**Follow** buttons for a series or author on a torrent's page, in a book's details on the **Books** page, next to a
+filter on the **Torrents** page or on the **Search** page;
 and the **Following** page isn't in the menu. A minimal section:
 
 ```toml
@@ -1677,8 +1768,9 @@ categories = { ebook = false }
   through the same rules as automatic downloads. They are selected even when no unsatisfied-snatch slot is free, and
   wait on the **Queue** page until the Download job can start them.
 - **Ignore** a series to leave it out of the series with missing books.
-- **Follow** a series or an author with the button on a torrent's page, or next to an author or series filter
-  on the **Torrents** page. One with nothing in the library yet can be followed from MAM's search results: a search
+- **Follow** a series or an author with the button on a torrent's page, in a book's details on the **Books** page
+  (in its dialog, following comes back to the **Books** page as it was), or next to an author or series filter on
+  the **Torrents** page. One with nothing in the library yet can be followed from MAM's search results: a search
   result's page and its dialog on the **Search** page have the same buttons for its series and authors, and a search
   for one name in the **Series** or **Author** field only, as the links to more in a series or by an author on a
   search result are, has a button above the results for that series or author, as MAM spells it. It is followed to
@@ -1980,6 +2072,10 @@ next scheduled run after it finishes. It needs the background jobs, so it doesn'
 
   For example `Brandon Sanderson/Stormlight Archive/Stormlight Archive #1 - The Way of Kings {Michael Kramer}`.
   Set `exclude_narrator_in_library_dir = true` to leave the narrator out. The author is the first author.
+  The series number is MAM's. When MAM names the series without a number and the upload's tags have one for that
+  series, such as *The Tide Songs #2* for the series *Tide Songs*, the number is taken from the tags. Case
+  and a leading *The*, *A* or *An* don't matter, but the tag must name the series itself, and tags giving two
+  different numbers are ignored.
   A torrent with no author cannot be linked and shows up on the **Errors** page, where **Edit** adds one.
   When MAM gives no author but the title ends in "by" and a name, such as *Exploitation Film Posters by Graham
   Marsh*, that name is taken as the author and removed from the title. Only a name of two to four capitalized
@@ -2115,7 +2211,8 @@ With `covers` set to a number, such as `covers = 20`, the Link job writes a cove
 linked book that has no image file, under any name: `cover.jpg`, or `cover.png` or `cover.webp` for those types. A
 cover put there by you, by Audiobookshelf or by an earlier run is never replaced. The cover comes from:
 
-1. **The book's own files**, first: the cover inside an EPUB, the cover a MOBI, AZW or AZW3 file names, the first
+1. **The book's own files**, first: the cover inside an EPUB (or the one picture of its first page, when it names no
+   cover and that page shows nothing else), the cover a MOBI, AZW or AZW3 file names, the first
    page of a CBZ or CBR comic, the picture embedded in an m4b, m4a or mp3 audiobook, or the picture filling a PDF's first page. This costs no request, so it isn't limited by the number, but each Link
    run spends at most about 20 seconds on it: a large library is filled in over a few runs, and the Link job never
    takes much longer than it did.
@@ -2437,8 +2534,8 @@ the page and changes nothing.
 It runs in the background, the way the Torrents page's bulk actions do, so the page comes back at once. A panel at
 the top of the page shows how far it has got and updates itself, counting the files as they are placed, or the books
 of a collection split into its books. You can leave the page meanwhile; the **Jobs** page lists it too. It waits while the Link or
-Clean job or a bulk action works on library files, and **Cancel** stops it until it starts. When it ends, the panel
-says how it went, with **Reload the page** to see the changes, until you **Dismiss** it. A book of a collection shows
+Clean job or a bulk action works on library files, and **Cancel** stops it until it starts. When it ends, the page
+reloads by itself to show the changes, and the panel says how it went until you **Dismiss** it. A book of a collection shows
 its collection's on its page as well.
 
 **Refresh** on its own only updates the details from MAM, without moving files, and replaces details you
@@ -2478,7 +2575,7 @@ of Search, Torrents, Books and Series, and <kbd>g</kbd> then a letter to a page 
 | **Statistics** | Totals of the library, and what was grabbed month by month and by whom. |
 | **Unsats burndown** | MAM's own count of unsatisfied torrents going forward, hour by hour from when it was read until it gets to 0, with the hours where seeding completes highlighted. Only in the menu with a `[seeding]` section. See [Seeding torrents until MAM counts them as satisfied](#seeding-torrents-until-mam-counts-them-as-satisfied). |
 | **MAM API stats** | Every call Fetchshelf made to MAM, as a chart and a table, to see the pattern behind a 429 (too many requests). Only in the menu when `mam_id` is set. See [MAM API](#mam-api). |
-| **Queue** | Torrents that are chosen and not yet finished downloading, in the queue's order: those downloading first, then those waiting, numbered in the order the Download job starts them, each with its media type and size. Above them: how many there are and their size, split into those waiting, those paused and those downloading, and the queue by cost, by media type and by what picked it; with MAM set up, the account's numbers as on the **Jobs** page, and how many of those waiting they would let the Download job start. **Picked by** and **State** (*Waiting*, *Paused*, *Downloading*) show only some of the rows, 100 to a page. With a MAM account, **Why it waits** says what the next Download run would do with each waiting row (see [Why a torrent waits](#why-a-torrent-waits)). Click **#** for the queue's order, or **Title**, **Media type**, **Size** or **Cost** to sort by them. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. Under each title is what picked it: an autograb by its name, a list as *List: name*, and following as *Follow: name*. See [The queue's order](#the-queues-order). |
+| **Queue** | Torrents that are chosen and not yet finished downloading, in the queue's order: those downloading first, then those waiting, numbered in the order the Download job starts them, each with its media type and size. Above them: how many there are and their size, split into those waiting, those paused and those downloading, and the queue by cost, by media type and by what picked it; with MAM set up, the account's numbers as on the **Jobs** page, and how many of those waiting they would let the Download job start. **Picked by**, **State** (*Waiting*, *Paused*, *Downloading*) and **Cost** show only some of the rows, 100 to a page, and **Clear filters** shows them all again. With a MAM account, **Why it waits** says what the next Download run would do with each waiting row (see [Why a torrent waits](#why-a-torrent-waits)). Click **#** for the queue's order, or **Title**, **Media type**, **Size** or **Cost** to sort by them. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. Under each title is what picked it: an autograb by its name, a list as *List: name*, and following as *Follow: name*. See [The queue's order](#the-queues-order). |
 | **Torrents** | Every torrent Fetchshelf knows. |
 | **Books** (home) | Every linked book, audiobooks included, to find one and open it in Audiobookshelf or download it. See [Browsing your books](#browsing-your-books). |
 | **Series** | Every series in the library, with its missing books; with a `[follow]` section, buttons to follow it, set it to Auto or ignore it. It lists the series not ignored unless **All series** or **Ignored** is chosen. |
@@ -2662,8 +2759,8 @@ waits** to sort the rows by their reason.
 ![The Torrents page: every torrent with its title, author and series, format, category, status and when it was added](images/torrents-list.png)
 
 - **Search, sort and filter.** Search by title, author or series. Case and accents do not matter, and with
-  several words each must appear somewhere in those, in any order. The newest torrents come first; click
-  the **Title**, **Format**, **Category**, **Status** or **Added** heading to sort by it, and click it again to
+  several words each must appear somewhere in those, in any order. A torrent's info-hash, as qBittorrent shows it,
+  or its first 8 or more characters, finds that torrent. The newest torrents come first; click the **Title**, **Format**, **Category**, **Status** or **Added** heading to sort by it, and click it again to
   reverse the order. The dropdowns in the **Filters** panel below the search box show only some of the
   torrents, and apply as soon as you choose; the browser remembers whether the panel is open:
   - *Status*: *Linked*, or *Not linked*, which covers the four kinds below. *Waiting to be linked* means the
@@ -2760,9 +2857,12 @@ waits** to sort the rows by their reason.
   separated by commas, and press **Set category and tags**. Any other category no library uses is only offered
   when the torrent already has it.
 - **Edit.** If MAM's metadata is wrong, **Edit** lets you correct the title, authors, narrators, series
-  (one `Name #number` per line), language, category and flags, and, with [`genres = true`](#sorting-books-by-genre),
-  its main category (fiction, nonfiction or neither) and genres. Everything else MAM said about the torrent,
-  such as its description, ISBN and file types, is kept. A hand-edited torrent keeps your values
+  (one `Name #number` per line), description, ISBN, language, category and flags, and, with
+  [`genres = true`](#sorting-books-by-genre), its main category (fiction, nonfiction or neither) and genres. The
+  description is shown and edited as plain text; left as it is, MAM's description is kept as MAM wrote it, and one
+  written here is used in place of a looked-up one, even with `description = "lookup"`. A changed ISBN must be a valid
+  ISBN-10 or ISBN-13 (hyphens and spaces are dropped), or empty; one left as it is is kept even when it isn't valid.
+  Everything else MAM said about the torrent, such as its ASIN and file types, is kept. A hand-edited torrent keeps your values
   through link runs, **Refresh and relink**, and autograbs, lists and Follow coming across the
   torrent again; only **Refresh** replaces them with MAM's details, and on a hand-edited torrent it asks first.
   To apply an edit to the library folder, use **Refresh and relink**, which keeps it. What an edit changed is recorded on the
@@ -2771,7 +2871,8 @@ waits** to sort the rows by their reason.
 ### Events
 
 An audit log, newest first. Each entry says what happened to which torrent and, for metadata changes, which
-fields changed: title, authors, narrators, series, language, category or flags, and whether they were
+fields changed: title, authors, narrators, series, language, category or flags (and the description and ISBN, for an
+edit by hand), and whether they were
 edited by hand or came from MAM (an autograb, list or Follow coming across a torrent already in the library,
 **Refresh**, or a relink). Details longer than 200 characters, such as a long library path, show their first
 180 characters and **... more**, which opens the whole text over the page. Events are never edited, so you can
@@ -2850,8 +2951,8 @@ any are ticked, as on the **Torrents** page.
 
 | Finding | Means | Actions |
 |---|---|---|
-| **Unknown folder** | A folder that no book's folder is, or is inside of, and that holds files: an old folder left behind, or a book Fetchshelf no longer knows. Or an empty one, with no files anywhere below it, such as an author or series folder that versions before 2026.11.9 left behind when they cleaned or moved a book. | **Delete selected** |
-| **Unknown file** | In a series library, a file in a series folder that none of its books lists; anywhere, a file in a library's own folder or in a folder above book folders, such as an author or series folder. Not a file inside a book's own folder (see below). | **Delete selected** |
+| **Unknown folder** | A folder that no book's folder is, or is inside of, and that holds files: an old folder left behind, or a book Fetchshelf no longer knows. Or an empty one, with no files anywhere below it, such as an author or series folder that versions before 2026.11.9 left behind when they cleaned or moved a book. | **Delete selected**, **Ignore selected** |
+| **Unknown file** | In a series library, a file in a series folder that none of its books lists; anywhere, a file in a library's own folder or in a folder above book folders, such as an author or series folder. Not a file inside a book's own folder (see below). | **Delete selected**, **Ignore selected** |
 | **Folder missing** | A linked book whose folder is gone. | **Relink selected**, **Remove record** |
 | **Files missing** | A linked book whose folder is there, but some of its files aren't. | **Relink selected**, **Remove record** |
 | **Collection not split** | A torrent linked as one book that **Relink** would [split into its books](#collections): in a library whose `split_collections` is on, with no choice of its own on its page, linked before splitting was on or before its file names could be read as a collection's. Found from its file list in qBittorrent, with the number of books. | **Relink selected** |
@@ -2895,7 +2996,20 @@ any are ticked, as on the **Torrents** page.
 - Folders and files whose name starts with `.` or `@`, such as a NAS's `@eaDir`, are left out, and folder links aren't
   followed. A relative path, in the configuration or on record from an older configuration, is taken from Fetchshelf's
   working folder, as its file operations take it, and shown in full. Books in a `no_link` library have no folder of their own, so they are never missing.
-- Keep books you add by hand outside the libraries' folders: the check lists them as unknown every time.
+- **Ignore selected** keeps unknown folders and files that are there on purpose, such as books placed by hand, a
+  folder another program keeps or a readme beside the author folders: they leave the list at once, and every later
+  check leaves them out, along with everything below an ignored folder. Nothing on the disk changes, so it asks for no
+  confirmation and doesn't run in the background. The job's result says how many findings were ignored. Only unknown
+  folders and files can be ignored; a book's findings are put right with **Relink selected** or **Remove record**.
+- **Ignored**, at the end of the page and collapsed, lists what is ignored, following the library dropdown, with when
+  each was ignored. A path that is gone is marked *no longer there*, but stays listed, as a library folder that is
+  missing for a while, such as an unmounted share, would otherwise lose them all. **Stop ignoring selected** forgets
+  the ticked ones; the next check lists them again if they are still unknown.
+- Ignored folders and files are matched by their full path, so an ignored folder whose contents change stays ignored.
+  After a library's `library_dir` changes, its ignored folders are listed as unknown again at their new place, and
+  the old ones show as *no longer there*: ignore them again, and stop ignoring the old ones.
+- Books you add by hand are best kept outside the libraries' folders; inside them, ignore them, or the check lists
+  them as unknown every time.
 
 ### Duplicates
 

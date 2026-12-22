@@ -37,6 +37,14 @@
                     <text>@(i > 0 ? ", " : "")<a asp-page="/Books/Index" asp-route-Series="@series.Name">@BookCardViewModel.SeriesText(series)</a></text>
                 }</span></p>
         }
+        @if (Model.ShowsFollow && (Model.FollowSeries.Count > 0 || Model.FollowAuthors.Count > 0))
+        {
+            @* A div, not a p: a browser ends a p where a form starts, which would spill the buttons out of their row. *@
+            <div id="follow-buttons"><span class="label">Follow</span><span class="value">
+                <partial name="/Pages/Following/_FollowButtons.cshtml" model="new Fetchshelf.Web.Pages.Following.FollowButtonsViewModel(Fetchshelf.Data.Entities.FollowKind.Series, Model.FollowSeries, Model.Followed, Model.FollowReturnUrl)" />
+                <partial name="/Pages/Following/_FollowButtons.cshtml" model="new Fetchshelf.Web.Pages.Following.FollowButtonsViewModel(Fetchshelf.Data.Entities.FollowKind.Author, Model.FollowAuthors, Model.Followed, Model.FollowReturnUrl)" />
+            </span></div>
+        }
         @if (book.PublishedYear is { } year)
         {
             <p id="book-published"><span class="label">First published</span><span class="value">@year</span></p>
@@ -149,6 +157,22 @@
                     }
                     <a href="@BookEndpoints.FileHref(book, kind, i)" download>@file.RelativePath</a>
                     <span class="muted">@label, @file.Extension.ToUpperInvariant(), @Fetchshelf.Web.Pages.Books.DetailModel.Size(file.SizeBytes)</span>
+                    @if (kind == CatalogFileKind.Ebook && file.Extension.Equals("cbr", StringComparison.OrdinalIgnoreCase))
+                    {
+                        @* Turned from RAR into a zip as it is downloaded, for comic readers that can't open RAR; the OPDS catalog always sends this.
+                           With the file's own download, before Read. *@
+                        <a class="book-file-cbz" href="@BookEndpoints.CbzHref(book, i)" download title="The same comic as a zip, for readers that can't open CBR">Download as CBZ</a>
+                    }
+                    @if (kind == CatalogFileKind.Ebook && EpubContent.IsEpub(file.Extension))
+                    {
+                        @* The book a chapter at a time, under a check of the file: for spot checks, not long reading. *@
+                        <a class="book-file-read" href="@BookEndpoints.ReadHref(book, i)" title="Read the epub here, with a check of the file">Read</a>
+                    }
+                    @if (kind == CatalogFileKind.Ebook && BookFiles.IsComic(file.Extension))
+                    {
+                        @* The comic a page at a time, under a check of the file: for spot checks, not long reading. *@
+                        <a class="book-file-read" href="@ComicPages.ReadHref(book, i)" title="Read the comic here, with a check of the file">Read</a>
+                    }
                     @if (kind == CatalogFileKind.Audio && files.Count > 1)
                     {
                         <span id="audio-quality-@i" class="book-file-quality muted"></span>

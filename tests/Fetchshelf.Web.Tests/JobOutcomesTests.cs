@@ -79,6 +79,16 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void LibraryCheck_WithIgnoredFindings_SaysHowMany()
+    {
+        var outcome = JobOutcomes.LibraryCheck(new LibraryCheckSummary(1, 0, 0, 0, Ignored: 3));
+
+        Assert.Equal("1 unknown folder; see the Library check page (3 ignored)", outcome.Summary);
+        Assert.Equal(3, outcome.Counts!["ignored"]);
+        Assert.Equal("The library matches the records (2 ignored)", JobOutcomes.LibraryCheck(new LibraryCheckSummary(0, 0, 0, 0, Ignored: 2)).Summary);
+    }
+
+    [Fact]
     public void Link_SomeFailed_FinishesWithErrorsCarryingTheWholeLine()
     {
         var exception = Assert.Throws<JobCompletedWithErrorsException>(() => JobOutcomes.Link(new LinkRunSummary(Linked: 2, Failed: 1)));
@@ -255,6 +265,19 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void Download_SelectionsLeftQueuedForSeveralReasons_CountsThemAll()
+    {
+        var outcome = JobOutcomes.Download(new DownloadRunSummary(
+            3, 0, 112, 109,
+            "45 because no unsatisfied-snatch slot is free (190 of 200 in use, unsat_buffer 10); 64 because no freeleech wedge is left to spare (0 left, wedge_buffer 0)"));
+
+        Assert.Equal(
+            "3 of 112 queued torrents added to qBittorrent; 109 stay queued: 45 because no unsatisfied-snatch slot is free "
+            + "(190 of 200 in use, unsat_buffer 10); 64 because no freeleech wedge is left to spare (0 left, wedge_buffer 0)",
+            outcome.Summary);
+    }
+
+    [Fact]
     public void Download_PausedSelections_AreSaidApart()
     {
         Assert.Equal(
@@ -333,6 +356,9 @@ public class JobOutcomesTests
         Assert.Equal(
             "No linked books waiting to be matched; shelf collections: 1 made, 2 updated, 1 failed, see the log",
             JobOutcomes.Audiobookshelf(new AbsMatchSummary(0, 0, 0), new AbsCollectionSummary(1, 2, 0, 1)).Summary);
+        Assert.Equal(
+            "No linked books waiting to be matched; changed in Audiobookshelf: 2 books put on, 1 book taken off shelves",
+            JobOutcomes.Audiobookshelf(new AbsMatchSummary(0, 0, 0), new AbsCollectionSummary(0, 0, 0, 0, PutOn: 2, TakenOff: 1)).Summary);
     }
 
     [Fact]

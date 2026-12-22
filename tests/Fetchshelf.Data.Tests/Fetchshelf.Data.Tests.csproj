@@ -25,6 +25,8 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\Scale\*.cs" Link="Scale\Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Archives\*.cs" Link="Shared\Archives\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Comics\*.cs" Link="Shared\Comics\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

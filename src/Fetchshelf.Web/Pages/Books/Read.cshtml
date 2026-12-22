@@ -1,0 +1,55 @@
+@page
+@model Fetchshelf.Web.Pages.Books.ReadModel
+@using Fetchshelf.Core.Catalog
+@using Fetchshelf.Core.Metadata
+@using Fetchshelf.Web.Catalog
+@{
+    ViewData["Title"] = $"Read {Model.Book.Title}";
+    var book = Model.Book;
+    var chapters = Model.Chapters;
+    var hrefs = Model.ChapterHrefs;
+    var report = Model.Report;
+    string ChapterLink(int chapter) => Url.Page("/Books/Read", new { id = book.Id, index = Model.Index, chapter }) ?? string.Empty;
+}
+
+<p><a id="back-to-book" asp-page="/Books/Detail" asp-route-id="@book.Id">Back to the book</a></p>
+<div class="book-reader-head">
+    <h2 id="book-title">@book.Title</h2>
+    <p class="muted">
+        @if (book.Authors.Count > 0)
+        {
+            <text>@string.Join(", ", book.Authors) · </text>
+        }
+        @Model.EpubFile.RelativePath, @Fetchshelf.Web.Pages.Books.DetailModel.Size(Model.EpubFile.SizeBytes)
+        · <a id="epub-download" href="@BookEndpoints.FileHref(book, CatalogFileKind.Ebook, Model.Index)" download>Download</a>
+    </p>
+</div>
+
+<partial name="_BookCheckPartial" model="Model.Check" />
+
+@if (report.Readable)
+{
+    var current = Model.Chapter;
+    @* Without scripts the dropdown and buttons are a form and links; epub-reader.js swaps the chapter in place. *@
+    <form id="epub-nav" class="book-reader-nav" method="get" data-epub-reader data-chapters="@System.Text.Json.JsonSerializer.Serialize(hrefs)">
+        <a id="epub-previous" class="button-link book-reader-step" href="@(current > 1 ? ChapterLink(current - 1) : null)" data-epub-step="-1" aria-disabled="@(current <= 1 ? "true" : null)">Previous</a>
+        <label>Chapter
+            <select id="epub-chapter-choice" name="chapter">
+                @for (var i = 0; i < chapters.Count; i++)
+                {
+                    <option value="@(i + 1)" selected="@(i + 1 == current)">@(i + 1). @chapters[i].Name@(chapters[i].Linear ? "" : " (outside the reading order)")</option>
+                }
+            </select>
+        </label>
+        <button type="submit" data-epub-go>Go</button>
+        <a id="epub-next" class="button-link book-reader-step" href="@(current < chapters.Count ? ChapterLink(current + 1) : null)" data-epub-step="1" aria-disabled="@(current >= chapters.Count ? "true" : null)">Next</a>
+        <span class="muted">The arrow keys move between chapters.</span>
+    </form>
+    @* No scripts or forms run in the chapter, and it can't navigate this page: the sandbox and the content's own policy
+       both forbid it. Same origin only so its pictures and stylesheets are sent with the login cookie. *@
+    <iframe id="epub-chapter" class="epub-chapter" sandbox="allow-same-origin" title="@chapters[current - 1].Name" src="@hrefs[current - 1]"></iframe>
+}
+
+@section Scripts {
+    <script src="~/js/epub-reader.js" asp-append-version="true" defer></script>
+}

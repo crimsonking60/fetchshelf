@@ -13,9 +13,8 @@ public sealed record EpubInfo(string? Title, string? SeriesName, decimal? Series
 /// <summary>Reads an epub's own title, series, ISBN and description, from <c>META-INF/container.xml</c> and its OPF.</summary>
 public static class EpubMetadataReader
 {
-    private static readonly XNamespace Container = "urn:oasis:names:tc:opendocument:xmlns:container";
-    private static readonly XNamespace Opf = "http://www.idpf.org/2007/opf";
-    private static readonly XNamespace Dc = "http://purl.org/dc/elements/1.1/";
+    private static readonly XNamespace Opf = EpubZip.Opf;
+    private static readonly XNamespace Dc = EpubZip.Dc;
 
     /// <summary>The epub's details; null when the stream isn't an epub that can be read.</summary>
     public static EpubInfo? Read(Stream epub)
@@ -23,26 +22,7 @@ public static class EpubMetadataReader
         try
         {
             using var zip = new ZipArchive(epub, ZipArchiveMode.Read, leaveOpen: true);
-            var containerEntry = zip.GetEntry("META-INF/container.xml");
-            if (containerEntry is null)
-            {
-                return null;
-            }
-
-            XDocument container;
-            using (var stream = containerEntry.Open())
-            {
-                container = Load(stream);
-            }
-
-            var opfPath = container.Descendants(Container + "rootfile").Select(r => (string?)r.Attribute("full-path")).FirstOrDefault(p => p is not null);
-            if (opfPath is null || zip.GetEntry(opfPath) is not { } opfEntry)
-            {
-                return null;
-            }
-
-            using var opfStream = opfEntry.Open();
-            return FromPackage(Load(opfStream));
+            return EpubZip.ReadPackage(zip) is { } package ? FromPackage(package.Package) : null;
         }
         catch (Exception ex) when (ex is InvalidDataException or XmlException or IOException)
         {
@@ -88,7 +68,4 @@ public static class EpubMetadataReader
 
     private static decimal? Number(string? text) =>
         decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var value) && value >= 0 ? value : null;
-
-    private static XDocument Load(Stream stream) =>
-        XDocument.Load(XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null }));
 }
