@@ -58,6 +58,7 @@ setup. If you use one, please report how it went, good or bad (see
 - **Read** for an epub on the **Books** page: the reader and its check of the file.
 - **Read** for a comic (CBZ or CBR) on the **Books** page: the reader and its check of the file.
 - Searching the **Torrents** page by info-hash.
+- A series number taken from an upload's tags when MAM names the series without one.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.

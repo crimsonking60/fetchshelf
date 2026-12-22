@@ -2072,6 +2072,10 @@ next scheduled run after it finishes. It needs the background jobs, so it doesn'
 
   For example `Brandon Sanderson/Stormlight Archive/Stormlight Archive #1 - The Way of Kings {Michael Kramer}`.
   Set `exclude_narrator_in_library_dir = true` to leave the narrator out. The author is the first author.
+  The series number is MAM's. When MAM names the series without a number and the upload's tags have one for that
+  series, such as *The Tide Songs #2* for the series *Tide Songs*, the number is taken from the tags. Case
+  and a leading *The*, *A* or *An* don't matter, but the tag must name the series itself, and tags giving two
+  different numbers are ignored.
   A torrent with no author cannot be linked and shows up on the **Errors** page, where **Edit** adds one.
   When MAM gives no author but the title ends in "by" and a name, such as *Exploitation Film Posters by Graham
   Marsh*, that name is taken as the author and removed from the title. Only a name of two to four capitalized

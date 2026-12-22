@@ -36,6 +36,8 @@ public static class MamTorrentMapper
                 return SeriesParser.Parse(name, info.Number);
             })
             .ToList();
+        // Some uploads leave the series number out but put it in the tags ("The Tide Songs #2").
+        series = SeriesTagNumbers.Apply(series, MamMetadataCleaner.DecodeHtmlEntities(record.TagsRaw)).ToList();
 
         var title = MamMetadataCleaner.DecodeHtmlEntities(record.Title);
         Edition? edition = null;
