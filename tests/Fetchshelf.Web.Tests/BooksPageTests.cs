@@ -557,6 +557,39 @@ public sealed class BooksPageTests : IDisposable
     }
 
     [Fact]
+    public async Task Detail_LinksToHardcoverOnlyForABookFoundThere()
+    {
+        using var fixture = await LibraryAsync(string.Empty);
+        var client = fixture.CreateClient();
+        Assert.DoesNotContain("id=\"hardcover-link\"", await client.GetStringAsync("/books/sword"));
+
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            dbContext.BookLookups.Add(new BookLookupEntity
+            {
+                TorrentId = "sword",
+                Source = BookLookup.Hardcover,
+                Url = "https://hardcover.app/books/ancillary-sword",
+                CheckedAt = DateTimeOffset.UtcNow,
+            });
+            dbContext.BookLookups.Add(new BookLookupEntity
+            {
+                TorrentId = "justice",
+                Source = BookLookup.OpenLibrary,
+                Url = "https://openlibrary.org/works/OL1W",
+                CheckedAt = DateTimeOffset.UtcNow,
+            });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var found = await client.GetStringAsync("/books/sword?handler=Partial");
+        Assert.Contains("id=\"hardcover-link\" href=\"https://hardcover.app/books/ancillary-sword\" target=\"_blank\" rel=\"noreferrer\">Open on Hardcover</a>", found);
+        Assert.True(found.IndexOf("id=\"torrent-link\"", StringComparison.Ordinal) < found.IndexOf("id=\"hardcover-link\"", StringComparison.Ordinal));
+        Assert.DoesNotContain("id=\"hardcover-link\"", await client.GetStringAsync("/books/justice"));
+    }
+
+    [Fact]
     public async Task EachFileDownloads_WithRangesAndAReadableName_WithoutAnOpdsSection()
     {
         using var fixture = await LibraryAsync();

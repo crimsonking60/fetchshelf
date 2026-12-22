@@ -78,6 +78,10 @@
         <a id="abs-link" href="@absLink" target="_blank" rel="noreferrer">Open in Audiobookshelf</a>
     }
     <a id="torrent-link" asp-page="/Torrents/Detail" asp-route-id="@book.Id">Torrent details</a>
+    @if (Model.HardcoverLink is { } hardcoverLink)
+    {
+        <a id="hardcover-link" href="@hardcoverLink" target="_blank" rel="noreferrer">Open on Hardcover</a>
+    }
 </div>
 @if (book.HasOwnFolder)
 {

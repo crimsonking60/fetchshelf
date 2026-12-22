@@ -912,7 +912,8 @@ Each book:
   cover inside an m4b, m4a or mp3 file. A book without one shows its title's first letter.
 - **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf** when
   Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and **Torrent
-  details**, its page under **Torrents**. A book on one of the [lists](#lists) has a **Lists** row naming them, each a
+  details**, its page under **Torrents**, then **Open on Hardcover** when a book lookup found it at Hardcover (see
+  the lookup on the torrent's page). A book on one of the [lists](#lists) has a **Lists** row naming them, each a
   link to the list's books here, under **Lists**. On a phone the cover shows above the details, with each name above its value.
 - **Upload cover**, in a book's details, saves an image as the book's cover in its folder: see [Covers](#covers).
 - **Follow**, in a book's details with a [`[follow]`](configuration.md#follow) section, follows its series or an author,
