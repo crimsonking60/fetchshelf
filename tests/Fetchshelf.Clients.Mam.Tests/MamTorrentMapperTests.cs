@@ -15,13 +15,14 @@ public class MamTorrentMapperTests
         string title = "Dune",
         IReadOnlyDictionary<long, string>? authors = null,
         string sizeRaw = "1.23 GiB",
-        string tagsRaw = "sci-fi") => new()
+        string tagsRaw = "sci-fi",
+        IReadOnlyList<MamSeriesInfo>? series = null) => new()
         {
             MamId = 123456,
             Title = title,
             Authors = authors ?? new Dictionary<long, string> { [1] = "Frank Herbert" },
             Narrators = new Dictionary<long, string> { [2] = "Simon Vance" },
-            Series = [new MamSeriesInfo("Dune", "1")],
+            Series = series ?? [new MamSeriesInfo("Dune", "1")],
             Isbn = "9780441013593",
             Description = "A desert planet.",
             MediaTypeId = mediaTypeId,
@@ -72,6 +73,24 @@ public class MamTorrentMapperTests
         Assert.Contains(GenreCategory.ScienceFiction, metadata.GenreCategories);
         Assert.Equal(VipStatus.NotVip, metadata.VipStatus);
         Assert.Equal(MetadataSource.Mam, metadata.MetadataSource);
+    }
+
+    [Fact]
+    public void Map_SeriesWithoutANumber_TakesTheNumberFromTheTags()
+    {
+        var record = BuildRecord(series: [new MamSeriesInfo("Tide Songs", "")], tagsRaw: "fantasy, The Tide Songs #2");
+
+        var series = MamTorrentMapper.Map(record).Series.Single();
+
+        Assert.Equal("Tide Songs #2", SeriesParser.FormatLine(series));
+    }
+
+    [Fact]
+    public void Map_SeriesWithANumber_IgnoresANumberInTheTags()
+    {
+        var record = BuildRecord(tagsRaw: "Dune #3");
+
+        Assert.Equal("Dune #1", SeriesParser.FormatLine(MamTorrentMapper.Map(record).Series.Single()));
     }
 
     [Fact]
