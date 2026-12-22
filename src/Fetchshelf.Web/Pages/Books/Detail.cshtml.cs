@@ -8,6 +8,7 @@ using Fetchshelf.Data.Organizer;
 using Fetchshelf.Web.Catalog;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 
 namespace Fetchshelf.Web.Pages.Books;
 
@@ -52,6 +53,9 @@ public class DetailModel(
 
     /// <summary>"Open in Audiobookshelf", for a matched book when `[audiobookshelf]` is configured.</summary>
     public string? AbsLink { get; private set; }
+
+    /// <summary>"Open on Hardcover", for a book a lookup found at Hardcover.</summary>
+    public string? HardcoverLink { get; private set; }
 
     public bool InDialog { get; private set; }
 
@@ -257,6 +261,10 @@ public class DetailModel(
         AbsLink = book.AbsId is not null && settings.Audiobookshelf is { } abs
             ? abs.ItemLink(book.AbsId)
             : null;
+        HardcoverLink = await dbContext.BookLookups
+            .Where(lookup => lookup.TorrentId == book.Id && lookup.Source == BookLookup.Hardcover)
+            .Select(lookup => lookup.Url)
+            .FirstOrDefaultAsync(cancellationToken);
         await LoadShelvesAsync(cancellationToken);
         IsRead = settings.ReadStatus && await readStatusStore.IsReadAsync(book.Id, cancellationToken);
         if (ShowsFollow)
