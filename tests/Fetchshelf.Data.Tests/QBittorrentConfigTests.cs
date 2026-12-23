@@ -188,4 +188,37 @@ public sealed class QBittorrentConfigTests : IDisposable
 
         Assert.Equal("Invalid configuration: the [[qbittorrent]] 'VPN' is missing 'password'.", exception.Message);
     }
+
+    [Fact]
+    public void Load_QBittorrentWithoutUsernameAndPassword_IsAccepted()
+    {
+        File.WriteAllText(ConfigPath, """
+            mam_id = ""
+
+            [[qbittorrent]]
+            url = "http://qui:7476/proxy/abc123"
+            """);
+
+        var connection = Assert.Single(ConfigLoader.Load(ConfigPath).QBittorrent);
+
+        Assert.Equal("http://qui:7476/proxy/abc123", connection.Url);
+        Assert.Equal(string.Empty, connection.Username);
+        Assert.Equal(string.Empty, connection.Password);
+    }
+
+    [Fact]
+    public void Load_QBittorrentPasswordWithoutUsername_IsRejected()
+    {
+        File.WriteAllText(ConfigPath, """
+            mam_id = ""
+
+            [[qbittorrent]]
+            url = "http://localhost:8080"
+            password = "secret"
+            """);
+
+        var exception = Assert.Throws<ConfigurationException>(() => ConfigLoader.Load(ConfigPath));
+
+        Assert.Equal("Invalid configuration: the 1st [[qbittorrent]] section is missing 'username'; set both or neither.", exception.Message);
+    }
 }

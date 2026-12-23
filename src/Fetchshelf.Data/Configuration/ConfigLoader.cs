@@ -528,14 +528,18 @@ public static partial class ConfigLoader
                 throw new ConfigurationException($"Invalid configuration: {label} is missing 'url'.");
             }
 
-            if (string.IsNullOrWhiteSpace(connection.Username))
-            {
-                throw new ConfigurationException($"Invalid configuration: {label} is missing 'username'.");
-            }
-
-            if (string.IsNullOrWhiteSpace(connection.Password))
+            // Both or neither: without them, Fetchshelf relies on qBittorrent asking it for no login (localhost or a
+            // whitelisted subnet), or on a proxy such as qui logging in for it.
+            var hasUsername = !string.IsNullOrWhiteSpace(connection.Username);
+            var hasPassword = !string.IsNullOrWhiteSpace(connection.Password);
+            if (hasUsername && !hasPassword)
             {
                 throw new ConfigurationException($"Invalid configuration: {label} is missing 'password'.");
+            }
+
+            if (hasPassword && !hasUsername)
+            {
+                throw new ConfigurationException($"Invalid configuration: {label} is missing 'username'; set both or neither.");
             }
         }
     }
