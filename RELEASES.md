@@ -10,7 +10,7 @@ Before upgrading, read the **Upgrading** notes of every release between your ver
 The Books page gets **readers for epubs and comics**, each with a **check of the file**, and comics in CBR are sent
 **as CBZ**, in the OPDS catalog too. **Shelves kept as Audiobookshelf collections** take back the changes made to them
 there. A book's details get **Follow** buttons and **Open on Hardcover**, a torrent's **Edit** page its description
-and ISBN, and the Library check **Ignore selected**.
+and ISBN, and the Library check **Ignore selected**. The Download job can run on **an interval of its own**.
 
 ### Upgrading
 
@@ -25,7 +25,9 @@ and ISBN, and the Library check **Ignore selected**.
   one (#352).
 - **Torrents already linked aren't renumbered** from their tags (#360); **Refresh and relink** on a torrent's page
   picks the number up.
-- No new settings.
+- **New setting**, off until set:
+  [`download_interval`](https://fetchshelf.readthedocs.io/en/v2026.12.4/configuration/#top-level-settings). Without
+  it, the Download job runs every `search_interval` minutes, as before (#365).
 
 ### Added
 
@@ -42,6 +44,8 @@ and ISBN, and the Library check **Ignore selected**.
 - **Library check**: **Ignore selected** for unknown folders and files, with an **Ignored** section to stop ignoring
   them (#355).
 - **Queue**: a **Cost** filter, and **Clear filters** (#346).
+- **Download**: `download_interval`, minutes between scheduled Download runs, apart from `search_interval`; `0` leaves
+  them to the Jobs page and to selections (#365).
 - **Torrents**: the search box also finds a torrent by its info-hash, whole or its first 8 or more digits (#357).
 
 ### Changed
