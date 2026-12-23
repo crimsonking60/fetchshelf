@@ -241,8 +241,8 @@ public static class ConfigSummary
         }
 
         var afterSelections = settings.DownloadAfterSelection ? ", and after selections" : "";
-        rows.Add((JobNames.Download, settings.SearchInterval > 0
-            ? $"every {settings.SearchInterval} min{afterSelections}"
+        rows.Add((JobNames.Download, settings.DownloadIntervalMinutes > 0
+            ? $"every {settings.DownloadIntervalMinutes} min{afterSelections}"
             : $"only from the Jobs page{afterSelections}"));
 
         text.AppendLine("Jobs:");

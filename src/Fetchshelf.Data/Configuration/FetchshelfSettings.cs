@@ -158,6 +158,13 @@ public sealed class FetchshelfSettings
 
     public int SearchInterval { get; set; } = 30;
 
+    /// <summary>Minutes between scheduled Download runs; unset means <see cref="SearchInterval"/>, 0 means only from the Jobs page.</summary>
+    public int? DownloadInterval { get; set; }
+
+    /// <summary>The Download job's interval in minutes: <see cref="DownloadInterval"/>, else <see cref="SearchInterval"/>.</summary>
+    [YamlIgnore]
+    public int DownloadIntervalMinutes => DownloadInterval ?? SearchInterval;
+
     public int LinkInterval { get; set; } = 10;
 
     public List<string> IgnoreTorrents { get; set; } = [];
