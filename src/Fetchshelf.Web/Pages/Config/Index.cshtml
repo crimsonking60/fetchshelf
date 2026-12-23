@@ -66,6 +66,7 @@
             <tr><th>genres</th><td>@settings.Genres</td></tr>
             <tr><th>database_wal</th><td>@settings.DatabaseWal</td></tr>
             <tr><th>search_interval</th><td>@settings.SearchInterval</td></tr>
+            <tr><th>download_interval</th><td>@(settings.DownloadInterval is { } downloadInterval ? $"{downloadInterval}" : $"search_interval ({settings.SearchInterval})")</td></tr>
             <tr><th>download_after_selection</th><td>@settings.DownloadAfterSelection</td></tr>
             <tr><th>link_interval</th><td>@settings.LinkInterval</td></tr>
             <tr><th>ignore_torrents</th><td>@string.Join(", ", settings.IgnoreTorrents)</td></tr>

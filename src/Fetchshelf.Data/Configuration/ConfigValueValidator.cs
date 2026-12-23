@@ -30,6 +30,7 @@ internal static partial class ConfigValueValidator
 
         CheckInterval("search_interval", settings.SearchInterval, label: null);
         CheckInterval("link_interval", settings.LinkInterval, label: null);
+        CheckInterval("download_interval", settings.DownloadInterval, label: null);
         CheckAtLeast("unsat_buffer", settings.UnsatBuffer, 0, label: null);
         CheckAtLeast("wedge_buffer", settings.WedgeBuffer, 0, label: null);
         CheckAtLeast("min_seeders", settings.MinSeeders, 0, label: null);

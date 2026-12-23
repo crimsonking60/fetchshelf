@@ -89,9 +89,9 @@ public static class JobServices
             }
         }
 
-        if (settings.SearchInterval > 0)
+        if (settings.DownloadIntervalMinutes > 0)
         {
-            AddScheduler(JobNames.Download, settings.SearchInterval, ++startupPosition);
+            AddScheduler(JobNames.Download, settings.DownloadIntervalMinutes, ++startupPosition);
         }
 
         // The lists set on the Lists page, which come and go while Fetchshelf runs; those due at start run after Download.

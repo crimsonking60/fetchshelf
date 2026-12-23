@@ -101,6 +101,16 @@ public sealed class ConfigCheckTests : IDisposable
     }
 
     [Fact]
+    public void Run_DownloadIntervalSet_ListsDownloadAtItsOwnInterval()
+    {
+        var (exitCode, output) = Check(FullConfig.Replace("search_interval = 20", "search_interval = 20\ndownload_interval = 5"));
+
+        Assert.Equal(0, exitCode);
+        Assert.Matches(@"Download\s+every 5 min, and after selections", output);
+        Assert.Matches(@"Want to read\s+Hardcover want_to_read, 1 grab block, every 20 min", output);
+    }
+
+    [Fact]
     public void Run_GoodFile_NeverPrintsASecret()
     {
         var (_, output) = Check(FullConfig);

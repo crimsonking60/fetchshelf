@@ -61,6 +61,7 @@ public static partial class ConfigLoader
         ["link_method"] = (s, n, v) => s.LinkMethod = ParseLinkMethod(n, v),
         ["search_interval"] = (s, n, v) => s.SearchInterval = ParseInt(n, v),
         ["link_interval"] = (s, n, v) => s.LinkInterval = ParseInt(n, v),
+        ["download_interval"] = (s, n, v) => s.DownloadInterval = ParseInt(n, v),
         ["ignore_torrents"] = (s, _, v) => s.IgnoreTorrents = SplitList(v),
         ["extra_categories"] = (s, _, v) => s.ExtraCategories = SplitList(v),
         ["languages"] = (s, _, v) => s.Languages = SplitList(v),
