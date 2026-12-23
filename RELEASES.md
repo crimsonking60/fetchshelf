@@ -5,6 +5,23 @@ number within that month. Container images are published as `ghcr.io/crimsonking
 
 Before upgrading, read the **Upgrading** notes of every release between your version and the new one.
 
+## 2026.12.5 - 2026-12-23
+
+A fix for 2026.12.4: a `[[qbittorrent]]` without `username` and `password`, as for a
+[qui](https://getqui.com/) client proxy URL, no longer stops Fetchshelf from starting.
+
+### Upgrading
+
+Nothing to do: no database migration and no new settings. Going back to 2026.12.4 is possible, but a
+`[[qbittorrent]]` without `username` and `password` stops it from starting.
+
+### Fixed
+
+- **qBittorrent**: `username` and `password` are optional, set both or neither, as the
+  [configuration reference](https://fetchshelf.readthedocs.io/en/v2026.12.5/configuration/#qbittorrent) says. 2026.12.4
+  documented them as optional "as they always were", but still required both, and refused to start without them
+  (#366).
+
 ## 2026.12.4 - 2026-12-23
 
 The Books page gets **readers for epubs and comics**, each with a **check of the file**, and comics in CBR are sent
