@@ -51,7 +51,6 @@ setup. If you use one, please report how it went, good or bad (see
 - `mark_removed` in `[[autograb]]`.
 - VIP top-ups from `[bonus]` (`vip = true`): MAM's answer to them has not been seen yet. Wedges and upload credit
   are confirmed.
-- `download_interval`: the Download job on an interval of its own.
 - qBittorrent through a [qui](https://getqui.com/) client proxy URL, without `username` and `password`.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
@@ -59,7 +58,7 @@ setup. If you use one, please report how it went, good or bad (see
 
 ## Latest release
 
-**2026.12.4** (2026-12-23). See [RELEASES.md](RELEASES.md#2026124---2026-12-23) for what changed, and for
+**2026.12.5** (2026-12-23). See [RELEASES.md](RELEASES.md#2026125---2026-12-23) for what changed, and for
 every earlier release. Its documentation is on the [documentation site](https://fetchshelf.readthedocs.io/en/stable/).
 
 ## Contributing
