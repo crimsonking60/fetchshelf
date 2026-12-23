@@ -61,6 +61,7 @@ setup. If you use one, please report how it went, good or bad (see
 - A series number taken from an upload's tags when MAM names the series without one.
 - **Open on Hardcover** in a book's details on the **Books** page.
 - `download_interval`: the Download job on an interval of its own.
+- qBittorrent through a [qui](https://getqui.com/) client proxy URL, without `username` and `password`.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.
