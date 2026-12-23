@@ -51,6 +51,18 @@ public sealed class LinkRunnerAbsPushTests : IDisposable
         return new AbsClient(new HttpClient(handler), new AbsClientOptions { BaseUrl = "http://abs.local", Token = "token" });
     }
 
+    /// <summary>An Audiobookshelf whose every request fails: with HTTP 500, or as the client's timeout does.</summary>
+    private static AbsClient FailingAbsClient(bool timesOut, Action? onRequest = null) =>
+        new(
+            new HttpClient(new FakeHttpMessageHandler(_ =>
+            {
+                onRequest?.Invoke();
+                return timesOut
+                    ? throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing.")
+                    : new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            })),
+            new AbsClientOptions { BaseUrl = "http://abs.local", Token = "token" });
+
     private LinkRunner CreateRunner(FetchshelfDbContext context, IMetadataLookup lookup, IReadOnlyList<Library> libraries, AbsClient? absClient) =>
         new(context, new EventStore(context), lookup, libraries, Formats, new LinkRunnerOptions(ExcludeNarratorInLibraryDir: false), absClient);
 
@@ -284,5 +296,83 @@ public sealed class LinkRunnerAbsPushTests : IDisposable
         Assert.True(result.Succeeded);
         Assert.Equal(["item1"], patchedItemIds);
         Assert.Equal("item1", (await context.Torrents.SingleAsync()).AbsId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsync_AudiobookshelfFails_TheLinkIsRecordedFirstAndKept(bool timesOut)
+    {
+        WriteSourceFile("book.m4b");
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        var libraries = new List<Library> { CreateLibrary(LibraryDir) };
+        await CreateRunner(context, new FakeMetadataLookup(), libraries, absClient: null)
+            .SetManualMetadataAsync("hash1", OrganizerTestSupport.BuildMetadata(title: "Manual Entry"));
+        (await context.Torrents.SingleAsync()).AbsId = "item1";
+        await context.SaveChangesAsync();
+
+        // Read from another connection while Audiobookshelf is asked: the placement must be committed by then.
+        string? committedPathDuringCall = null;
+        var absClient = FailingAbsClient(timesOut, () =>
+        {
+            using var other = OrganizerTestSupport.CreateContext(DbPath);
+            committedPathDuringCall = other.Torrents.AsNoTracking().Single().LibraryPath;
+        });
+        var client = OrganizerTestSupport.CreateQBittorrentClient(
+            [FinishedTorrent("hash1", DownloadsDir)], new Dictionary<string, List<QBittorrentFile>> { ["hash1"] = [new() { Name = "book.m4b", Size = 4 }] });
+
+        await CreateRunner(context, new FakeMetadataLookup(), libraries, absClient).RunAsync(new QBittorrentConnection(), client);
+
+        var torrent = await context.Torrents.AsNoTracking().SingleAsync();
+        Assert.NotNull(torrent.LibraryPath);
+        Assert.Equal(torrent.LibraryPath, committedPathDuringCall);
+        Assert.Equal("item1", torrent.AbsId);
+        Assert.Empty(await context.ErroredTorrents.ToListAsync());
+    }
+
+    [Fact]
+    public async Task RefreshAsync_AudiobookshelfFails_TheRefreshedMetadataIsKept()
+    {
+        WriteSourceFile("book.m4b");
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        var libraries = new List<Library> { CreateLibrary(LibraryDir) };
+        var originalMetadata = OrganizerTestSupport.BuildMetadata(title: "Original Title");
+        var client = OrganizerTestSupport.CreateQBittorrentClient(
+            [FinishedTorrent("hash1", DownloadsDir)], new Dictionary<string, List<QBittorrentFile>> { ["hash1"] = [new() { Name = "book.m4b", Size = 4 }] });
+        await CreateRunner(context, new FakeMetadataLookup(originalMetadata), libraries, absClient: null).RunAsync(new QBittorrentConnection(), client);
+        (await context.Torrents.SingleAsync()).AbsId = "item1";
+        await context.SaveChangesAsync();
+
+        var refreshRunner = CreateRunner(
+            context, new FakeMetadataLookup(originalMetadata with { Title = "Refreshed Title" }), libraries, FailingAbsClient(timesOut: false));
+
+        var outcome = await refreshRunner.RefreshAsync("hash1");
+
+        Assert.Equal(RefreshOutcome.Changed, outcome);
+        Assert.Equal("Refreshed Title", (await context.Torrents.AsNoTracking().SingleAsync()).Title);
+    }
+
+    [Fact]
+    public async Task RefreshAndRelinkAsync_SameFolderAudiobookshelfFails_TheRelinkIsKept()
+    {
+        WriteSourceFile("book.m4b");
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        var libraries = new List<Library> { CreateLibrary(LibraryDir) };
+        var metadata = OrganizerTestSupport.BuildMetadata(title: "Same Title");
+        var client = OrganizerTestSupport.CreateQBittorrentClient(
+            [FinishedTorrent("hash1", DownloadsDir)], new Dictionary<string, List<QBittorrentFile>> { ["hash1"] = [new() { Name = "book.m4b", Size = 4 }] });
+        await CreateRunner(context, new FakeMetadataLookup(metadata), libraries, absClient: null).RunAsync(new QBittorrentConnection(), client);
+        (await context.Torrents.SingleAsync()).AbsId = "item1";
+        await context.SaveChangesAsync();
+
+        var refreshRunner = CreateRunner(context, new FakeMetadataLookup(metadata), libraries, FailingAbsClient(timesOut: true));
+
+        var result = await refreshRunner.RefreshAndRelinkAsync("hash1", [(new QBittorrentConnection(), client)]);
+
+        Assert.True(result.Succeeded);
+        var torrent = await context.Torrents.AsNoTracking().SingleAsync();
+        Assert.NotNull(torrent.LibraryPath);
+        Assert.Equal("item1", torrent.AbsId);
+        Assert.Empty(await context.ErroredTorrents.ToListAsync());
     }
 }

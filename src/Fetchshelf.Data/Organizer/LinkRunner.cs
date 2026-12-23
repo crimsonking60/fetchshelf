@@ -351,7 +351,10 @@ public sealed class LinkRunner(
         var lookedUp = existing is null ? LookedUpDetails.None : await LookedUpAsync(existing, metadata, cancellationToken);
         var placement = PlaceFiles(library, metadata, files, mappedSavePath, bestAudioExtension, bestEbookExtension, bookFolder, lookedUp);
 
-        // The files are in the library now: recording them must not be cut short by a cancellation.
+        // The files are in the library now: recording them must not be cut short by a cancellation. Audiobookshelf is
+        // told only once they are recorded, with the run's own token, so a slow or failing Audiobookshelf can neither
+        // hold the batch's write lock nor lose the record.
+        var runCancellation = cancellationToken;
         cancellationToken = CancellationToken.None;
         if (existing is null)
         {
@@ -368,18 +371,13 @@ public sealed class LinkRunner(
         }
 
         RecordPlacement(existing, torrent, library, placement, bestAudioExtension, bestEbookExtension);
-
-        if (absClient is not null && existing.AbsId is not null)
-        {
-            await absClient.UpdateItemMetadataAsync(existing.AbsId, metadata, lookedUp, cancellationToken);
-        }
-
         await AppendLinkedEventAsync(existing, library, placement.Folder, cancellationToken);
         await ErrorLog.ClearAsync(dbContext, ErrorStage.Linker, torrent.Hash, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         await CommitBatchAsync(); // the files are in place: their record must not wait for the rest of the batch
         _linked++;
         _logger.LogInformation("{Placement}", DescribePlacement(torrent.Name, placement));
+        await TryUpdateAudiobookshelfAsync(existing, metadata, lookedUp, runCancellation);
     }
 
     /// <summary>
@@ -978,12 +976,12 @@ public sealed class LinkRunner(
         existing.CoverCheckedAt = null; // MAM's cover may have changed or come since: the next Link run tries again
         // Looked up again with the new metadata, as it may now find another book, or one it didn't.
         await BookLookupWriter.ForgetAsync(dbContext, torrentId, cancellationToken);
-        if (changed && absClient is not null && existing.AbsId is not null)
+        await dbContext.SaveChangesAsync(cancellationToken);
+        if (changed)
         {
-            await absClient.UpdateItemMetadataAsync(existing.AbsId, looked, await LookedUpAsync(existing, looked, cancellationToken), cancellationToken);
+            await TryUpdateAudiobookshelfAsync(existing, looked, await LookedUpAsync(existing, looked, cancellationToken), cancellationToken);
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
         return changed ? RefreshOutcome.Changed : RefreshOutcome.Unchanged;
     }
 
@@ -1149,10 +1147,14 @@ public sealed class LinkRunner(
         existing.ReplacedWithTorrentId = null;
         existing.ReplacedAt = null;
         existing.UnlinkedAt = null;
-        await UpdateAudiobookshelfAfterRelinkAsync(existing, metadata, folderChanged: oldPath != placement.Folder, cancellationToken);
         await AppendLinkedEventAsync(existing, library, placement.Folder, cancellationToken);
         await ErrorLog.ClearAsync(dbContext, ErrorStage.Linker, torrentId, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+        // Only once the new placement is recorded: Audiobookshelf failing must not lose it.
+        if (await UpdateAudiobookshelfAfterRelinkAsync(existing, metadata, folderChanged: oldPath != placement.Folder, cancellationToken))
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
 
         var description = DescribePlacement(torrent.Name, placement);
         _logger.LogInformation("Relink: {Placement}", description);
@@ -1434,18 +1436,19 @@ public sealed class LinkRunner(
     /// In the same folder, the Audiobookshelf item gets the refreshed metadata. In a new folder Audiobookshelf sees a new
     /// item, so the old one is deleted and the stored id cleared for the matcher to find the new one.
     /// </summary>
-    private async Task UpdateAudiobookshelfAfterRelinkAsync(
+    /// <returns>True when the stored id was cleared, which is left for the caller to save.</returns>
+    private async Task<bool> UpdateAudiobookshelfAfterRelinkAsync(
         TorrentEntity existing, TorrentMetadata metadata, bool folderChanged, CancellationToken cancellationToken)
     {
         if (absClient is null || existing.AbsId is null)
         {
-            return;
+            return false;
         }
 
         if (!folderChanged)
         {
-            await absClient.UpdateItemMetadataAsync(existing.AbsId, metadata, await LookedUpAsync(existing, metadata, cancellationToken), cancellationToken);
-            return;
+            await TryUpdateAudiobookshelfAsync(existing, metadata, await LookedUpAsync(existing, metadata, cancellationToken), cancellationToken);
+            return false;
         }
 
         try
@@ -1458,6 +1461,29 @@ public sealed class LinkRunner(
         }
 
         existing.AbsId = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Gives the torrent's Audiobookshelf item its metadata, after the torrent's record is saved. Audiobookshelf being
+    /// unreachable, failing or too slow (the client's timeout) only logs a warning: the next relink or lookup tries again.
+    /// </summary>
+    private async Task TryUpdateAudiobookshelfAsync(
+        TorrentEntity existing, TorrentMetadata metadata, LookedUpDetails lookedUp, CancellationToken cancellationToken)
+    {
+        if (absClient is null || existing.AbsId is not { } absId)
+        {
+            return;
+        }
+
+        try
+        {
+            await absClient.UpdateItemMetadataAsync(absId, metadata, lookedUp, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            _logger.LogWarning("Could not give Audiobookshelf the metadata of {Title}: {Error}", existing.Title, ex.Message);
+        }
     }
 
     private static List<LinkedFileRecord> DeserializeLinkedFiles(string? json) =>
