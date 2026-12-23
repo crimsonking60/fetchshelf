@@ -391,7 +391,10 @@ the container, library and download paths must be the same as on the host for ha
 ## How the code is organized
 
 The solution is split along two lines: domain logic versus input/output, and the library organizer versus
-the optional auto-downloader. Dependencies point one way, from the web host down to the domain.
+the optional auto-downloader. Dependencies point one way, from the web host down to the domain. The second split
+is kept strictly in the Core projects; `Fetchshelf.Data` also references `Fetchshelf.Core.AutoDownloader`: it
+loads and checks the auto-downloader's settings, and the organizer jobs, notifications and statistics use some of
+its types, such as format preferences.
 
 | Project | Contains |
 | --- | --- |
@@ -401,7 +404,8 @@ the optional auto-downloader. Dependencies point one way, from the web host down
 | `Fetchshelf.Clients.QBittorrent` | HTTP client for the qBittorrent Web API. |
 | `Fetchshelf.Clients.Abs` | HTTP client for Audiobookshelf. |
 | `Fetchshelf.Clients.Hardcover` | Read-only GraphQL client for Hardcover: the user's reading statuses and lists. |
-| `Fetchshelf.Data` | EF Core database context, entities and migrations; configuration loading; the event log; the library organizer jobs (link, clean, Audiobookshelf matching). |
+| `Fetchshelf.Clients.Covers` | HTTP clients for the cover and book-lookup sources: Open Library, Audnexus, and plain image downloads. |
+| `Fetchshelf.Data` | EF Core database context, entities and migrations; configuration loading; the event log; the library organizer jobs (link, clean, Audiobookshelf matching), with the adapters to the clients they use, covers and book lookups, and reading books' files (covers, epub and comic archives). It references every client project. |
 | `Fetchshelf.Data.AutoDownloader` | Auto-downloader jobs that need the database and clients: autograbbers, selection, downloading, Hardcover lists, list files and the MAM bookmarks list, Follow, Upgrade and Bonus. |
 | `Fetchshelf.Web` | The ASP.NET Core host, built and run in `Hosting/`: dependency injection setup, the jobs and their scheduling. The Razor Pages UI is under `Pages/`. `Program.cs` only calls `FetchshelfApp.RunAsync`. |
 
@@ -425,7 +429,9 @@ A few things are useful to know before you change them:
 - **The event log is append-only.** Events are never updated or deleted. To record a correction, append a
   new event.
 - **The web UI** is server-rendered Razor Pages with htmx for in-place updates. It is not a single-page app,
-  and it has no authentication: Fetchshelf is meant for a trusted network or behind a reverse proxy.
+  and it is meant for a trusted network or behind a reverse proxy. Its only login is one optional password,
+  [`password_hash`](configuration.md#logging-in-to-the-web-pages), set up in `Hosting/LoginServices.cs`: every
+  page and endpoint needs it unless marked `AllowAnonymous`. The OPDS catalog has its own optional HTTP Basic login.
 
 ## Coding conventions
 
