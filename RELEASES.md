@@ -63,6 +63,12 @@ and ISBN, and the Library check **Ignore selected**. The Download job can run on
 - **Torrent page**: reloads itself when **Refresh and relink** ends, so the new details show at once; the **Reload**
   links of ended bulk actions reload in every browser (#351).
 
+### Documentation
+
+- [`[[qbittorrent]]`](https://fetchshelf.readthedocs.io/en/v2026.12.4/configuration/#qbittorrent): `url` may include
+  a path, and `username` and `password` are optional, as they always were, so a
+  [qui](https://getqui.com/) client proxy URL can stand in for qBittorrent (#347).
+
 ## 2026.12.3 - 2026-12-16
 
 The **queue is the backlog**: autograbs, lists and Upgrade queue everything they match, up to
