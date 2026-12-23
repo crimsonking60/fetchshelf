@@ -73,6 +73,7 @@ database_wal = true # SQLite write-ahead log, for a responsive UI during long jo
 
 # Intervals are in minutes. 0 means "only when started from the UI".
 search_interval = 30     # default for every autograb, list, [follow] and [upgrade]
+download_interval = 15   # how often the Download job retries the queue; default search_interval
 link_interval = 10       # how often finished torrents are scanned and linked
 
 # MAM torrent ids that must never be selected, as strings.

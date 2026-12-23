@@ -25,4 +25,25 @@ public class IntervalSchedulerRegistrationTests
         Assert.NotNull(fixture.JobRegistry.Get("Download")!.NextScheduledRun);
         Assert.NotNull(fixture.JobRegistry.Get("my-autograb")!.NextScheduledRun);
     }
+
+    [Fact]
+    public async Task Startup_DownloadIntervalZero_LeavesDownloadUnscheduledWhileTheSearchesRun()
+    {
+        using var fixture = new FetchshelfWebAppFixture(ConfigToml.Replace("search_interval = 15", "search_interval = 15\ndownload_interval = 0"));
+        var client = fixture.CreateClient();
+        await client.GetAsync("/");
+
+        Assert.Null(fixture.JobRegistry.Get("Download")!.NextScheduledRun);
+        Assert.NotNull(fixture.JobRegistry.Get("my-autograb")!.NextScheduledRun);
+    }
+
+    [Fact]
+    public async Task Startup_DownloadIntervalSet_SchedulesDownloadWhenSearchIntervalIsZero()
+    {
+        using var fixture = new FetchshelfWebAppFixture(ConfigToml.Replace("search_interval = 15", "search_interval = 0\ndownload_interval = 5"));
+        var client = fixture.CreateClient();
+        await client.GetAsync("/");
+
+        Assert.NotNull(fixture.JobRegistry.Get("Download")!.NextScheduledRun);
+    }
 }

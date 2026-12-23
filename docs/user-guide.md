@@ -3112,7 +3112,7 @@ Fetchshelf does its work in jobs, listed on the **Jobs** page.
 | Follow | Searches MAM for the followed series and authors, and selects what qualifies (see [Completing series and following authors](#completing-series-and-following-authors)). | Every [`[follow]`](configuration.md#follow) `search_interval` minutes, or the top-level one. |
 | Upgrade | Searches MAM for better copies of linked books (see [Finding better copies](#finding-better-copies)). | Every [`[upgrade]`](configuration.md#upgrade) `search_interval` minutes, or the top-level one. |
 | Bonus | Spends bonus points on wedges and upload credit (see [Spending bonus points](#spending-bonus-points)). | Every [`[bonus]`](configuration.md#bonus) `bonus_interval` minutes, every two hours by default. |
-| Download | Starts selected torrents in qBittorrent within your limits. | As soon as an autograb, a list, Follow, Upgrade or the Search page selects something (unless `download_after_selection = false`), and every `search_interval` minutes. If it is already running when something is selected, it runs once more straight after, so the new selection isn't left for the next interval. |
+| Download | Starts selected torrents in qBittorrent within your limits. | As soon as an autograb, a list, Follow, Upgrade or the Search page selects something (unless `download_after_selection = false`), and every `download_interval` minutes (by default `search_interval`). If it is already running when something is selected, it runs once more straight after, so the new selection isn't left for the next interval. |
 | Link | Links finished torrents into libraries. | Every `link_interval` minutes. |
 | Clean | Retires lesser formats, and once a week removes the cached covers of books no longer in the library. | After each link run. |
 | Audiobookshelf | Matches linked books to Audiobookshelf items. | Every `[audiobookshelf]` `interval` minutes. |
@@ -3578,7 +3578,7 @@ and then confirm.
   `docker compose start fetchshelf`).
 - **Keep Fetchshelf running, but download nothing on its own:** in `config.toml`, set
   `search_interval = 0`, set any `search_interval` on an individual `[[autograb]]`, list, `[follow]` or
-  `[upgrade]` to `0` as well, and restart. They then run only when you press **Run now**, and linking
+  `[upgrade]` to `0` as well, set `download_interval` to `0` if it is set, and restart. They then run only when you press **Run now**, and linking
   carries on as before. A `[bonus]` section keeps spending points on its `bonus_interval`; set that to `0`
   too to stop it.
 
@@ -3591,7 +3591,7 @@ your autograbs, or `categories = { audio = true, ebook = false }`.
 
 **How do I avoid anthologies?** Use `max_authors`, for example `max_authors = 3`.
 
-**How do I stop a job running on a schedule?** Set its `search_interval` (or `link_interval`) to `0` and
+**How do I stop a job running on a schedule?** Set its `search_interval` (or `download_interval`, `link_interval`) to `0` and
 start it with **Run now**.
 
 **Can I use more than one qBittorrent?** Yes, list several `[[qbittorrent]]` entries. New downloads go to
