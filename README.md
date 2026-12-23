@@ -51,15 +51,6 @@ setup. If you use one, please report how it went, good or bad (see
 - `mark_removed` in `[[autograb]]`.
 - VIP top-ups from `[bonus]` (`vip = true`): MAM's answer to them has not been seen yet. Wedges and upload credit
   are confirmed.
-- The **Queue** page's Cost filter and **Clear filters**.
-- The description and ISBN on a torrent's **Edit** page.
-- **Follow** buttons in a book's details on the **Books** page.
-- **Ignore selected** on the **Library check** page.
-- **Read** for an epub on the **Books** page: the reader and its check of the file.
-- **Read** for a comic (CBZ or CBR) on the **Books** page: the reader and its check of the file.
-- Searching the **Torrents** page by info-hash.
-- A series number taken from an upload's tags when MAM names the series without one.
-- **Open on Hardcover** in a book's details on the **Books** page.
 - `download_interval`: the Download job on an interval of its own.
 - qBittorrent through a [qui](https://getqui.com/) client proxy URL, without `username` and `password`.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
@@ -68,7 +59,7 @@ setup. If you use one, please report how it went, good or bad (see
 
 ## Latest release
 
-**2026.12.3** (2026-12-16). See [RELEASES.md](RELEASES.md#2026123---2026-12-16) for what changed, and for
+**2026.12.4** (2026-12-23). See [RELEASES.md](RELEASES.md#2026124---2026-12-23) for what changed, and for
 every earlier release. Its documentation is on the [documentation site](https://fetchshelf.readthedocs.io/en/stable/).
 
 ## Contributing

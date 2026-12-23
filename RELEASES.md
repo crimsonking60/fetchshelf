@@ -5,6 +5,70 @@ number within that month. Container images are published as `ghcr.io/crimsonking
 
 Before upgrading, read the **Upgrading** notes of every release between your version and the new one.
 
+## 2026.12.4 - 2026-12-23
+
+The Books page gets **readers for epubs and comics**, each with a **check of the file**, and comics in CBR are sent
+**as CBZ**, in the OPDS catalog too. **Shelves kept as Audiobookshelf collections** take back the changes made to them
+there. A book's details get **Follow** buttons and **Open on Hardcover**, a torrent's **Edit** page its description
+and ISBN, and the Library check **Ignore selected**. The Download job can run on **an interval of its own**.
+
+### Upgrading
+
+- **Database migrations** run at startup: a new column on `ShelfAbsCollections` and a new `LibraryCheckIgnores`
+  table (#345, #355). Going back to an older version is not possible. With a
+  [`[backup]`](https://fetchshelf.readthedocs.io/en/v2026.12.4/configuration/#backup) section, a backup is taken first,
+  named `data-<time>-2026.12.3-before-2026.12.4.db`; without one, back up the data folder first.
+- **Audiobookshelf collections made before this version** have no record of their last sync yet, so at the first
+  Audiobookshelf run every book in them counts as added in Audiobookshelf: books added there since the last run are
+  kept and put on their plain shelf, instead of being taken out (#345).
+- **Covers of books that had none are read again** when first asked for, as an EPUB that names no cover can now give
+  one (#352).
+- **Torrents already linked aren't renumbered** from their tags (#360); **Refresh and relink** on a torrent's page
+  picks the number up.
+- **New setting**, off until set:
+  [`download_interval`](https://fetchshelf.readthedocs.io/en/v2026.12.4/configuration/#top-level-settings). Without
+  it, the Download job runs every `search_interval` minutes, as before (#365).
+
+### Added
+
+- **Books**: **Read** for an epub, one chapter at a time, under a check of the file's structure, metadata and
+  content (#356).
+- **Books**: **Read** for a CBZ or CBR comic, one page at a time, with fit and right-to-left reading, under a check of
+  the file (#358).
+- **Books** and **OPDS**: CBR comics can be downloaded as CBZ, without changing anything on disk; the OPDS catalog
+  offers every CBR as a CBZ (#349, #359).
+- **Books**: **Follow** buttons for a book's series and authors in its details, with a `[follow]` section (#354).
+- **Books**: **Open on Hardcover** in a book's details, for a book a lookup found there (#363).
+- **Edit page**: a torrent's description and ISBN can be edited; a description written there is used even with
+  `description = "lookup"` (#353).
+- **Library check**: **Ignore selected** for unknown folders and files, with an **Ignored** section to stop ignoring
+  them (#355).
+- **Queue**: a **Cost** filter, and **Clear filters** (#346).
+- **Download**: `download_interval`, minutes between scheduled Download runs, apart from `search_interval`; `0` leaves
+  them to the Jobs page and to selections (#365).
+- **Torrents**: the search box also finds a torrent by its info-hash, whole or its first 8 or more digits (#357).
+
+### Changed
+
+- **Shelves in Audiobookshelf**: books added to or taken out of a shelf's collection in Audiobookshelf are put on or
+  taken off the shelf, instead of being undone at the next run; when both sides changed, the shelf wins (#345).
+- **Folder names**: a series MAM names without a number takes it from the upload's tags, such as *The Tide Songs #2*
+  (#360).
+- **Covers**: an EPUB that names no cover gives the picture on its cover or first page (#352).
+- **Dependencies**: YamlDotNet 18.1.2, for security advisory GHSA-r5w3-c3gf-w53h, and other minor updates (#361,
+  #362).
+
+### Fixed
+
+- **Torrent page**: reloads itself when **Refresh and relink** ends, so the new details show at once; the **Reload**
+  links of ended bulk actions reload in every browser (#351).
+
+### Documentation
+
+- [`[[qbittorrent]]`](https://fetchshelf.readthedocs.io/en/v2026.12.4/configuration/#qbittorrent): `url` may include
+  a path, and `username` and `password` are optional, as they always were, so a
+  [qui](https://getqui.com/) client proxy URL can stand in for qBittorrent (#347).
+
 ## 2026.12.3 - 2026-12-16
 
 The **queue is the backlog**: autograbs, lists and Upgrade queue everything they match, up to
