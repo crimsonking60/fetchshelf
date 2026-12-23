@@ -571,7 +571,7 @@ download is added every entry is checked for it.
 | `name` | unset | What a block's or `[[tag]]` rule's `client` refers to this entry by. Needed only then. Must be unique among the entries (ignoring case) and must not start or end with a space. |
 | `url` | (required) | Web UI URL, for example `http://localhost:8080`. It may include a path, such as qBittorrent behind a reverse proxy at `https://example.com/qbittorrent` or a [qui](https://getqui.com/) client proxy URL, `http://qui:7476/proxy/<key>`. |
 | `username` | unset | Web UI user. Leave it out when qBittorrent asks this client for no login (localhost or a whitelisted subnet), or when a proxy such as qui logs in for it. |
-| `password` | unset | Web UI password, left out with `username`. Treat it as a secret. |
+| `password` | unset | Web UI password. Set both `username` and `password`, or neither. Treat it as a secret. |
 | `path_mapping` | `{}` | Table mapping a path prefix as qBittorrent sees it to the same location as Fetchshelf sees it. Prefixes match whole folder names (`/downloads` doesn't match `/downloads2`), the longest matching prefix wins, and a trailing slash on either side makes no difference. |
 | `on_cleaned` | unset | What to do in qBittorrent to a torrent whose files were retired in favour of a better format. A table with an optional `category` and a `tags` list; at least one of the two must be set. |
 | `on_unlinked` | unset | What to do in qBittorrent to a torrent you **Unlink** from the library. The same table shape. |
