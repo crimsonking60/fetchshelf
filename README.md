@@ -51,22 +51,13 @@ setup. If you use one, please report how it went, good or bad (see
 - `mark_removed` in `[[autograb]]`.
 - VIP top-ups from `[bonus]` (`vip = true`): MAM's answer to them has not been seen yet. Wedges and upload credit
   are confirmed.
-- The **Queue** page's Cost filter and **Clear filters**.
-- The description and ISBN on a torrent's **Edit** page.
-- **Follow** buttons in a book's details on the **Books** page.
-- **Ignore selected** on the **Library check** page.
-- **Read** for an epub on the **Books** page: the reader and its check of the file.
-- **Read** for a comic (CBZ or CBR) on the **Books** page: the reader and its check of the file.
-- Searching the **Torrents** page by info-hash.
-- A series number taken from an upload's tags when MAM names the series without one.
-- **Open on Hardcover** in a book's details on the **Books** page.
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.
 
 ## Latest release
 
-**2026.12.3** (2026-12-16). See [RELEASES.md](RELEASES.md#2026123---2026-12-16) for what changed, and for
+**2026.12.4** (2026-12-23). See [RELEASES.md](RELEASES.md#2026124---2026-12-23) for what changed, and for
 every earlier release. Its documentation is on the [documentation site](https://fetchshelf.readthedocs.io/en/stable/).
 
 ## Contributing
