@@ -531,7 +531,7 @@ public partial class QueuePageTests
         var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/queue"));
 
         Assert.Equal(2, Regex.Matches(html, "Starts at the next Download run").Count);
-        Assert.Contains("Waits behind the 2 above it that start first; after them, no unsatisfied-snatch slot is free (16 of 20 in use, unsat_buffer 4)", html);
+        Assert.Contains("Behind the 2 above it; then no unsat slot (16/20, unsat_buffer 4)", html);
         Assert.Contains("Paused: the Download job leaves it until it is resumed", html);
         Assert.Matches("Last Download run, <time class=\"local-time\"[^>]*>[^<]*</time>: failed: qBittorrent didn't answer \\(<a href=\"/Errors\">Errors</a>\\)", html);
     }

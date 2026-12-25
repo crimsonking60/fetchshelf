@@ -916,7 +916,7 @@ public partial class IndexPageTests
 
     /// <summary>Clicks Download on the one search result through htmx and returns the decoded answer.</summary>
     [Theory]
-    [InlineData(MamAccountFixture.Json, "it waits in the queue: no unsatisfied-snatch slot is free (14 of 20 in use, unsat_buffer 10).")]
+    [InlineData(MamAccountFixture.Json, "it waits in the queue: no unsat slot (14/20, unsat_buffer 10).")]
     [InlineData("unsat-free", "the Download job is starting it now.")]
     public async Task Post_Download_SaysWhetherTheAccountLetsItStart(string accountJson, string expected)
     {

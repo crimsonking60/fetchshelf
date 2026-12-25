@@ -84,7 +84,8 @@ public class DownloadQueueForecastTests
 
         var entries = DownloadQueueForecast.Explain(queue, new DownloadRunBudget(10, 7, 2, 500), new SafetyBuffers(1, 1, []));
 
-        Assert.Equal([QueueWait.Starts, QueueWait.OverRatioBudget, QueueWait.Starts, QueueWait.NoUnsatSlot], entries.Select(e => e.Wait));
+        // The last finds neither a slot nor a wedge beyond the buffers; the wedge is named, as the harder block.
+        Assert.Equal([QueueWait.Starts, QueueWait.OverRatioBudget, QueueWait.Starts, QueueWait.NoWedge], entries.Select(e => e.Wait));
         // The second fits the account's budget alone: only the first, ahead of it, takes what it needs.
         Assert.True(entries[1].Behind);
         Assert.Equal(200, entries[1].RatioBudgetBytes);
@@ -103,5 +104,15 @@ public class DownloadQueueForecastTests
         var entry = Assert.Single(entries);
         Assert.Equal(QueueWait.NoWedge, entry.Wait);
         Assert.False(entry.Behind);
+    }
+
+    [Fact]
+    public void Explain_NoWedgeAndNoUnsatSlot_NamesTheWedge()
+    {
+        // Slots free up with time; a wedge has to be bought, so it is the reason given.
+        var entries = DownloadQueueForecast.Explain(
+            [new QueuedTorrent(SelectedTorrentCost.UseWedge, 100, null)], Budget(unsatLimit: 20, unsatCount: 20, wedges: 0), NoBuffers);
+
+        Assert.Equal(QueueWait.NoWedge, Assert.Single(entries).Wait);
     }
 }

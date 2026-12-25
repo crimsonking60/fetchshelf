@@ -8,15 +8,15 @@ namespace Fetchshelf.Web.Pages.Queue;
 /// <summary>Why a waiting selection waits, in words, for the Queue page and the message after a Download.</summary>
 public static class QueueWaitText
 {
-    /// <summary>What holds it back, with the numbers it meets: "no unsatisfied-snatch slot is free (40 of 40 in use, unsat_buffer 10)". Null for one that starts.</summary>
+    /// <summary>What holds it back, with the numbers it meets: "no unsat slot (40/40, unsat_buffer 10)". Null for one that starts.</summary>
     public static string? Reason(QueueForecastEntry entry, double minRatio) => entry.Wait switch
     {
         QueueWait.NoUnsatSlot => string.Create(CultureInfo.InvariantCulture,
-            $"no unsatisfied-snatch slot is free ({entry.UnsatCount} of {entry.UnsatLimit} in use, unsat_buffer {entry.UnsatBuffer})"),
+            $"no unsat slot ({entry.UnsatCount}/{entry.UnsatLimit}, unsat_buffer {entry.UnsatBuffer})"),
         QueueWait.OverRatioBudget => string.Create(CultureInfo.InvariantCulture,
-            $"the ratio budget left is {DownloadBudget.FormatBytes(Math.Max(entry.RatioBudgetBytes, 0))}, less than the {DownloadBudget.FormatBytes(entry.Torrent.SizeBytes)} it needs (min_ratio {minRatio})"),
+            $"over the ratio budget ({DownloadBudget.FormatBytes(Math.Max(entry.RatioBudgetBytes, 0))} left, needs {DownloadBudget.FormatBytes(entry.Torrent.SizeBytes)}, min_ratio {minRatio})"),
         QueueWait.NoWedge => string.Create(CultureInfo.InvariantCulture,
-            $"no freeleech wedge to spare ({entry.WedgesAvailable} left, wedge_buffer {entry.WedgeBuffer})"),
+            $"no wedge to spare ({entry.WedgesAvailable} left, wedge_buffer {entry.WedgeBuffer})"),
         _ => null,
     };
 
@@ -25,8 +25,8 @@ public static class QueueWaitText
         Reason(entry, minRatio) is { } reason && entry.Behind ? $"the torrents ahead of it in the queue come first, and after them {reason}" : Reason(entry, minRatio);
 
     /// <summary>
-    /// The Queue page's line for a waiting selection: "Starts at the next Download run", "Waits: …", or, when only the
-    /// <paramref name="startingAhead"/> ahead of it that start are in the way, "Waits behind the 3 above it that start first; after them, …".
+    /// The Queue page's line for a waiting selection: "Starts at the next Download run", the reason ("No unsat slot (…)"),
+    /// or, when only the <paramref name="startingAhead"/> ahead of it that start are in the way, "Behind the 3 above it; then no unsat slot (…)".
     /// </summary>
     public static string Line(QueueForecastEntry entry, int startingAhead, double minRatio)
     {
@@ -36,8 +36,8 @@ public static class QueueWaitText
         }
 
         return entry.Behind
-            ? string.Create(CultureInfo.InvariantCulture, $"Waits behind the {startingAhead} above it that start first; after them, {reason}")
-            : $"Waits: {reason}";
+            ? string.Create(CultureInfo.InvariantCulture, $"Behind the {startingAhead} above it; then {reason}")
+            : string.Concat(reason[..1].ToUpperInvariant(), reason[1..]);
     }
 
     /// <summary>

@@ -84,23 +84,27 @@ public static class DownloadQueueForecast
         return entries;
     }
 
-    /// <summary>The Download job's checks, in its order, against the given numbers.</summary>
+    /// <summary>
+    /// The Download job's checks against the given numbers. A torrent must pass them all, so their order only picks the
+    /// reason given when it fails more than one: the hardest block first. A missing wedge has to be bought, while slots
+    /// free up and the ratio budget grows with time.
+    /// </summary>
     private static QueueWait Check(
         QueuedTorrent torrent, long unsatLimit, long unsatCount, long wedges, long ratioBudgetBytes, int unsatBuffer, int wedgeBuffer)
     {
+        if (torrent.Cost is SelectedTorrentCost.UseWedge or SelectedTorrentCost.TryWedge
+            && DownloadBudget.DecideWedge(torrent.Cost, wedges, wedgeBuffer, isAlreadyFree: false) == WedgeDecision.Fail)
+        {
+            return QueueWait.NoWedge;
+        }
+
         if (!DownloadBudget.HasFreeUnsatSlot(unsatLimit, unsatCount, unsatBuffer))
         {
             return QueueWait.NoUnsatSlot;
         }
 
-        if (!DownloadBudget.FitsRatioBudget(torrent.Cost, torrent.SizeBytes, ratioBudgetBytes))
-        {
-            return QueueWait.OverRatioBudget;
-        }
-
-        return torrent.Cost is SelectedTorrentCost.UseWedge or SelectedTorrentCost.TryWedge
-            && DownloadBudget.DecideWedge(torrent.Cost, wedges, wedgeBuffer, isAlreadyFree: false) == WedgeDecision.Fail
-                ? QueueWait.NoWedge
-                : QueueWait.Starts;
+        return DownloadBudget.FitsRatioBudget(torrent.Cost, torrent.SizeBytes, ratioBudgetBytes)
+            ? QueueWait.Starts
+            : QueueWait.OverRatioBudget;
     }
 }
