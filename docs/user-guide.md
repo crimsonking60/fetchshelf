@@ -1312,7 +1312,7 @@ The **Search** page, **Search MAM** in the menu, searches MAM. Use it to search 
   uses that category, the next Link run links it; otherwise give it one with **Set category** on the
   **Torrents** page. A torrent that Fetchshelf already has and qBittorrent too gets no buttons.
 - If you set `wedge_over` in the `[search]` section, results larger than that size have the
-  **Wedge download** button highlighted:
+  **Wedge download** button highlighted in the theme's accent colour, with a tooltip saying why:
 
   ```toml
   [search]

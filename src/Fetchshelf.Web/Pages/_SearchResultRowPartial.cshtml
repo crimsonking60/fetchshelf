@@ -93,7 +93,14 @@
                 <input type="hidden" name="mamId" value="@result.MamId" />
                 <partial name="_SearchStateInputs" />
                 <input type="hidden" name="wedge" value="true" />
-                <button type="submit" class="@(result.WedgePreHighlighted ? "wedge-highlighted" : "")">@(Settings.DownloadAfterSelection ? "Wedge\u00a0download" : "Wedge\u00a0select")</button>
+                @if (result.WedgePreHighlighted)
+                {
+                    <button type="submit" class="wedge-highlighted" title="Suggested for torrents larger than @Settings.Search.WedgeOver (wedge_over)">@(Settings.DownloadAfterSelection ? "Wedge\u00a0download" : "Wedge\u00a0select")</button>
+                }
+                else
+                {
+                    <button type="submit">@(Settings.DownloadAfterSelection ? "Wedge\u00a0download" : "Wedge\u00a0select")</button>
+                }
             </form>
         }
     </td>

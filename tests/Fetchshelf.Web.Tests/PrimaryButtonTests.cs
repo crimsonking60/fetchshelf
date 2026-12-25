@@ -79,7 +79,7 @@ public partial class PrimaryButtonTests
 
         var css = await client.GetStringAsync(cssUrl);
 
-        Assert.Contains("button.primary {", css);
+        Assert.Contains("button.primary, button.wedge-highlighted {", css);
         Assert.DoesNotContain("form[method=\"get\"] > button", css);
         Assert.DoesNotContain(".edit-form > button[type=\"submit\"]:hover", css);
     }
