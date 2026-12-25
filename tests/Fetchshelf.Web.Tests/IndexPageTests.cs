@@ -681,7 +681,7 @@ public partial class IndexPageTests
 
         var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
-        Assert.Contains("wedge-highlighted", html);
+        Assert.Contains("class=\"wedge-highlighted\" title=\"Suggested for torrents larger than 1 GiB (wedge_over)\"", html);
     }
 
     [Fact]

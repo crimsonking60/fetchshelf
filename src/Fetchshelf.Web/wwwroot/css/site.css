@@ -230,23 +230,18 @@ button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* The main action of a page region: a search or filter form's submit, an edit form's Save, the action a page is
-   for. One per region at most, set in the markup; bulk bars, row buttons and one-off actions stay plain. */
-button.primary {
+   for. One per region at most, set in the markup; bulk bars, row buttons and one-off actions stay plain. The one
+   row button with the look is the Search page's "Wedge download" when wedge_over suggests it: the status colours
+   (warn, danger) mean "careful" on the same row, in the quality pill, so a suggestion must not borrow them. */
+button.primary, button.wedge-highlighted {
     color: var(--on-accent); background: var(--accent); border-color: var(--accent); font-weight: 600;
 }
-button.primary:hover:not(:disabled) {
+button.primary:hover:not(:disabled), button.wedge-highlighted:hover:not(:disabled) {
     background: var(--accent); filter: brightness(1.1); border-color: var(--text);
 }
 
 button.danger { color: var(--c-danger); border-color: color-mix(in srgb, var(--c-danger) 65%, var(--border-strong)); }
 button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--c-danger) 14%, var(--surface)); border-color: var(--c-danger); }
-
-/* "Wedge download" when the cost policy suggests a wedge */
-button.wedge-highlighted {
-    color: var(--c-warn);
-    background: color-mix(in srgb, var(--c-warn) 14%, var(--surface));
-    border-color: var(--c-warn);
-}
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.6rem 0 1rem; }
 .toolbar input[type="text"] { flex: 1 1 14rem; max-width: 26rem; }
