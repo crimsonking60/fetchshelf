@@ -13,18 +13,18 @@ public sealed class QueueWaitTextTests
     public void Line_SaysWhatTheNextRunWouldDo_WithTheNumbers()
     {
         Assert.Equal("Starts at the next Download run", QueueWaitText.Line(Entry(QueueWait.Starts), 0, 2));
-        Assert.Equal("Waits: no unsatisfied-snatch slot is free (38 of 40 in use, unsat_buffer 10)", QueueWaitText.Line(Entry(QueueWait.NoUnsatSlot), 0, 2));
+        Assert.Equal("No unsat slot (38/40, unsat_buffer 10)", QueueWaitText.Line(Entry(QueueWait.NoUnsatSlot), 0, 2));
         Assert.Equal(
-            "Waits: the ratio budget left is 1.0 GiB, less than the 3.0 GiB it needs (min_ratio 1.5)",
+            "Over the ratio budget (1.0 GiB left, needs 3.0 GiB, min_ratio 1.5)",
             QueueWaitText.Line(Entry(QueueWait.OverRatioBudget), 0, 1.5));
-        Assert.Equal("Waits: no freeleech wedge to spare (2 left, wedge_buffer 3)", QueueWaitText.Line(Entry(QueueWait.NoWedge), 0, 2));
+        Assert.Equal("No wedge to spare (2 left, wedge_buffer 3)", QueueWaitText.Line(Entry(QueueWait.NoWedge), 0, 2));
     }
 
     [Fact]
     public void Line_OneOnlyTheRowsAboveHoldBack_SaysSo()
     {
         Assert.Equal(
-            "Waits behind the 3 above it that start first; after them, no unsatisfied-snatch slot is free (38 of 40 in use, unsat_buffer 10)",
+            "Behind the 3 above it; then no unsat slot (38/40, unsat_buffer 10)",
             QueueWaitText.Line(Entry(QueueWait.NoUnsatSlot, behind: true), 3, 2));
         Assert.StartsWith("the torrents ahead of it in the queue come first, and after them ", QueueWaitText.MessageReason(Entry(QueueWait.NoWedge, behind: true), 2));
     }

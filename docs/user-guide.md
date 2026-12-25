@@ -2733,16 +2733,19 @@ run's result on the **Jobs** page says how many were taken off.
 
 With a MAM account (`mam_id`), the **Why it waits** column says what the next Download run would do with each
 waiting torrent. It goes through the queue from number 1 with the Download job's own checks, against the account as
-MAM last gave it; nothing is asked of MAM for it.
+MAM last gave it; nothing is asked of MAM for it. When more than one thing holds a torrent back, the column names the
+hardest to get past: a missing wedge first, as wedges have to be bought, while slots free up and the ratio budget
+grows with time.
 
 - *Starts at the next Download run.*
-- *Waits: no unsatisfied-snatch slot is free (38 of 40 in use, unsat_buffer 10).* A slot frees up when a torrent
+- *No wedge to spare (2 left, wedge_buffer 3).* Only for a torrent with the `wedge` cost; more wedges can be bought
+  with bonus points.
+- *No unsat slot (38/40, unsat_buffer 10).* No unsatisfied-snatch slot is free. A slot frees up when a torrent
   reaches its seeding time. The `unsat_buffer` named is that of the block that picked the torrent.
-- *Waits: the ratio budget left is 1.2 GiB, less than the 3.4 GiB it needs (min_ratio 2).* The budget grows with
-  what the account uploads; a wedge cost (**Update**) downloads it without spending ratio.
-- *Waits: no freeleech wedge to spare (2 left, wedge_buffer 3).*
-- *Waits behind the 3 above it that start first; after them, …*: by the account alone it would start, but the
-  torrents above it take what is left. Moving it up lets it go first.
+- *Over the ratio budget (1.2 GiB left, needs 3.4 GiB, min_ratio 2).* The budget grows with what the account
+  uploads; a wedge cost (**Update**) downloads it without spending ratio.
+- *Behind the 3 above it; then …*: by the account alone it would start, but the torrents above it take what is left.
+  Moving it up lets it go first.
 - *Paused*, until **Resume**.
 
 The numbers are those a torrent meets once the torrents above it have taken their share, so two rows waiting for the
