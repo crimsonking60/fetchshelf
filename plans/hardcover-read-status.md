@@ -13,10 +13,14 @@ controlled by one top-level setting. Nothing is written to Hardcover; the token 
 
 | Setting | Default | Description |
 |---|---|---|
-| `read_status_from_hardcover` | `false` | Marks the books on the Hardcover *Read* status as read, by a **Hardcover read** job run at `search_interval`. Needs `read_status = true` and [`[hardcover]`](#hardcover). Only marks books as read, never unmarks them; a mark taken off by hand stays off. |
+| `read_status_from_hardcover` | `false` | Marks the books on the Hardcover *Read* status as read, by a **Hardcover read** job run every `hardcover_read_interval` minutes. Needs `read_status = true` and [`[hardcover]`](#hardcover). Only marks books as read, never unmarks them; a mark taken off by hand stays off. |
+| `hardcover_read_interval` | `60` | Minutes between **Hardcover read** runs, 0 to 43200. `0` runs it only from **Run now** on the Jobs page. Its own setting, not `search_interval`: the job asks nothing of MAM, and a book read is no hurry. |
 
-- Top level, beside `read_status`, in `FetchshelfSettings` (`ReadStatusFromHardcover`), with a
-  `FETCHSHELF_CONF_READ_STATUS_FROM_HARDCOVER` entry in `ConfigLoader`'s `EnvironmentOverrides`.
+- Both top level, beside `read_status`, in `FetchshelfSettings` (`ReadStatusFromHardcover`, `HardcoverReadInterval`),
+  with `FETCHSHELF_CONF_READ_STATUS_FROM_HARDCOVER` and `FETCHSHELF_CONF_HARDCOVER_READ_INTERVAL` entries in
+  `ConfigLoader`'s `EnvironmentOverrides`.
+- `hardcover_read_interval` is range-checked with `ConfigValueValidator.CheckInterval` (0..43200), as the other
+  intervals are. Set while `read_status_from_hardcover` is off, it is accepted and does nothing.
 - Refused at startup when set without `read_status = true` ("…needs read_status = true, or the marks can't be seen")
   or without a `[hardcover]` token.
 - Shown on the Config page (`ConfigSummary`, `Pages/Config/Index.cshtml`), used in `docs/config-examples/5-everything.toml`
@@ -25,7 +29,7 @@ controlled by one top-level setting. Nothing is written to Hardcover; the token 
 ## The job
 
 A new job, **Hardcover read**, registered in `Hosting/FetchshelfJobs.cs` only when the setting is on, with an
-`IntervalJobScheduler` in `Hosting/JobServices.cs` at `search_interval` (as the Hardcover lists use), and **Run now** on
+`IntervalJobScheduler` in `Hosting/JobServices.cs` at `hardcover_read_interval`, and **Run now** on
 the Jobs page. `Hardcover read` joins the reserved job names that a block's `name` may not take
 (docs/configuration.md, the shared `name` row, and the check in the config validation).
 
@@ -35,7 +39,7 @@ The runner, `HardcoverReadRunner` in `Fetchshelf.Data/Catalog/`, registered with
    HardcoverReadingStatus.Read)`, which pages by itself).
 2. Matches each Hardcover book to the Books page's books, see [Matching](#matching). The catalog is read with
    `BookCatalogReader` (Data), as `BookCatalogCache` (Web) does; the cache itself is out of reach from the Data
-   project, and a run every `search_interval` can afford its own read.
+   project, and a run every hour or so can afford its own read.
 3. Marks the books matched that no earlier run has marked for that Hardcover book (see
    [Remembering what was marked](#remembering-what-was-marked)), through `ReadStatusStore.SetAsync(ids, true)`.
 4. Its result on the Jobs page: "3 books marked as read; 41 read on Hardcover, 12 of them not in the library". No
@@ -93,9 +97,11 @@ Turning the setting off stops the job; the marks and the pairs stay.
 - **Data:** `HardcoverReadRunnerTests` with a fake Hardcover handler (as the list tests have) and a SQLite database:
   books marked, a mark taken off by hand not set again, a new copy marked on the next run, a book left off the *Read*
   status not unmarked, the run's result text.
-- **Config:** `read_status_from_hardcover` without `read_status`, and without `[hardcover]`, refused; the environment
+- **Config:** `read_status_from_hardcover` without `read_status`, and without `[hardcover]`, refused;
+  `hardcover_read_interval` bounds and its default; the environment
   override; `ExampleConfigTests`.
-- **Web:** the job registered only with the setting on (`IntervalSchedulerRegistrationTests`), `ContainerResolutionTests`.
+- **Web:** the job registered only with the setting on, and scheduled at `hardcover_read_interval`, not `search_interval`
+  (`IntervalSchedulerRegistrationTests`); `ContainerResolutionTests`.
 
 ## Open questions
 
@@ -108,7 +114,7 @@ Turning the setting off stops the job; the marks and the pairs stay.
 
 One feature branch and one pull request:
 
-1. Setting, validation, environment override, Config page, example config.
+1. The two settings, validation, environment overrides, Config page, example config.
 2. `HardcoverReadMarks` entity and migration.
 3. `HardcoverReadMatcher` (Core) and its tests.
 4. `HardcoverReadRunner`, the job's registration and interval, and their tests.
