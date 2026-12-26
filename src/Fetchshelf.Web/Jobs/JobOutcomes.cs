@@ -127,6 +127,17 @@ public static class JobOutcomes
             });
     }
 
+    /// <summary>What the Hardcover read job marked: "3 books marked as read; 41 read on Hardcover, 12 of them not in the library".</summary>
+    public static JobOutcome HardcoverRead(Data.Catalog.HardcoverReadRunSummary summary) => new(
+        $"{Count(summary.Marked, "book", "books")} marked as read; {summary.ReadOnHardcover} read on Hardcover, "
+            + $"{summary.NotInLibrary} of them not in the library",
+        new Dictionary<string, long>
+        {
+            ["marked"] = summary.Marked,
+            ["read_on_hardcover"] = summary.ReadOnHardcover,
+            ["not_in_library"] = summary.NotInLibrary,
+        });
+
     /// <param name="prunedCovers">Cached covers removed by the weekly prune; null when it didn't run.</param>
     public static JobOutcome Clean(CleanRunSummary summary, int? prunedCovers = null)
     {

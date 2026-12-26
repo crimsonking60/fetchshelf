@@ -20,6 +20,7 @@ public static class UnconfiguredJobs
             ("File list", settings.FileList.Count > 0),
             ("Follow", settings.Follow is not null),
             ("Hardcover list", settings.HardcoverList.Count > 0),
+            ("Hardcover read", settings.ReadStatusFromHardcover),
             ("Seeding", settings.Seeding is not null),
             ("Upgrade", settings.Upgrade is not null),
         };

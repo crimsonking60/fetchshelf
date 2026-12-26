@@ -46,4 +46,40 @@ public class IntervalSchedulerRegistrationTests
 
         Assert.NotNull(fixture.JobRegistry.Get("Download")!.NextScheduledRun);
     }
+
+    [Fact]
+    public async Task Startup_ReadStatusFromHardcover_SchedulesHardcoverReadAtItsOwnInterval()
+    {
+        using var fixture = new FetchshelfWebAppFixture(ConfigToml.Replace(
+            "search_interval = 15", "search_interval = 0\nread_status = true\nread_status_from_hardcover = true\nhardcover_read_interval = 120")
+            + "\n\n[hardcover]\ntoken = \"t\"\n");
+        var client = fixture.CreateClient();
+        await client.GetAsync("/");
+
+        var job = fixture.JobRegistry.Get("Hardcover read");
+        Assert.NotNull(job);
+        Assert.NotNull(job.NextScheduledRun);
+    }
+
+    [Fact]
+    public async Task Startup_HardcoverReadIntervalZero_RegistersTheJobUnscheduled()
+    {
+        using var fixture = new FetchshelfWebAppFixture(ConfigToml.Replace(
+            "search_interval = 15", "search_interval = 15\nread_status = true\nread_status_from_hardcover = true\nhardcover_read_interval = 0")
+            + "\n\n[hardcover]\ntoken = \"t\"\n");
+        var client = fixture.CreateClient();
+        await client.GetAsync("/");
+
+        Assert.Null(fixture.JobRegistry.Get("Hardcover read")!.NextScheduledRun);
+    }
+
+    [Fact]
+    public async Task Startup_ReadStatusFromHardcoverOff_HasNoHardcoverReadJob()
+    {
+        using var fixture = new FetchshelfWebAppFixture(ConfigToml);
+        var client = fixture.CreateClient();
+        await client.GetAsync("/");
+
+        Assert.Null(fixture.JobRegistry.Get("Hardcover read"));
+    }
 }

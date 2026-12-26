@@ -73,6 +73,12 @@ public static class JobServices
             AddScheduler(JobNames.Audiobookshelf, scheduledAbsSettings.Interval, startupPosition);
         }
 
+        if (settings.ReadStatusFromHardcover && settings.HardcoverReadInterval > 0)
+        {
+            // Hardcover read talks only to Hardcover, so it starts alongside Link.
+            AddScheduler(JobNames.HardcoverRead, settings.HardcoverReadInterval, startupPosition);
+        }
+
         var mamJobs = settings.Autograb.Select((entry, i) => (AutoDownloaderJobNames.Autograb(entry, i), entry.SearchInterval))
             .Concat(settings.HardcoverList.Select((entry, i) => (AutoDownloaderJobNames.HardcoverList(entry, i), entry.SearchInterval)))
             .Concat(settings.FileList.Select((entry, i) => (AutoDownloaderJobNames.FileList(entry, i), entry.SearchInterval)))

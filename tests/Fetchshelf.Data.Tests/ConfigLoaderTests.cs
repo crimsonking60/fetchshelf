@@ -152,6 +152,26 @@ public sealed class ConfigLoaderTests : IDisposable
     }
 
     [Fact]
+    public void Load_HardcoverReadSettingsFromEnvironmentVariables()
+    {
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\nread_status = true\n\n[hardcover]\ntoken = \"t\"\n");
+        Environment.SetEnvironmentVariable("FETCHSHELF_CONF_read_status_from_hardcover", "true");
+        Environment.SetEnvironmentVariable("FETCHSHELF_CONF_hardcover_read_interval", "30");
+        try
+        {
+            var settings = ConfigLoader.Load(ConfigPath);
+
+            Assert.True(settings.ReadStatusFromHardcover);
+            Assert.Equal(30, settings.HardcoverReadInterval);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FETCHSHELF_CONF_read_status_from_hardcover", null);
+            Environment.SetEnvironmentVariable("FETCHSHELF_CONF_hardcover_read_interval", null);
+        }
+    }
+
+    [Fact]
     public void Load_TopLevelLanguagesFromEnvironmentVariable_ReachAutograbsWithoutTheirOwn()
     {
         File.WriteAllText(ConfigPath, "mam_id = \"\"\n\n[[autograb]]\ntype = \"new\"\n");

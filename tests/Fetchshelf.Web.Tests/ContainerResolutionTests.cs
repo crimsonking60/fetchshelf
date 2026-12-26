@@ -19,6 +19,8 @@ public sealed class ContainerResolutionTests
         add_torrents_stopped = true
         exclude_narrator_in_library_dir = true
         covers = 20
+        read_status = true
+        read_status_from_hardcover = true
 
         [[qbittorrent]]
         url = "http://qbittorrent.test"
@@ -84,7 +86,7 @@ public sealed class ContainerResolutionTests
         typeof(LinkRunner), typeof(Cleaner), typeof(ClientStatusChecker), typeof(DownloadProgressChecker), typeof(AbsMatcher),
         typeof(SelectionRunner), typeof(AutograbberRunner), typeof(ListImporter),
         typeof(FollowRunner), typeof(FollowService), typeof(HardcoverFollowSync), typeof(UpgradeRunner), typeof(BonusRunner), typeof(DownloadRunner),
-        typeof(RetroactiveTagApplier),
+        typeof(RetroactiveTagApplier), typeof(Fetchshelf.Data.Catalog.HardcoverReadRunner),
     ];
 
     private static IEnumerable<Type> PageModels() =>
@@ -157,7 +159,7 @@ public sealed class ContainerResolutionTests
         await fixture.CreateClient().GetAsync("/health");
 
         Assert.Equal(
-            ["Audiobookshelf", "Backup", "Bonus", "Bookmarks", "Clean", "Download", "Follow", "hardcover_list[0]", "Library check", "Link", "Upgrade"],
+            ["Audiobookshelf", "Backup", "Bonus", "Bookmarks", "Clean", "Download", "Follow", "Hardcover read", "hardcover_list[0]", "Library check", "Link", "Upgrade"],
             fixture.JobRegistry.GetAll().Select(job => job.Name).Order(StringComparer.OrdinalIgnoreCase));
     }
 }

@@ -62,6 +62,8 @@ public static partial class ConfigLoader
         ["search_interval"] = (s, n, v) => s.SearchInterval = ParseInt(n, v),
         ["link_interval"] = (s, n, v) => s.LinkInterval = ParseInt(n, v),
         ["download_interval"] = (s, n, v) => s.DownloadInterval = ParseInt(n, v),
+        ["read_status_from_hardcover"] = (s, n, v) => s.ReadStatusFromHardcover = ParseBool(n, v),
+        ["hardcover_read_interval"] = (s, n, v) => s.HardcoverReadInterval = ParseInt(n, v),
         ["ignore_torrents"] = (s, _, v) => s.IgnoreTorrents = SplitList(v),
         ["extra_categories"] = (s, _, v) => s.ExtraCategories = SplitList(v),
         ["languages"] = (s, _, v) => s.Languages = SplitList(v),
@@ -1070,6 +1072,18 @@ public static partial class ConfigLoader
         if (settings.Hardcover is { } hardcover && string.IsNullOrWhiteSpace(hardcover.Token))
         {
             throw new ConfigurationException("Invalid configuration: the [hardcover] section needs 'token' or 'token_file'.");
+        }
+
+        if (settings.ReadStatusFromHardcover && !settings.ReadStatus)
+        {
+            throw new ConfigurationException(
+                "Invalid configuration: 'read_status_from_hardcover' needs 'read_status = true', or the books marked as read can't be seen.");
+        }
+
+        if (settings.ReadStatusFromHardcover && settings.Hardcover is null)
+        {
+            throw new ConfigurationException(
+                "Invalid configuration: 'read_status_from_hardcover' needs a [hardcover] section with the token for Hardcover's API.");
         }
 
         // Each status or list is stored as one list, so two blocks on the same one would overwrite each other's state.

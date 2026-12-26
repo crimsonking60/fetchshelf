@@ -57,6 +57,12 @@ public static class RunnerServices
             sp.GetRequiredService<FetchshelfDbContext>(), sp.GetRequiredService<BookLookupOptions>(), sp.GetService<IBookLookupSource>(),
             sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<BookLookupWriter>>(),
             sp.GetRequiredService<IReadOnlyList<Library>>(), sp.GetRequiredService<LibraryWriteGate>(), sp.GetService<AbsClient>()));
+        if (settings.ReadStatusFromHardcover)
+        {
+            // The configuration refuses read_status_from_hardcover without [hardcover], so the client is registered.
+            services.AddScoped<Fetchshelf.Data.Catalog.HardcoverReadRunner>();
+        }
+
         services.AddSingleton<LibraryCheckResults>();
         services.AddScoped<LibraryChecker>();
         services.AddScoped<DownloadProgressChecker>();
