@@ -28,6 +28,8 @@ public sealed class ConfigValidationTests : IDisposable
     [InlineData("link_interval = 0")]
     [InlineData("download_interval = 0")]
     [InlineData("download_interval = 43200")]
+    [InlineData("hardcover_read_interval = 0")]
+    [InlineData("hardcover_read_interval = 43200")]
     [InlineData("unsat_buffer = 0")]
     [InlineData("wedge_buffer = 0")]
     [InlineData("ignore_torrents = [\"1\", \"123456\"]")]
@@ -49,6 +51,8 @@ public sealed class ConfigValidationTests : IDisposable
     [InlineData("link_interval = -5", "'link_interval'")]
     [InlineData("download_interval = -1", "'download_interval'")]
     [InlineData("download_interval = 43201", "'download_interval'")]
+    [InlineData("hardcover_read_interval = -1", "'hardcover_read_interval'")]
+    [InlineData("hardcover_read_interval = 43201", "'hardcover_read_interval'")]
     [InlineData("unsat_buffer = -1", "'unsat_buffer'")]
     [InlineData("wedge_buffer = -1", "'wedge_buffer'")]
     [InlineData("ignore_torrents = [\"12a\"]", "'12a'")]
@@ -401,5 +405,34 @@ public sealed class ConfigValidationTests : IDisposable
         {
             Environment.SetEnvironmentVariable(variable, null);
         }
+    }
+
+    [Fact]
+    public void Load_ReadStatusFromHardcover_IsOffByDefault_AndRunsHourly()
+    {
+        var settings = Load(string.Empty);
+
+        Assert.False(settings.ReadStatusFromHardcover);
+        Assert.Equal(60, settings.HardcoverReadInterval);
+    }
+
+    [Fact]
+    public void Load_ReadStatusFromHardcover_WithReadStatusAndHardcover_IsAccepted()
+    {
+        var settings = Load("read_status = true\nread_status_from_hardcover = true\nhardcover_read_interval = 90\n\n[hardcover]\ntoken = \"t\"\n");
+
+        Assert.True(settings.ReadStatusFromHardcover);
+        Assert.Equal(90, settings.HardcoverReadInterval);
+    }
+
+    [Theory]
+    [InlineData("read_status_from_hardcover = true\n\n[hardcover]\ntoken = \"t\"\n", "'read_status = true'")]
+    [InlineData("read_status = true\nread_status_from_hardcover = true\n", "[hardcover]")]
+    public void Load_ReadStatusFromHardcover_WithoutWhatItNeeds_IsRejected(string toml, string expected)
+    {
+        var message = Rejected(toml);
+
+        Assert.Contains("'read_status_from_hardcover'", message);
+        Assert.Contains(expected, message);
     }
 }

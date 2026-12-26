@@ -15,7 +15,7 @@ namespace Fetchshelf.Data.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Fetchshelf.Data.Entities.AccountSnapshotEntity", b =>
                 {
@@ -409,6 +409,24 @@ namespace Fetchshelf.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("FollowFinds");
+                });
+
+            modelBuilder.Entity("Fetchshelf.Data.Entities.HardcoverReadMarkEntity", b =>
+                {
+                    b.Property<long>("HardcoverBookId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TorrentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("MarkedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("HardcoverBookId", "TorrentId");
+
+                    b.HasIndex("TorrentId");
+
+                    b.ToTable("HardcoverReadMarks");
                 });
 
             modelBuilder.Entity("Fetchshelf.Data.Entities.JobRunEntity", b =>
@@ -1117,6 +1135,15 @@ namespace Fetchshelf.Data.Migrations
                     b.HasOne("Fetchshelf.Data.Entities.FollowEntity", null)
                         .WithMany()
                         .HasForeignKey("FollowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Fetchshelf.Data.Entities.HardcoverReadMarkEntity", b =>
+                {
+                    b.HasOne("Fetchshelf.Data.Entities.TorrentEntity", null)
+                        .WithMany()
+                        .HasForeignKey("TorrentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

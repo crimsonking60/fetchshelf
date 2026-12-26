@@ -17,7 +17,7 @@ controlled by one top-level setting. Nothing is written to Hardcover; the token 
 | `hardcover_read_interval` | `60` | Minutes between **Hardcover read** runs, 0 to 43200. `0` runs it only from **Run now** on the Jobs page. Its own setting, not `search_interval`: the job asks nothing of MAM, and a book read is no hurry. |
 
 - Both top level, beside `read_status`, in `FetchshelfSettings` (`ReadStatusFromHardcover`, `HardcoverReadInterval`),
-  with `FETCHSHELF_CONF_READ_STATUS_FROM_HARDCOVER` and `FETCHSHELF_CONF_HARDCOVER_READ_INTERVAL` entries in
+  with `FETCHSHELF_CONF_read_status_from_hardcover` and `FETCHSHELF_CONF_hardcover_read_interval` entries in
   `ConfigLoader`'s `EnvironmentOverrides`.
 - `hardcover_read_interval` is range-checked with `ConfigValueValidator.CheckInterval` (0..43200), as the other
   intervals are. Set while `read_status_from_hardcover` is off, it is accepted and does nothing.
@@ -50,19 +50,22 @@ It takes no MAM gate (no MAM call) and no `LibraryWriteGate` (no library files).
 ## Matching
 
 Each Fetchshelf book is one format of one copy, so one Hardcover book can match an audiobook and an ebook; both are
-marked, as reading a book on Hardcover doesn't say in which format. For each Hardcover book, in this order, the first
-step that finds anything decides:
+marked, as reading a book on Hardcover doesn't say in which format. A book is found by any of these (all of them are
+tried, so an audiobook the lookup never matched is still found by title beside the ebook it did):
 
 1. **The book lookup.** `BookLookups` rows with `Source = Hardcover` and `ExternalId` = the Hardcover book id: the
    lookup (`metadata_lookups`) already matched these books to that Hardcover book.
 2. **ISBN or ASIN.** A book whose ISBN (MAM's, or the lookup's `Isbn`) or ASIN is among the Hardcover book's
-   `Identifiers`, compared without hyphens and ignoring case.
-3. **Title and authors.** `ListLibraryMatcher.FindMatch` against the catalog's books, once for audiobooks and once for
-   ebooks, as `ListShelfReader` does for list books, with `ListLibraryMatcher.IsAnotherBookOfTheSeries` (as
-   `ListImporter` uses it) keeping "Mistborn: Secret History" from matching "Mistborn".
+   `Identifiers`, compared as `BookIdentifiers` keys (so an ISBN-10 matches its ISBN-13).
+3. **Title and authors.** `ListLibraryMatcher.FindMatch` against the catalog's books with the same normalized title,
+   as `ListShelfReader` does for list books. As the titles must normalize alike, "Mistborn: Secret History" can't
+   match "Mistborn", so `IsAnotherBookOfTheSeries` isn't needed.
 
-The matching itself goes in a Core type (`HardcoverReadMatcher` in `Fetchshelf.Core/Catalog/`), fed plain records, so
-it is unit-tested without a database, as the testing conventions ask. A book replaced by a better copy needs nothing
+A book a lookup matched to *another* Hardcover book is that book, and is found only by its own id, not by ISBN or title.
+
+The matching itself goes in a Core type (`HardcoverReadMatcher`), fed plain records, so it is unit-tested without a
+database, as the testing conventions ask. It lives in `Fetchshelf.Core.AutoDownloader`, beside `ListLibraryMatcher`,
+which it uses (Core can't reference Core.AutoDownloader). A book replaced by a better copy needs nothing
 extra: `ReadStatusStore` already counts the copy that replaced a read book as read.
 
 ## Remembering what was marked
@@ -116,6 +119,6 @@ One feature branch and one pull request:
 
 1. The two settings, validation, environment overrides, Config page, example config.
 2. `HardcoverReadMarks` entity and migration.
-3. `HardcoverReadMatcher` (Core) and its tests.
+3. `HardcoverReadMatcher` (Core.AutoDownloader) and its tests.
 4. `HardcoverReadRunner`, the job's registration and interval, and their tests.
 5. Documentation and the README's Untested entry.

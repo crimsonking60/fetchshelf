@@ -133,6 +133,15 @@ public sealed class FetchshelfSettings
     public bool ReadStatus { get; set; }
 
     /// <summary>
+    /// `read_status_from_hardcover`: the Hardcover read job marks the books on the Hardcover user's Read status as read.
+    /// Needs <see cref="ReadStatus"/> and <see cref="Hardcover"/>. Off by default.
+    /// </summary>
+    public bool ReadStatusFromHardcover { get; set; }
+
+    /// <summary>`hardcover_read_interval`: minutes between Hardcover read runs; 0 runs it only from the Jobs page.</summary>
+    public int HardcoverReadInterval { get; set; } = 60;
+
+    /// <summary>
     /// `menu`: the top bar's sections and pages, in order (<see cref="MenuItem"/>); pages left out go to a last section,
     /// Others. Null for the default menu.
     /// </summary>

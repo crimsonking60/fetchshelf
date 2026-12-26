@@ -229,7 +229,9 @@ These go at the top of the file, before any section.
 | `metrics` | `false` | Serve Prometheus metrics at `/metrics`. See [Prometheus metrics](#prometheus-metrics). |
 | `split_collections` | `false` | Whether every `[[library]]` that does not set its own [`split_collections`](#library) splits a collection into one library book each. See [Collections](user-guide.md#collections). |
 | `genres` | `false` | Use MAM's genres and its fiction/nonfiction: libraries can take books by genre ([`allow_genres`, `deny_genres`, `fiction`](#libraries-by-genre)), the Torrents, Books and Search pages filter by them, a torrent's **Edit** page sets them, and `metadata.json`, `metadata.opf`, Audiobookshelf and OPDS get MAM's genre names with *Fiction* or *Nonfiction*. Off, Fetchshelf behaves as it did without them, and those library settings stop startup. |
-| `read_status` | `false` | A book's details on the **Books** page have **I have read this**, and the page filters by it. The marks are kept in the database. See [Marking books as read](user-guide.md#marking-books-as-read). |
+| `read_status` | `false` | A book's details on the **Books** page have **I have read this**, and the page filters by it. The marks are kept in the database. With `read_status_from_hardcover`, they can also come from Hardcover. See [Marking books as read](user-guide.md#marking-books-as-read). |
+| `read_status_from_hardcover` | `false` | Marks the books on your Hardcover *Read* status as read, by the **Hardcover read** job. Needs `read_status = true` and [`[hardcover]`](#hardcover). It only marks books, never unmarks them, and a mark taken off by hand stays off; nothing is written to Hardcover. See [Read on Hardcover](user-guide.md#read-on-hardcover). |
+| `hardcover_read_interval` | `60` | Minutes between **Hardcover read** runs, 0 to 43200. `0` runs it only from the **Jobs** page. Only used with `read_status_from_hardcover = true`. |
 | `lists_in_ui` | `false` | **Experimental.** Lists ([`[[hardcover_list]]`](#hardcover_list), [`[[file_list]]`](#file_list), [`[[bookmarks_list]]`](#bookmarks_list)) can be added, changed, copied from this file and removed on the **Lists** page, as well as set here. Off, lists already set on the page keep running, but can't be changed or removed there. See [Lists set on the page](user-guide.md#lists-set-on-the-page). |
 | `menu` | the default menu | The top bar's sections and pages, in order, with pages left out of it in a last section, **Others**. See [The menu](#the-menu). |
 | `home_page` | the menu's first page | The page `/` and the Fetchshelf name at the top left lead to, by its key, such as `"search"`. See [The home page](#the-home-page). |
@@ -503,8 +505,9 @@ What it does:
 
 Optional. The token for [Hardcover](https://hardcover.app)'s API, which the
 [`[[hardcover_list]]`](#hardcover_list) entries need. With it, [`covers`](#top-level-settings) and `[search] covers`
-also look for covers on Hardcover, and `[follow]` can follow the authors and series followed there
-([follows from Hardcover](#follows-from-hardcover)). Leave the section out if you don't use Hardcover.
+also look for covers on Hardcover, `[follow]` can follow the authors and series followed there
+([follows from Hardcover](#follows-from-hardcover)), and [`read_status_from_hardcover`](#top-level-settings) can mark
+the books read there as read. Leave the section out if you don't use Hardcover.
 
 | Setting | Default | Description |
 |---|---|---|
@@ -625,7 +628,7 @@ in its own language.
 
 | Field | Description |
 |---|---|
-| `name` | A label for the block, shown in logs, events and the UI. Needed for `max_active_downloads`, `unsat_buffer` and `wedge_buffer` on an autograb. An `[[autograb]]` or a list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`) runs as a job of this name, so the name must be unique among them (ignoring case), must not be `Link`, `Clean`, `Download`, `Audiobookshelf`, `Follow`, `Upgrade`, `Bonus`, `Backup`, `Seeding`, `Library check` or `Manual search`, must not look like `autograb[1]`, `hardcover_list[1]`, `file_list[1]` or `bookmarks_list`, and must not start or end with a space. A block without a name is called `autograb[0]`, `hardcover_list[0]`, `file_list[0]` or `bookmarks_list` on the Jobs page. |
+| `name` | A label for the block, shown in logs, events and the UI. Needed for `max_active_downloads`, `unsat_buffer` and `wedge_buffer` on an autograb. An `[[autograb]]` or a list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`) runs as a job of this name, so the name must be unique among them (ignoring case), must not be `Link`, `Clean`, `Download`, `Audiobookshelf`, `Follow`, `Upgrade`, `Bonus`, `Backup`, `Seeding`, `Library check`, `Hardcover read` or `Manual search`, must not look like `autograb[1]`, `hardcover_list[1]`, `file_list[1]` or `bookmarks_list`, and must not start or end with a space. A block without a name is called `autograb[0]`, `hardcover_list[0]`, `file_list[0]` or `bookmarks_list` on the Jobs page. |
 | `media_type` | List of media types. The torrent must be one of them. See [media types](#media-types). |
 | `categories` | Per main type: `true` (all categories), `false` (none, so that type is excluded) or a list of category names. Keys: `audio`, `ebook`, `musicology`, `radio`. Defaults: `audio` and `ebook` are `true`, `musicology` and `radio` are `false`. See [categories](#categories). |
 | `languages` | List of language names. The torrent's language must be in the list; a torrent whose language is unknown fails. An `[[autograb]]` block, or a `grab` block of a list or of `[follow]`, that leaves it out uses the top-level `languages`; `languages = []` means any language, whatever the top-level setting. **A `[[tag]]` rule never uses the top-level `languages`**: without its own, it matches every language. See [languages](#languages). |

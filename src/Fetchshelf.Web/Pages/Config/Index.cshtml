@@ -64,6 +64,9 @@
             <tr><th>metrics</th><td>@settings.Metrics</td></tr>
             <tr><th>split_collections</th><td>@settings.SplitCollections</td></tr>
             <tr><th>genres</th><td>@settings.Genres</td></tr>
+            <tr><th>read_status</th><td>@settings.ReadStatus</td></tr>
+            <tr><th>read_status_from_hardcover</th><td>@settings.ReadStatusFromHardcover</td></tr>
+            <tr><th>hardcover_read_interval</th><td>@settings.HardcoverReadInterval</td></tr>
             <tr><th>database_wal</th><td>@settings.DatabaseWal</td></tr>
             <tr><th>search_interval</th><td>@settings.SearchInterval</td></tr>
             <tr><th>download_interval</th><td>@(settings.DownloadInterval is { } downloadInterval ? $"{downloadInterval}" : $"search_interval ({settings.SearchInterval})")</td></tr>

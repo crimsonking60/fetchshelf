@@ -179,6 +179,11 @@ public static class ConfigSummary
             rows.Add((JobNames.Seeding, $"{seeding.SeedHours} hours within {seeding.WithinDays} days, {Schedule(seeding.Interval)}{tag}{hold}"));
         }
 
+        if (settings.ReadStatusFromHardcover)
+        {
+            rows.Add((JobNames.HardcoverRead, $"the Hardcover Read status, {Schedule(settings.HardcoverReadInterval)}"));
+        }
+
         if (settings.Backup is { } backup)
         {
             rows.Add((JobNames.Backup,

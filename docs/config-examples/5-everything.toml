@@ -58,6 +58,9 @@ metrics = false       # serve Prometheus metrics at /metrics
 genres = true         # MAM's genres and fiction/nonfiction: libraries by genre, and genre filters on the pages; default false
 lists_in_ui = true    # experimental: add, change and remove lists on the Lists page as well; default false
 read_status = true    # "I have read this" on a book's details, and a Read filter on the Books page; default false
+read_status_from_hardcover = true # mark the books on the Hardcover Read status as read; needs read_status and
+                                  # [hardcover]; only marks, never unmarks; default false
+hardcover_read_interval = 120     # minutes between Hardcover read runs, 0 for the Jobs page only; default 60
 # The top bar's sections and pages, by fixed keys; pages left out go to a last section, Others. Left out, the
 # menu is the default, which this one is with Search under a shorter label. See "The menu" in docs/configuration.md.
 menu = [

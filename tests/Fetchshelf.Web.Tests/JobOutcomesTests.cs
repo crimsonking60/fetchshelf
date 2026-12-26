@@ -8,6 +8,15 @@ namespace Fetchshelf.Web.Tests;
 public class JobOutcomesTests
 {
     [Fact]
+    public void HardcoverRead_SaysWhatWasMarkedAndWhatIsMissing()
+    {
+        var outcome = JobOutcomes.HardcoverRead(new Fetchshelf.Data.Catalog.HardcoverReadRunSummary(ReadOnHardcover: 41, NotInLibrary: 12, Marked: 1));
+
+        Assert.Equal("1 book marked as read; 41 read on Hardcover, 12 of them not in the library", outcome.Summary);
+        Assert.Equal(1, outcome.Counts!["marked"]);
+    }
+
+    [Fact]
     public void Link_SomeLinked_SaysHowManyWithCounts()
     {
         var outcome = JobOutcomes.Link(new LinkRunSummary(Linked: 3, Failed: 0));

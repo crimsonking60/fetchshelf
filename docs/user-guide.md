@@ -1126,6 +1126,29 @@ instead. With more than one book it asks before it does.
 - Turning `read_status` off hides the box and the choice; the marks stay in the database for when it is turned on
   again.
 
+#### Read on Hardcover
+
+With `read_status_from_hardcover = true` as well, and the [`[hardcover]`](configuration.md#hardcover) token, the
+**Hardcover read** job marks the books on your Hardcover *Read* status as read, every `hardcover_read_interval`
+minutes (hourly by default, `0` for the **Jobs** page only):
+
+```toml
+read_status = true
+read_status_from_hardcover = true
+hardcover_read_interval = 60
+```
+
+- A book on Hardcover is found in the library by the Hardcover book a [lookup](#first-published-years) matched it to,
+  by an ISBN or ASIN of one of its editions, or by its title and an author. A book a lookup matched to another
+  Hardcover book is that book, and isn't marked for this one.
+- Every format found is marked, the audiobook and the ebook alike, as Hardcover doesn't say in which one you read it.
+- It only marks books. Taking a book off *Read* on Hardcover unmarks nothing, and a mark taken off here stays off: each
+  book is marked once for each Hardcover book. A copy downloaded later is marked on the next run.
+- Nothing is written to Hardcover. The token needs only `read:me` and `read:library`, as a
+  [`[[hardcover_list]]`](#books-you-want-from-hardcover) on a reading status does.
+- The run's result on the **Jobs** page says how many books it marked, and how many of the books read on Hardcover
+  aren't in the library.
+
 ### First published years
 
 MAM knows when a torrent was uploaded, not when the book was written. With
@@ -3121,6 +3144,7 @@ Fetchshelf does its work in jobs, listed on the **Jobs** page.
 | Audiobookshelf | Matches linked books to Audiobookshelf items. | Every `[audiobookshelf]` `interval` minutes. |
 | Backup | Backs up the database into the [`[backup]`](configuration.md#backup) folder and deletes the oldest beyond `keep`. | Every `[backup]` `interval` minutes, once a day by default. |
 | Library check | Compares the library folders with Fetchshelf's records (see [Checking the library](#checking-the-library)). | Only from the Jobs page or its own page. |
+| Hardcover read | Marks the books on your Hardcover *Read* status as read (see [Read on Hardcover](#read-on-hardcover)). | Every `hardcover_read_interval` minutes, hourly by default, with `read_status_from_hardcover = true`. |
 | Seeding | Estimates from qBittorrent's seeding time which torrents still need seeding (see [Seeding torrents until MAM counts them as satisfied](#seeding-torrents-until-mam-counts-them-as-satisfied)). | Every `[seeding]` `interval` minutes, hourly by default. |
 
 Autograb and list jobs are named after the block's `name`, or `autograb[0]`,

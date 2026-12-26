@@ -94,6 +94,15 @@ public static class FetchshelfJobs
             }, "Estimates from qBittorrent's seeding time which torrents still need seeding to satisfy MAM.");
         }
 
+        if (settings.ReadStatusFromHardcover)
+        {
+            jobRegistry.Register(JobNames.HardcoverRead, async ct =>
+            {
+                using var scope = scopeFactory.CreateScope();
+                return JobOutcomes.HardcoverRead(await scope.ServiceProvider.GetRequiredService<Fetchshelf.Data.Catalog.HardcoverReadRunner>().RunAsync(ct));
+            }, "Marks the books on your Hardcover Read status as read. It only marks books, and changes nothing on Hardcover.");
+        }
+
         if (settings.Backup is { } backupSettings && backupFolder is not null)
         {
             var timeProvider = services.GetRequiredService<TimeProvider>();

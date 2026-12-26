@@ -52,6 +52,7 @@ setup. If you use one, please report how it went, good or bad (see
 - VIP top-ups from `[bonus]` (`vip = true`): MAM's answer to them has not been seen yet. Wedges and upload credit
   are confirmed.
 - qBittorrent through a [qui](https://getqui.com/) client proxy URL, without `username` and `password`.
+- Read status from Hardcover (`read_status_from_hardcover`).
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.

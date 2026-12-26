@@ -60,6 +60,8 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
 
     public DbSet<ReadBookEntity> ReadBooks => Set<ReadBookEntity>();
 
+    public DbSet<HardcoverReadMarkEntity> HardcoverReadMarks => Set<HardcoverReadMarkEntity>();
+
     public DbSet<LibraryCheckIgnoreEntity> LibraryCheckIgnores => Set<LibraryCheckIgnoreEntity>();
 
     /// <summary>The people, series and genre rows the last save added for its torrents, dropped again if that save failed.</summary>
@@ -181,6 +183,13 @@ public sealed class FetchshelfDbContext(DbContextOptions<FetchshelfDbContext> op
         {
             entity.HasKey(r => r.TorrentId);
             entity.HasOne<TorrentEntity>().WithOne().HasForeignKey<ReadBookEntity>(r => r.TorrentId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HardcoverReadMarkEntity>(entity =>
+        {
+            entity.HasKey(m => new { m.HardcoverBookId, m.TorrentId });
+            entity.HasIndex(m => m.TorrentId);
+            entity.HasOne<TorrentEntity>().WithMany().HasForeignKey(m => m.TorrentId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // No foreign key to the shelf: the row outlives it until its collection is deleted in Audiobookshelf.
