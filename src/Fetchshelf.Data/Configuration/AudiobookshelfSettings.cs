@@ -21,6 +21,12 @@ public sealed class AudiobookshelfSettings
     public int Interval { get; set; } = 10;
 
     /// <summary>
+    /// `scan_library`: asks Audiobookshelf to scan a library once its folders' files change, for libraries on a network
+    /// share where its folder watcher sees nothing. Needs an admin user's token.
+    /// </summary>
+    public bool ScanLibrary { get; set; }
+
+    /// <summary>
     /// `media_type`: the media types kept in step with Audiobookshelf (<c>MediaType</c> names, any case); empty for every
     /// type.
     /// </summary>

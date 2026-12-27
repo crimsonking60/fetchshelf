@@ -44,7 +44,8 @@ public static class ConfigSummary
         text.AppendLine(CultureInfo.InvariantCulture, $"Tag rules: {settings.Tag.Count}");
         if (settings.Audiobookshelf is { } abs)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"Audiobookshelf: {abs.Url}{Count(abs.PathMapping.Count, "path mapping")}");
+            var scan = abs.ScanLibrary ? "; libraries scanned after changes (needs an admin token)" : "";
+            text.AppendLine(CultureInfo.InvariantCulture, $"Audiobookshelf: {abs.Url}{Count(abs.PathMapping.Count, "path mapping")}{scan}");
         }
 
         if (settings.Hardcover is not null)

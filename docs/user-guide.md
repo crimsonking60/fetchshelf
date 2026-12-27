@@ -3521,7 +3521,10 @@ The log says what happened to each book:
 
 - *Matched … to Audiobookshelf item …*: done.
 - *… is not in Audiobookshelf yet* (a warning): the path fits an Audiobookshelf library, but the book is not
-  there. Usually Audiobookshelf has not scanned it yet; the matcher tries again on its next run.
+  there. Usually Audiobookshelf has not scanned it yet; the matcher tries again on its next run. With the library on
+  a network share, Audiobookshelf's folder watcher sees no changes: set `scan_library = true` in `[audiobookshelf]`
+  for Fetchshelf to ask for a scan after each change (see
+  [Scanning the library](configuration.md#scanning-the-library)).
 - *no Audiobookshelf library has a folder containing …* (an error): Audiobookshelf sees your library at a
   different path that no `path_mapping` maps, or the library is missing from Audiobookshelf. The path in the
   message is the one Fetchshelf expects Audiobookshelf to see, after `path_mapping`. The job then shows *Finished with errors*,

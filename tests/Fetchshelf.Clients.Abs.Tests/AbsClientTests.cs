@@ -231,4 +231,31 @@ public sealed class AbsClientTests
         Assert.Equal(HttpMethod.Delete, capturedRequest!.Method);
         Assert.Equal("/api/items/item1", capturedRequest.RequestUri!.AbsolutePath);
     }
+
+    [Fact]
+    public async Task ScanLibraryAsync_PostsToTheLibrarysScan()
+    {
+        HttpRequestMessage? capturedRequest = null;
+        var client = CreateClient(request =>
+        {
+            capturedRequest = request;
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+
+        await client.ScanLibraryAsync("lib 1");
+
+        Assert.Equal(HttpMethod.Post, capturedRequest!.Method);
+        Assert.Equal("/api/libraries/lib%201/scan", capturedRequest.RequestUri!.AbsolutePath);
+        Assert.Equal(string.Empty, capturedRequest.RequestUri.Query); // no force rescan
+    }
+
+    [Fact]
+    public async Task ScanLibraryAsync_Refused_Throws()
+    {
+        var client = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.Forbidden));
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => client.ScanLibraryAsync("lib1"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, ex.StatusCode);
+    }
 }

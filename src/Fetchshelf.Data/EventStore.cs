@@ -2,6 +2,7 @@ using Fetchshelf.Core.Notifications;
 using Fetchshelf.Core.Organizer;
 using Fetchshelf.Data.Entities;
 using Fetchshelf.Data.Notifications;
+using Fetchshelf.Data.Organizer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -17,7 +18,12 @@ namespace Fetchshelf.Data;
 /// Told of a grab, a link, a torrent MAM no longer has or a bonus purchase, once the event is saved; null for none.
 /// </param>
 /// <param name="logger">Logs a notification that could not be made.</param>
-public sealed class EventStore(FetchshelfDbContext dbContext, INotificationSink? notifications = null, ILogger<EventStore>? logger = null)
+/// <param name="absScans">
+/// Told of every folder whose files changed (linked, cleaned, unlinked, deleted from a library), once the event is saved,
+/// for an Audiobookshelf library scan; null without `[audiobookshelf] scan_library`.
+/// </param>
+public sealed class EventStore(
+    FetchshelfDbContext dbContext, INotificationSink? notifications = null, ILogger<EventStore>? logger = null, IAbsScanQueue? absScans = null)
 {
     private readonly ILogger<EventStore> _logger = logger ?? NullLogger<EventStore>.Instance;
 
@@ -25,6 +31,12 @@ public sealed class EventStore(FetchshelfDbContext dbContext, INotificationSink?
     {
         dbContext.Events.Add(@event);
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (absScans is not null && @event.LibraryPath is { } folder
+            && @event.Kind is EventKind.Linked or EventKind.Cleaned or EventKind.Unlinked or EventKind.DeletedFromLibrary)
+        {
+            absScans.Add(folder);
+        }
+
         await PublishAsync(@event, cancellationToken);
     }
 

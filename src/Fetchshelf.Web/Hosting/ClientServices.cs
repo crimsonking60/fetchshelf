@@ -10,6 +10,7 @@ using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.MamCalls;
 using Fetchshelf.Data.Organizer;
+using Fetchshelf.Web.Audiobookshelf;
 using Fetchshelf.Web.Jobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -89,6 +90,14 @@ public static class ClientServices
         services.AddSingleton(new AbsMatcherOptions(absSettings.FetchshelfToAbsMapping(), absSettings.MediaTypeNames()));
         services.AddScoped<AbsMatcher>();
         services.AddScoped<AbsCollectionSync>();
+        if (absSettings.ScanLibrary)
+        {
+            // The event store tells the queue of every folder whose files changed; the sender asks for the scans.
+            services.AddSingleton<AbsScanQueue>();
+            services.AddSingleton<IAbsScanQueue>(sp => sp.GetRequiredService<AbsScanQueue>());
+            services.AddHostedService<AbsScanSender>();
+        }
+
         return services;
     }
 

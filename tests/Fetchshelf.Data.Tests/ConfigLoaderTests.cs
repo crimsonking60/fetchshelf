@@ -215,6 +215,16 @@ public sealed class ConfigLoaderTests : IDisposable
         Assert.Contains("'qbittorrent[0].password' uses ${FETCHSHELF_TEST_UNSET}", ex.Message);
     }
 
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("scan_library = true\n", true)]
+    public void Load_AudiobookshelfScanLibrary_IsOffUnlessSet(string line, bool expected)
+    {
+        File.WriteAllText(ConfigPath, $"mam_id = \"\"\n\n[audiobookshelf]\nurl = \"http://abs\"\ntoken = \"t\"\n{line}");
+
+        Assert.Equal(expected, ConfigLoader.Load(ConfigPath).Audiobookshelf!.ScanLibrary);
+    }
+
     [Fact]
     public void Load_HardcoverReadSettingsFromEnvironmentVariables()
     {

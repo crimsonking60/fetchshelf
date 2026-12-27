@@ -96,8 +96,7 @@ public sealed class AbsMatcher(
                 // Fetched once, and only when some book needs it; failing to reach Audiobookshelf ends the run.
                 libraries ??= await ListLibrariesAsync(cancellationToken);
 
-                var absPath = PathMapper.Translate(_fetchshelfToAbsPaths, torrent.LibraryPath!);
-                var candidateLibraries = libraries.Where(library => library.Folders.Any(folder => PathPrefix.IsSameOrUnder(absPath, folder.FullPath))).ToList();
+                var (absPath, candidateLibraries) = AbsLibraryFolders.Holding(libraries, _fetchshelfToAbsPaths, torrent.LibraryPath!);
                 if (candidateLibraries.Count == 0)
                 {
                     _logger.LogError(
