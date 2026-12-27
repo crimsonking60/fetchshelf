@@ -1351,7 +1351,7 @@ library, in file order, that accepts it is used.
 | `library_dir` | (required) | Root folder the books are linked into. |
 | `category` | | Accept torrents with this qBittorrent category. |
 | `download_dir` | | Accept torrents whose save path is under this folder, matched by whole folder names: `/data/audio` does not take torrents saved in `/data/audiobooks`. The save path is compared as Fetchshelf sees it, after [`path_mapping`](#qbittorrent). |
-| `name` | unset | Label for the library, used by [`[opds] libraries`](#opds) and the page filters. Two libraries can't have the same name (ignoring case). |
+| `name` | unset | Label for the library, used by [`[opds] libraries`](#opds) and the page filters. Two libraries can't have the same name (ignoring case). Renaming a library, or moving its folder under another library's, gives its books the new name from the next start, on the Statistics and Torrents pages too; the events keep the name they were written with. |
 | `method` | global `link_method` | How files are placed. See below. |
 | `allow_tags` | `[]` | If not empty, the torrent must have at least one of these tags. |
 | `deny_tags` | `[]` | A torrent with any of these tags is rejected. |
