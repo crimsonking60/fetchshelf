@@ -73,10 +73,46 @@ to `5-everything.toml`, which uses every option.
   `FETCHSHELF_CONF_hardcover_token` or `FETCHSHELF_CONF_hardcover_token_file` (see [`[hardcover]`](#hardcover)), and
   the `[opds]` settings, as `FETCHSHELF_CONF_opds_libraries`, `FETCHSHELF_CONF_opds_username`,
   `FETCHSHELF_CONF_opds_password` and `FETCHSHELF_CONF_opds_password_file` (see [`[opds]`](#opds)).
+  For any other setting, sections included, see
+  [Values from the environment and from files](#values-from-the-environment-and-from-files).
 - **Read-only view.** The Config page in the web UI shows the active configuration with secrets hidden.
   Changes to the file take effect after a restart.
 - **Logging** is not part of the file: `FETCHSHELF_LOG` sets the level and `FETCHSHELF_LOG_DIR` enables a
   rolling log file in addition to console output.
+
+### Values from the environment and from files
+
+Any text value in the file, in any section, can take part or all of its value from an environment variable or a
+file, to keep secrets out of `config.toml`:
+
+- `${NAME}` is the value of the environment variable `NAME` (letters, digits and `_`, not starting with a digit).
+- `${file:/full/path}` is the contents of the file, without the whitespace around it, so the newline at the end of
+  a secret file doesn't count. The path must be a full path.
+- `$${` writes a literal `${`.
+
+```toml
+[[qbittorrent]]
+url = "http://qui:7476/proxy/${QUI_KEY}"
+username = "admin"
+password = "${file:/run/secrets/qbittorrent_password}"
+
+[audiobookshelf]
+url = "http://audiobookshelf"
+token = "${ABS_TOKEN}"
+```
+
+With Docker Compose, the variables go under the service's `environment:` (or in an `env_file`), and a file from
+Compose's `secrets:` is mounted at `/run/secrets/<name>`.
+
+- **Errors.** A variable that isn't set, a file that can't be read, or a `${` written wrong stops startup. The error
+  names the setting by its place in the file, such as `qbittorrent[0].password`, and the variable or the file, never
+  the value. A variable set to an empty value gives an empty value, which the setting's own checks then see.
+- **Checks.** The values are put in before anything else reads the file, so every check above applies to them, and
+  environment overrides (`FETCHSHELF_CONF_...`) still apply on top.
+- **Shown values.** The Config page and `--check-config` show the values put in, with secrets hidden as always.
+- **Not in lists set on the Lists page.** Their values are used as typed.
+- The `_file` settings (`mam_id_file`, the Hardcover `token_file`, the `[opds]` `password_file`, the `[[notify]]`
+  `url_file`) work as before.
 
 ### Value types used below
 
@@ -214,7 +250,7 @@ These go at the top of the file, before any section.
 | `web_port` | `3157` | Port the web UI listens on, 1 to 65535. |
 | `web_url` | unset | The address Fetchshelf's web UI answers at, such as `"https://fetchshelf.example.net"`: the address [`[[notify]]`](#notify) messages link to. It must be a full `http://` or `https://` address. Without it, messages carry no links. |
 | `allowed_hosts` | `[]` | The host names Fetchshelf answers to, without a scheme, port or path, such as `["fetchshelf.lan", "books.example.org"]`. `*.example.org` allows its subdomains. Empty answers to any name. When set, `localhost`, `127.0.0.1`, `[::1]` and the address the container's health check uses are allowed too, and a request for any other name gets HTTP 400. See [Security and privacy](user-guide.md#security-and-privacy). |
-| `password_hash` | unset | The hash of the password the web pages ask for, as `--hash-password` prints it. Unset, the pages ask for no password. See [Logging in to the web pages](#logging-in-to-the-web-pages). |
+| `password_hash` | unset | The hash of the password the web pages ask for, as `--hash-password` prints it. Unset, the pages ask for no password. See [Logging in to the web pages](#logging-in-to-the-web-pages). Can come from the environment or a file: see [Values from the environment and from files](#values-from-the-environment-and-from-files). |
 | `min_ratio` | `2` | Fetchshelf never starts a download that would take your account below this ratio. Must be above 0. |
 | `unsat_buffer` | `10` | Number of unsatisfied-snatch slots always left free. Can be overridden per block: a named `[[autograb]]`, any list (`[[hardcover_list]]`, `[[file_list]]`, `[[bookmarks_list]]`), `[follow]` or `[upgrade]`, and for the Search page's downloads in `[search]`. A torrent Fetchshelf has just fetched counts as a slot in use at once, before MAM counts it (for up to 10 minutes), so jobs running right after it don't take the same slot. The buffer decides when the Download job starts a torrent, not what is selected: an autograb, list, Follow or Upgrade queues what it matches (up to its `max_active_downloads`), and the Download job starts it, in the queue's order, once a slot is free beyond the buffer of the block that picked it. |
 | `wedge_buffer` | `0` | Fetchshelf never uses a freeleech wedge that would leave fewer than this many, including for **Wedge download** on the Search page. Can be overridden per block and in `[search]`, as `unsat_buffer`. |
@@ -466,7 +502,7 @@ Optional. Leave the section out to turn the integration off.
 |---|---|---|
 | `url` | (required) | Base URL of your Audiobookshelf server, as Fetchshelf reaches it, such as `http://192.168.1.10:13378` or a Docker service name like `http://audiobookshelf`. Also used for the links to Audiobookshelf on the torrent and book pages, unless `browser_url` is set. |
 | `browser_url` | unset | The address you open Audiobookshelf at in a browser, such as `http://192.168.1.10:13378`, for the links to it on the torrent and book pages. Set it when `url` is an address only Fetchshelf can reach, such as a Docker service name. Unset, the links use `url`. |
-| `token` | (required) | API token for Audiobookshelf. Treat it as a secret. |
+| `token` | (required) | API token for Audiobookshelf. Treat it as a secret, and see [Values from the environment and from files](#values-from-the-environment-and-from-files) to keep it out of the file. |
 | `interval` | `10` | Minutes between runs of the **Audiobookshelf** job, which matches linked books to Audiobookshelf items and keeps the shelves marked *Show in Audiobookshelf* as collections there. `0` to 43200, as for `search_interval`. |
 | `media_type` | `[]` | The [media types](#media-types) kept in step with Audiobookshelf, such as `["Audiobook"]` to leave ebooks out; empty for every type. Books of another type are not matched, so their metadata is not pushed, their items are not deleted, and they are not put in shelf collections. A book of such a type matched before is let go on the next run: its Audiobookshelf item stays as it is. |
 | `path_mapping` | `{}` | Table mapping a path prefix as Audiobookshelf sees it to the same location as Fetchshelf sees it, in the same order as qBittorrent's [`path_mapping`](#qbittorrent). |
@@ -572,9 +608,9 @@ download is added every entry is checked for it.
 | Setting | Default | Description |
 |---|---|---|
 | `name` | unset | What a block's or `[[tag]]` rule's `client` refers to this entry by. Needed only then. Must be unique among the entries (ignoring case) and must not start or end with a space. |
-| `url` | (required) | Web UI URL, for example `http://localhost:8080`. It may include a path, such as qBittorrent behind a reverse proxy at `https://example.com/qbittorrent` or a [qui](https://getqui.com/) client proxy URL, `http://qui:7476/proxy/<key>`. |
+| `url` | (required) | Web UI URL, for example `http://localhost:8080`. It may include a path, such as qBittorrent behind a reverse proxy at `https://example.com/qbittorrent` or a [qui](https://getqui.com/) client proxy URL, `http://qui:7476/proxy/<key>`; the key can come from the environment or a file (see [Values from the environment and from files](#values-from-the-environment-and-from-files)). |
 | `username` | unset | Web UI user. Leave it out when qBittorrent asks this client for no login (localhost or a whitelisted subnet), or when a proxy such as qui logs in for it. |
-| `password` | unset | Web UI password. Set both `username` and `password`, or neither. Treat it as a secret. |
+| `password` | unset | Web UI password. Set both `username` and `password`, or neither. Treat it as a secret, and see [Values from the environment and from files](#values-from-the-environment-and-from-files) to keep it out of the file. |
 | `path_mapping` | `{}` | Table mapping a path prefix as qBittorrent sees it to the same location as Fetchshelf sees it. Prefixes match whole folder names (`/downloads` doesn't match `/downloads2`), the longest matching prefix wins, and a trailing slash on either side makes no difference. |
 | `on_cleaned` | unset | What to do in qBittorrent to a torrent whose files were retired in favour of a better format. A table with an optional `category` and a `tags` list; at least one of the two must be set. |
 | `on_unlinked` | unset | What to do in qBittorrent to a torrent you **Unlink** from the library. The same table shape. |
@@ -1648,7 +1684,7 @@ one place to send to. Without any `[[notify]]` block, nothing is sent. See
 | `url` | (required, or `url_file`) | Where the message is POSTed. Treated as a secret, since topics and webhook URLs often are one: shown only as set on the Config page and in `--check-config`, and left out of every log line and error message. Must be an `http` or `https` address. |
 | `url_file` | unset | Full path of a file that holds the URL, instead of writing it in `url`. Works like [`mam_id_file`](#reading-mam_id-from-a-file). |
 | `format` | `"json"` | The shape of the message: `json`, `ntfy`, `gotify`, `discord` or `apprise`. See [formats](#notification-formats). |
-| `token` | unset | Sent as `Authorization: Bearer …`, for ntfy access tokens and an Apprise API server that asks for one. Gotify's application token goes in its URL (`?token=`), as Gotify documents. Treat it as a secret. |
+| `token` | unset | Sent as `Authorization: Bearer …`, for ntfy access tokens and an Apprise API server that asks for one. Gotify's application token goes in its URL (`?token=`), as Gotify documents. Treat it as a secret, and see [Values from the environment and from files](#values-from-the-environment-and-from-files) to keep it out of the file. |
 | `events` | (required) | Which [events](#notification-events) to send: a list of event names, or `["all"]`. Must not be empty. |
 
 At startup, and in [`--check-config`](#checking-a-configuration), each block is checked: an unknown event or

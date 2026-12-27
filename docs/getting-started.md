@@ -197,7 +197,9 @@ can look around safely.
 
 On its first start, Fetchshelf created `config.toml` in its config folder (`/srv/fetchshelf/config` in the
 example), holding a single line with an empty session id, `mam_id = ""`. All of Fetchshelf's settings go in this one file. Open it with
-any text editor; on a NAS, its file manager or a text editor app will do.
+any text editor; on a NAS, its file manager or a text editor app will do. Secrets such as passwords and tokens can
+stay out of it, in environment variables or files: see
+[Values from the environment and from files](configuration.md#values-from-the-environment-and-from-files).
 
 The file is in a format called TOML. You only need to know four things about it:
 

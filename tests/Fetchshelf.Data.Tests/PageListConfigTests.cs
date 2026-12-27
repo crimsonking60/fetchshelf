@@ -50,6 +50,23 @@ public sealed class PageListConfigTests : IDisposable
     }
 
     [Fact]
+    public void LoadWith_ABlocksValues_AreReadAsTheyAre_WithoutSubstitution()
+    {
+        const string block = """
+            [[file_list]]
+            name = "Costs ${NOT_SET_ANYWHERE}"
+            path = "/lists/books.txt"
+
+            [[file_list.grab]]
+            cost = "free"
+            """;
+
+        var settings = ConfigLoader.LoadWith(LoadFile(), [block]);
+
+        Assert.Equal("Costs ${NOT_SET_ANYWHERE}", settings.FileList.Single().Name);
+    }
+
+    [Fact]
     public void LoadWith_ABlockAfterTheFile_IsAListAfterTheFilesOwn()
     {
         var settings = ConfigLoader.LoadWith(LoadFile(), [Lantern]);
