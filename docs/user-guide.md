@@ -1268,10 +1268,10 @@ The **Search** page, **Search MAM** in the menu, searches MAM. Use it to search 
   its own. With `covers = true` in `[search]`, the details also show a cover, from the same sources as the
   [Link job's covers](#covers) (Hardcover, Open Library, Audnexus) by the result's ISBN, ASIN, title and author;
   never from MAM. When none of them has one, the details show no cover.
-- **More like this.** An author's name in a result, and every author, narrator and series in the details, is a link
+- **More like this.** An author's or narrator's name in a result, and every author, narrator and series in the details, is a link
   to a new search for more of the same: the name as a phrase, in that field only (`"Brandon Sanderson"` in
   **Author**), in the language you have chosen. Open it in a new tab to keep your results.
-- The columns are **Title** (with the authors), **Format** (the media type, with a quality pill under it),
+- The columns are **Title** (with the authors, and an audiobook's narrators under them), **Format** (the media type, with a quality pill under it),
   **Status**, **Size** and **Cost**. The status says where the torrent is
   in Fetchshelf: **Selected** (waiting to be downloaded), **Downloading** (added to qBittorrent and not
   finished yet), **Downloaded** (finished, or recorded in Fetchshelf, but not in your library) or
