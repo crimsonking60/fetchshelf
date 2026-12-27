@@ -660,6 +660,50 @@ public partial class IndexPageTests
         Assert.Matches("Wedge(\u00a0|&#xA0;|&nbsp;)download</button>", cell);
     }
 
+    private static string NarratedSearchResponseJson(int mediaType) => $$"""
+        {
+            "perpage": 100, "start": 0, "total": 1, "found": 1,
+            "data": [
+                {
+                    "id": 1, "title": "The Way of Kings", "author_info": "{\"1\":\"Brandon Sanderson\"}",
+                    "narrator_info": "{\"7\":\"Kate Reading\",\"3\":\"Michael Kramer\"}", "series_info": "{}", "isbn": null, "description": null,
+                    "mediatype": {{mediaType}}, "main_cat": 13, "maincat": 1, "category": 39, "categories": "[13]",
+                    "language": 1, "browseflags": 0, "filetype": "m4b", "numfiles": 1, "size": "10 MiB",
+                    "tags": "", "owner": 1, "owner_name": "uploader", "added": "2026-01-01 00:00:00",
+                    "seeders": 5, "leechers": 1, "times_completed": 1,
+                    "free": true, "personal_freeleech": false, "fl_vip": false, "vip": false,
+                    "vip_expire": 0, "dl": "dlhash1"
+                }
+            ]
+        }
+        """;
+
+    [Fact]
+    public async Task Get_Results_ShowAnAudiobooksNarrators_EachLinkingToMoreReadByThem()
+    {
+        using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(NarratedSearchResponseJson(mediaType: 1)));
+        var client = fixture.CreateClient();
+
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+
+        var narrators = Regex.Match(html, @"<div class=""sub unclamped result-narrators"">.*?</div>", RegexOptions.Singleline).Value;
+        Assert.Contains("Narrated by", narrators);
+        // In MAM's order, by id.
+        Assert.True(narrators.IndexOf("Michael Kramer", StringComparison.Ordinal) < narrators.IndexOf("Kate Reading", StringComparison.Ordinal));
+        Assert.Matches("class=\"more-like\" href=\"[^\"]*Kate(%20|\\+)Reading", narrators);
+    }
+
+    [Fact]
+    public async Task Get_Results_ShowNoNarrators_ForAnEbook()
+    {
+        using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(NarratedSearchResponseJson(mediaType: 2)));
+        var client = fixture.CreateClient();
+
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+
+        Assert.DoesNotContain("result-narrators", html);
+    }
+
     [Fact]
     public async Task Get_Results_ShowTheMediaTypeInTheFormatColumn()
     {

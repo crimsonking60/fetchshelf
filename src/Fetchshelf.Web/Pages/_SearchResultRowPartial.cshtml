@@ -25,6 +25,23 @@
             }
         }
         </div>
+        @if (result.Narrators.Count > 0)
+        {
+            <div class="sub unclamped result-narrators">Narrated by
+            @if (result.NarratorsShortened)
+            {
+                <span class="has-tip" tabindex="0">@result.NarratorsShortDisplay<span class="tip" role="tooltip">@result.NarratorsDisplay</span></span>
+            }
+            else
+            {
+                @* Each narrator leads to more read by them. *@
+                @for (var i = 0; i < result.Narrators.Count; i++)
+                {
+                    @(i > 0 ? ", " : "")<a class="more-like" asp-page="/Index" asp-all-route-data='SearchQueryBuilder.MoreLike("narrator", result.Narrators[i], language)'>@result.Narrators[i]</a>
+                }
+            }
+            </div>
+        }
     </td>
     <td class="col-fit result-format">@result.MediaTypeLabel
         <div class="sub unclamped">
