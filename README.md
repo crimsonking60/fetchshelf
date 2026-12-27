@@ -9,8 +9,8 @@
 Fetchshelf is a self-hosted service that connects MAM with a BitTorrent client (qBittorrent). It
 downloads and organizes anything MAM carries — ebooks, audiobooks, comics and manga, periodicals,
 musicology and radio — and can optionally keep [Audiobookshelf](https://www.audiobookshelf.org) up to
-date as well. It is a C# reimplementation of MLM ("MyAnonamouse Library Manager"), an abandoned Rust
-application.
+date as well. It started as a C# reimplementation of MLM ("MyAnonamouse Library Manager"), an abandoned
+Rust application, and has since gained significant new functionality.
 
 > [!NOTE]
 > Development happens on `main`, so the documentation on `main` may describe changes that are not released yet.
