@@ -50,7 +50,7 @@ In `DownloadRunner`'s start step, for costs `Vip`, `PersonalFreeleech` and `Glob
    find is left to the file fetch, which tells *no longer on MAM* apart; if the file comes anyway, it is taken as not
    free, as before. (The wedge check's record can't be reused: free costs and wedge costs never meet.)
    As the freeness check now comes before the check whether qBittorrent already has the torrent, a torrent that is no
-   longer free and that qBittorrent has is no longer recorded by this run; the Link job's own checks are unaffected.
+   longer free and that qBittorrent has is no longer recorded by the Download job.
 2. The rest of the start step is unchanged.
 
 Then in the outcome handling:
