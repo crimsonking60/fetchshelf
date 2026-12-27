@@ -2,6 +2,7 @@ using Fetchshelf.Core.Jobs;
 using Fetchshelf.Data;
 using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
+using Fetchshelf.Data.Organizer;
 using Fetchshelf.Web.Metrics;
 using Fetchshelf.Web.Catalog;
 using Fetchshelf.Web.Login;
@@ -252,6 +253,12 @@ public static class FetchshelfApp
                 + "may have changed the database in ways this one doesn't know, and that can fail later. To go back to "
                 + "{Current}, stop Fetchshelf and restore a backup whose name has {Current} or an older version in it",
                 newer, AppVersion.Current, AppVersion.Current);
+        }
+
+        // A renamed [[library]], or a folder now under another one, gives its books the library's current name.
+        if (LibraryNameSync.Sync(startupDbContext, settings.Library) is var renamed and > 0)
+        {
+            Log.Information("Gave {Count} books the name of the library that holds them now", renamed);
         }
 
         return true;
