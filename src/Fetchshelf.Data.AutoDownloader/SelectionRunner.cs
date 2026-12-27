@@ -233,7 +233,7 @@ public sealed class SelectionRunner(
         }
 
         var position = await SelectionQueue.NewPositionAsync(dbContext, atTop: byHand, cancellationToken);
-        CreateSelected(record, metadata, cost.Value, resolved, tags, grabberName, position);
+        CreateSelected(record, metadata, cost.Value, resolved, tags, grabberName, position, byHand);
         await dbContext.SaveChangesAsync(CancellationToken.None); // a selection being written is written, even if the run is cancelled
         return selected;
     }
@@ -447,7 +447,8 @@ public sealed class SelectionRunner(
         DownloadPlacement placement,
         IReadOnlySet<string> tags,
         string? grabberName,
-        double position)
+        double position,
+        bool byHand)
     {
         dbContext.SelectedTorrents.Add(new SelectedTorrentEntity
         {
@@ -463,6 +464,7 @@ public sealed class SelectionRunner(
             NormalizedTitleKey = TitleNormalizer.Normalize(metadata.Title),
             CreatedAt = DateTimeOffset.UtcNow,
             Position = position,
+            ByHand = byHand,
         });
     }
 }

@@ -71,6 +71,37 @@ public sealed class SelectionRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task ProcessCandidateAsync_StoresWhetherItWasSelectedByHand()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        var runner = CreateRunner(context);
+
+        await Process(runner, Ebook(1, "epub") with { Title = "A job's" }, ConfiguredCost.Ratio);
+        var byHand = Ebook(2, "epub") with { Title = "By hand" };
+        await runner.ProcessCandidateAsync(byHand, MamTorrentMapper.Map(byHand), [], ConfiguredCost.Ratio, DownloadPlacement.None, "Follow: Someone", byHand: true);
+
+        var selections = context.SelectedTorrents.AsNoTracking().ToDictionary(s => s.MamId, s => s.ByHand);
+        Assert.False(selections[1]);
+        Assert.True(selections[2]);
+    }
+
+    [Fact]
+    public async Task ProcessCandidateAsync_ASelectionRemovedBefore_DoesntStopANewOne()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        var runner = CreateRunner(context);
+        await Process(runner, Ebook(1, "epub"), ConfiguredCost.Ratio);
+        var first = context.SelectedTorrents.Single();
+        first.RemovedAt = DateTimeOffset.UtcNow;
+        await context.SaveChangesAsync();
+
+        var outcome = await Process(runner, Ebook(1, "epub"), ConfiguredCost.Ratio);
+
+        Assert.Equal(SelectionOutcome.Selected, outcome);
+        Assert.Equal(1, context.SelectedTorrents.Count(s => s.RemovedAt == null));
+    }
+
+    [Fact]
     public async Task ProcessCandidateAsync_AFormatItsLibraryDoesntLink_IsSkipped()
     {
         using var context = SelectionTestSupport.CreateContext(DbPath);

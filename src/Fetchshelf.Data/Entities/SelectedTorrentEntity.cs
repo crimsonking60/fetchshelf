@@ -42,6 +42,12 @@ public sealed class SelectedTorrentEntity
     /// </summary>
     public double Position { get; set; }
 
+    /// <summary>
+    /// Whether it was selected by hand (the Search, Following or Lists page, or put back from the Errors page) rather than
+    /// by a job. A job's selection for a free cost leaves the queue once it is no longer free; one by hand waits.
+    /// </summary>
+    public bool ByHand { get; set; }
+
     /// <summary>When it was paused on the Queue page: the Download job leaves it until it is resumed. Null when not paused.</summary>
     public DateTimeOffset? PausedAt { get; set; }
 

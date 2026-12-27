@@ -746,6 +746,8 @@ MAM removes torrents now and then: replaced by a better upload, merged, or taken
   its page says so, and a *Removed from MAM* event is logged. Nothing is changed in qBittorrent or in the
   library: it keeps seeding and stays linked, and what to do with it is up to you.
 - With `dry_run`, the lookups still happen, but nothing is marked; what would be is logged.
+- A run whose queue is full (`max_active_downloads` reached) selects nothing, but still reads its result pages
+  for `mark_removed`, at the same cost in requests as any other run.
 
 A `bookmarks` block can't use it: a bookmark list skips everything not bookmarked, so every stored torrent
 in its range would look like a gap. Setting `mark_removed` on one stops startup with an error.

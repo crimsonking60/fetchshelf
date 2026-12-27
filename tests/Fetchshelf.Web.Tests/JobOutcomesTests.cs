@@ -308,6 +308,17 @@ public class JobOutcomesTests
     }
 
     [Fact]
+    public void Download_SelectionsNoLongerFree_RemovedFromTheQueue_AreSaid()
+    {
+        var outcome = JobOutcomes.Download(new DownloadRunSummary(1, 0, 4, LeftQueued: 1, LimitedBy: "no longer free on MAM", RemovedNoLongerFree: 2));
+
+        Assert.Equal(
+            "1 of 4 queued torrents added to qBittorrent; 1 stay queued: no longer free on MAM; 2 removed from the queue as no longer free",
+            outcome.Summary);
+        Assert.Equal(2, outcome.Counts!["removed_no_longer_free"]);
+    }
+
+    [Fact]
     public void Follow_AuthorsAndSeriesFromHardcover_AreCounted()
     {
         var outcome = JobOutcomes.Follow(new FollowRunSummary(2, 0, 1, 0, AddedFromHardcover: 3));
