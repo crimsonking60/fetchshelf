@@ -110,13 +110,25 @@ public static partial class ConfigLoader
     public static FetchshelfSettings LoadWith(FetchshelfSettings fileSettings, IEnumerable<string> blocks)
     {
         var source = fileSettings.Source ?? throw new InvalidOperationException("These settings weren't read from a file.");
-        var text = string.Join("\n\n", blocks.Select(block => block.Trim()).Prepend(source.Text.TrimEnd()));
-        return LoadText(source.Path, text);
+        var trimmed = blocks.Select(block => block.Trim()).ToList();
+        return LoadText(source.Path, source.Text, trimmed);
     }
 
-    private static FetchshelfSettings LoadText(string configFilePath, string text)
+    /// <param name="text">The file's text, where <c>${…}</c> references are resolved (see <see cref="ConfigSubstitution"/>).</param>
+    /// <param name="blocks">
+    /// List blocks set on the pages, added after the file's own and read as they are: a name typed on a page doesn't read
+    /// the server's environment or files.
+    /// </param>
+    private static FetchshelfSettings LoadText(string configFilePath, string text, IReadOnlyList<string>? blocks = null)
     {
-        var yaml = ConvertTomlToYaml(text);
+        blocks ??= [];
+        var yaml = ConvertTomlToYaml(text, blocks);
+        if (blocks.Count > 0)
+        {
+            // Kept as the file and the blocks together, as before: what the settings were read from.
+            text = string.Join("\n\n", blocks.Prepend(text.TrimEnd()));
+        }
+
         var settings = Deserialize(yaml);
         ApplyEnvironmentOverrides(settings);
         ConfigValueValidator.ValidateRanges(settings);
@@ -199,12 +211,17 @@ public static partial class ConfigLoader
     /// can flow through the same deserialization pipeline (naming convention, custom converters,
     /// strict unknown-key rejection) as a native YAML config.
     /// </summary>
-    private static string ConvertTomlToYaml(string toml)
+    private static string ConvertTomlToYaml(string toml, IReadOnlyList<string> blocks)
     {
         Dictionary<object, object?> model;
         try
         {
             model = ReadTomlDocument(toml);
+            ConfigSubstitution.Apply(model);
+            foreach (var block in blocks)
+            {
+                AddBlock(model, ReadTomlDocument(block));
+            }
         }
         catch (TomlException ex)
         {
@@ -214,6 +231,30 @@ public static partial class ConfigLoader
         RejectRemovedSections(model);
         TomlTableShapeValidator.Validate(model, typeof(FetchshelfSettings), type => TypeConverters.Any(c => c.Accepts(type)));
         return new SerializerBuilder().Build().Serialize(model);
+    }
+
+    /// <summary>
+    /// Adds a block set on a page to the file's document, as if its text followed the file's: its arrays of tables go
+    /// after the file's own of the same name. Anything else already in the file is a duplicate, as it would be in one text.
+    /// </summary>
+    private static void AddBlock(Dictionary<object, object?> model, Dictionary<object, object?> block)
+    {
+        foreach (var (key, value) in block)
+        {
+            if (!model.TryGetValue(key, out var existing))
+            {
+                model[key] = value;
+            }
+            else if (existing is List<object?> earlier && value is List<object?> later
+                && earlier.All(e => e is Dictionary<object, object?>) && later.All(e => e is Dictionary<object, object?>))
+            {
+                earlier.AddRange(later);
+            }
+            else
+            {
+                throw new TomlException($"Duplicate key '{key}' was encountered.");
+            }
+        }
     }
 
     /// <summary>

@@ -152,6 +152,70 @@ public sealed class ConfigLoaderTests : IDisposable
     }
 
     [Fact]
+    public void Load_ValuesFromTheEnvironmentAndFromFiles_ReachTheSettings_AndTheSourceKeepsTheReferences()
+    {
+        var secretFile = Path.Combine(_tempDir, "abs_token");
+        File.WriteAllText(secretFile, "abs-from-file\n");
+        var toml = $$"""
+            mam_id = ""
+
+            [[qbittorrent]]
+            url = "http://qui:7476/proxy/${FETCHSHELF_TEST_QUI_KEY}"
+            username = "admin"
+            password = "${FETCHSHELF_TEST_QB_PASSWORD}"
+
+            [audiobookshelf]
+            url = "http://abs:13378"
+            token = "${file:{{secretFile}}}"
+            """;
+        File.WriteAllText(ConfigPath, toml);
+        Environment.SetEnvironmentVariable("FETCHSHELF_TEST_QUI_KEY", "k3y");
+        Environment.SetEnvironmentVariable("FETCHSHELF_TEST_QB_PASSWORD", "s3cret");
+        try
+        {
+            var settings = ConfigLoader.Load(ConfigPath);
+
+            Assert.Equal("http://qui:7476/proxy/k3y", settings.QBittorrent.Single().Url);
+            Assert.Equal("s3cret", settings.QBittorrent.Single().Password);
+            Assert.Equal("abs-from-file", settings.Audiobookshelf!.Token);
+            Assert.Contains("${FETCHSHELF_TEST_QB_PASSWORD}", settings.Source!.Text);
+            Assert.DoesNotContain("s3cret", settings.Source.Text);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FETCHSHELF_TEST_QUI_KEY", null);
+            Environment.SetEnvironmentVariable("FETCHSHELF_TEST_QB_PASSWORD", null);
+        }
+    }
+
+    [Fact]
+    public void Load_AnEnvironmentOverride_StillWinsOverASubstitutedValue()
+    {
+        File.WriteAllText(ConfigPath, "mam_id = \"${FETCHSHELF_TEST_MAM_ID}\"\n");
+        Environment.SetEnvironmentVariable("FETCHSHELF_TEST_MAM_ID", "substituted");
+        Environment.SetEnvironmentVariable("FETCHSHELF_CONF_mam_id", "override");
+        try
+        {
+            Assert.Equal("override", ConfigLoader.Load(ConfigPath).MamId);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FETCHSHELF_TEST_MAM_ID", null);
+            Environment.SetEnvironmentVariable("FETCHSHELF_CONF_mam_id", null);
+        }
+    }
+
+    [Fact]
+    public void Load_AnUnsetVariable_StopsWithAnErrorNamingIt()
+    {
+        File.WriteAllText(ConfigPath, "mam_id = \"\"\n\n[[qbittorrent]]\nurl = \"http://q\"\nusername = \"a\"\npassword = \"${FETCHSHELF_TEST_UNSET}\"\n");
+
+        var ex = Assert.Throws<ConfigurationException>(() => ConfigLoader.Load(ConfigPath));
+
+        Assert.Contains("'qbittorrent[0].password' uses ${FETCHSHELF_TEST_UNSET}", ex.Message);
+    }
+
+    [Fact]
     public void Load_HardcoverReadSettingsFromEnvironmentVariables()
     {
         File.WriteAllText(ConfigPath, "mam_id = \"\"\nread_status = true\n\n[hardcover]\ntoken = \"t\"\n");

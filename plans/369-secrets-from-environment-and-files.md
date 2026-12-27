@@ -72,9 +72,10 @@ the merged model equals what the joined text gave (split arrays, nested `grab` b
 
 ### What shows the file's text
 
-`settings.Source` keeps the file's text as read, with `${…}` in it, so anything showing or copying the source shows
-the reference, not the secret. The Config page and `--check-config` show the substituted values, by the rules they
-already have for secrets.
+`settings.Source` keeps the file's text as read, with `${…}` in it. Only `LoadWith` reads it (nothing shows it), so
+this matters only in that it never holds a secret from outside the file. The Config page and `--check-config` show the
+substituted values, by the rules they already have for secrets. (Those rules show a `[[qbittorrent]] url` in full, so a
+qui key in it shows there, substituted or written in the file alike.)
 
 ## Changes
 
@@ -89,8 +90,7 @@ already have for secrets.
      `password_hash`) point to it.
    - `docs/getting-started.md`, where Docker setup is described: a line pointing to it for keeping secrets out of
      the file.
-4. `docs/config-examples/`: one example uses `${…}` only if `ExampleConfigTests` can set the variable; otherwise the
-   docs carry the example.
+4. `docs/config-examples/`: unchanged; the docs carry the example, as the examples must load without variables set.
 5. README Untested list: "`${…}` values from the environment and from files in `config.toml`." if it isn't confirmed in
    Docker before the release.
 
