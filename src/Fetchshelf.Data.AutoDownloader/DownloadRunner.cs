@@ -33,9 +33,13 @@ namespace Fetchshelf.Data.AutoDownloader;
 /// Selections taken off the queue before anything was asked of MAM, as the library came to have the book meanwhile; not
 /// counted in <paramref name="Queued"/>.
 /// </param>
+/// <param name="RemovedNoLongerFree">
+/// Selections a job made for a free cost that were no longer free, taken out of the queue (counted in
+/// <paramref name="Queued"/>).
+/// </param>
 public sealed record DownloadRunSummary(
     int Started, int Failed, int Queued = 0, int LeftQueued = 0, string? LimitedBy = null, bool StoppedByMam = false, string? StopReason = null,
-    int Paused = 0, int AlreadyInLibrary = 0);
+    int Paused = 0, int AlreadyInLibrary = 0, int RemovedNoLongerFree = 0);
 
 /// <summary>The settings the Download job runs by.</summary>
 /// <param name="MinRatio">`min_ratio`: no download may take the account's ratio below it.</param>
@@ -107,7 +111,7 @@ public sealed class DownloadRunner(
         _logger.LogInformation(
             "{RatioBudget}", DownloadBudget.DescribeRatioBudget(account.UploadedBytes, account.DownloadedBytes, bytesInFlight, options.MinRatio));
 
-        var (startedCount, failedCount) = (0, 0);
+        var (startedCount, failedCount, removedNoLongerFree) = (0, 0, 0);
         var stoppedByMam = false;
         string? stopReason = null;
         // Why selections stay queued, by kind in the order first met, each as it stood when the first of its kind was
@@ -200,6 +204,9 @@ public sealed class DownloadRunner(
                 case DownloadOutcome.NoLongerFree:
                     Wait(outcome, () => "no longer free on MAM");
                     break;
+                case DownloadOutcome.RemovedNoLongerFree:
+                    removedNoLongerFree++;
+                    break;
             }
 
             if (wedgeSpent)
@@ -226,7 +233,8 @@ public sealed class DownloadRunner(
             _ => string.Join("; ", waits.Select(w => $"{w.Count} because {w.Reason}")),
         };
         return new DownloadRunSummary(
-            startedCount, failedCount, pending.Count, waits.Sum(w => w.Count), limitedBy, stoppedByMam, stopReason, paused, inLibrary);
+            startedCount, failedCount, pending.Count, waits.Sum(w => w.Count), limitedBy, stoppedByMam, stopReason, paused, inLibrary,
+            removedNoLongerFree);
     }
 
     /// <summary>
@@ -349,7 +357,12 @@ public sealed class DownloadRunner(
                 _logger.LogInformation("{Torrent} stays queued: no freeleech wedge to spare beyond wedge_buffer", name);
                 break;
             case DownloadOutcome.NoLongerFree:
-                _logger.LogInformation("{Torrent} stays queued: it is no longer free on MAM", name);
+                _logger.LogInformation("{Torrent} stays queued: it is no longer free on MAM, and was selected by hand", name);
+                break;
+            case DownloadOutcome.RemovedNoLongerFree:
+                _logger.LogInformation(
+                    "{Torrent} removed from the queue: it is no longer free on MAM. {Grabber} can select it again if it turns free",
+                    name, selected.GrabberName ?? "Its autograb");
                 break;
             case DownloadOutcome.LinkStillStaleAfterRefresh:
                 _logger.LogError("Could not download {Torrent}: MAM gave no working download link. Removed from the queue; see the Errors page", name);
@@ -422,6 +435,15 @@ public sealed class DownloadRunner(
             useWedge = decision == WedgeDecision.UseWedge;
         }
 
+        // A free cost is checked before the torrent file is fetched, so a torrent no longer free costs MAM one search, not
+        // a download as well. One MAM no longer finds is left to the fetch, which says so.
+        var isFreeCost = cost is SelectedTorrentCost.Vip or SelectedTorrentCost.PersonalFreeleech or SelectedTorrentCost.GlobalFreeleech;
+        var current = isFreeCost ? await FetchCurrentRecordAsync(selected.MamId, cancellationToken) : null;
+        if (current is not null && !IsFreeNow(current))
+        {
+            return (await NoLongerFreeAsync(selected, cancellationToken), false);
+        }
+
         // Fetched without the wedge first: MAM spends a wedge on every download that asks for one, and only the
         // file's info hash shows whether qBittorrent already has the torrent.
         var (torrentFile, removedAs) = await FetchTorrentFileAsync(selected, useWedge: false, cancellationToken);
@@ -440,15 +462,11 @@ public sealed class DownloadRunner(
             return (dedupOutcome.Value, false);
         }
 
-        if (cost is SelectedTorrentCost.Vip or SelectedTorrentCost.PersonalFreeleech or SelectedTorrentCost.GlobalFreeleech)
+        // The search didn't find it, but the file came: whether it is still free can't be told, so it isn't taken as free.
+        if (isFreeCost && current is null)
         {
-            var current = await FetchCurrentRecordAsync(selected.MamId, cancellationToken);
-            var stillFree = IsFreeNow(current);
-            if (!stillFree)
-            {
-                mamClient.TorrentNotAdded(selected.MamId);
-                return (DownloadOutcome.NoLongerFree, useWedge);
-            }
+            mamClient.TorrentNotAdded(selected.MamId);
+            return (await NoLongerFreeAsync(selected, cancellationToken), useWedge);
         }
 
         // From here on the torrent is added once its file is in hand, even when the run is cancelled meanwhile: a wedge
@@ -481,6 +499,23 @@ public sealed class DownloadRunner(
         }
 
         return (DownloadOutcome.Started, useWedge);
+    }
+
+    /// <summary>
+    /// A selection for a free cost that is no longer free: one by hand stays queued; a job's is taken out of the queue, as
+    /// waiting would hold a place under its block's `max_active_downloads` for a torrent the job can select again if it
+    /// turns free.
+    /// </summary>
+    private async Task<DownloadOutcome> NoLongerFreeAsync(SelectedTorrentEntity selected, CancellationToken cancellationToken)
+    {
+        if (selected.ByHand)
+        {
+            return DownloadOutcome.NoLongerFree;
+        }
+
+        selected.RemovedAt = DateTimeOffset.UtcNow;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return DownloadOutcome.RemovedNoLongerFree;
     }
 
     private async Task<MamTorrentRecord?> FetchCurrentRecordAsync(long mamId, CancellationToken cancellationToken)

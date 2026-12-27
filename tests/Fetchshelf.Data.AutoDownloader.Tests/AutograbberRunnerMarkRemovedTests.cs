@@ -138,6 +138,67 @@ public sealed class AutograbberRunnerMarkRemovedTests : IDisposable
             m => m == "MAM no longer has Book 105 by Some Author (MAM id 105); marked as removed from MAM");
     }
 
+    /// <summary>Fills the block's queue: <paramref name="count"/> selections waiting under its name.</summary>
+    private static async Task FillQueueAsync(FetchshelfDbContext context, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            context.SelectedTorrents.Add(new SelectedTorrentEntity
+            {
+                MamId = 9000 + i,
+                DownloadLink = $"q{i}",
+                CostDecision = nameof(SelectedTorrentCost.GlobalFreeleech),
+                GrabberName = "Freeleech",
+                MetadataJson = TorrentMetadataSerializer.Serialize(MamTorrentMapper.Map(SelectionTestSupport.BuildRecord(mamId: 9000 + i))),
+                NormalizedTitleKey = $"queued {i}",
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+        }
+
+        await context.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task RunAsync_QueueFull_StillReadsTheResultsForMarkRemoved_AndSelectsNothing()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        await SeedAsync(context, 105);
+        await FillQueueAsync(context, 2);
+        var mam = new FakeMam(searchResults: [100, 110], onMam: new HashSet<long>());
+        var entry = Entry();
+        entry.MaxActiveDownloads = 2;
+        entry.MinSeeders = null; // the results would pass: a run that could select would select them
+
+        var summary = await Runner(context, mam.CreateClient()).RunAsync(entry, ignoreTorrents: []);
+
+        Assert.Equal(0, summary.Selected);
+        Assert.Equal(1, summary.MarkedRemoved);
+        Assert.Equal([105L], mam.LookedUp);
+        Assert.Contains("results read for mark_removed", summary.Note);
+        Assert.Equal(2, context.SelectedTorrents.Count());
+    }
+
+    [Fact]
+    public async Task RunAsync_QueueFull_WithoutMarkRemoved_SearchesNothing()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        await FillQueueAsync(context, 2);
+        var searches = 0;
+        var handler = new FakeHttpMessageHandler(request =>
+        {
+            searches += request.RequestUri!.AbsolutePath.Contains("loadSearchJSONbasic.php") ? 1 : 0;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
+        });
+        var client = new MamClient(new HttpClient(handler), new MamClientOptions { MamId = "cookie" }, delay: (_, _) => Task.CompletedTask);
+        var entry = Entry(markRemoved: false);
+        entry.MaxActiveDownloads = 2;
+
+        var summary = await Runner(context, client).RunAsync(entry, ignoreTorrents: []);
+
+        Assert.Equal(0, searches);
+        Assert.Equal(0, summary.Selected);
+    }
+
     [Fact]
     public async Task RunAsync_StoredTorrentInTheGapThatMamStillHas_OnlyRecordsTheCheck()
     {

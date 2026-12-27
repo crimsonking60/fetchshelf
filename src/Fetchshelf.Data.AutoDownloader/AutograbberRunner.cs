@@ -65,11 +65,20 @@ public sealed class AutograbberRunner(
         var budgetExplanation = SelectionBudget.Explain(cap, currentActive, isDefault: entry.MaxActiveDownloads is null);
 
         var isMetadataOnlyCost = entry.Cost is ConfiguredCost.MetadataOnly or ConfiguredCost.MetadataOnlyAdd;
-        if (budget == 0 && !isMetadataOnlyCost)
+        var marksRemoved = entry.MarkRemoved && entry.Type?.Kind != AutograbType.Bookmarks.Kind;
+        // A full queue selects nothing, but `mark_removed` still reads the results: it works on what the search returns.
+        var selectsNothing = budget == 0 && !isMetadataOnlyCost;
+        if (selectsNothing && !marksRemoved)
         {
             _logger.LogInformation(
                 "Nothing to do, this run's limit is 0 selections ({BudgetExplanation})", budgetExplanation);
             return new AutograbRunSummary(0, 0, _dryRun, $"this run's limit is 0 selections ({budgetExplanation})");
+        }
+
+        if (selectsNothing)
+        {
+            _logger.LogInformation(
+                "This run's limit is 0 selections ({BudgetExplanation}); the results are read for mark_removed only", budgetExplanation);
         }
 
         if (_dryRun)
@@ -82,7 +91,7 @@ public sealed class AutograbberRunner(
         var selectedCount = 0;
         var resultCount = 0;
         var budgetReachedNote = string.Empty;
-        string? limitNote = null;
+        string? limitNote = selectsNothing ? $"this run's limit is 0 selections ({budgetExplanation}); results read for mark_removed" : null;
         var returnedMamIds = new HashSet<long>();
 
         // max_pages counts hundreds of results; they are read up to 1,000 a request.
@@ -98,6 +107,11 @@ public sealed class AutograbberRunner(
 
             resultCount += result.Data.Count;
             returnedMamIds.UnionWith(result.Data.Select(r => r.MamId));
+            if (selectsNothing)
+            {
+                continue;
+            }
+
             foreach (var record in result.Data)
             {
                 TorrentMetadata metadata;
@@ -152,7 +166,7 @@ public sealed class AutograbberRunner(
         }
 
         var (checkedForRemoval, markedRemoved) = (0, 0);
-        if (entry.MarkRemoved && returnedMamIds.Count > 0 && entry.Type?.Kind != AutograbType.Bookmarks.Kind)
+        if (marksRemoved && returnedMamIds.Count > 0)
         {
             (checkedForRemoval, markedRemoved) = await MarkRemovedAsync(_dryRun, returnedMamIds, cancellationToken);
         }

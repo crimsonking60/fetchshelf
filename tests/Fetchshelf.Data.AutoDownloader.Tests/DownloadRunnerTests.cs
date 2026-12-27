@@ -1314,39 +1314,126 @@ public sealed class DownloadRunnerTests : IDisposable
         Assert.False(@event.WedgeUsed);
     }
 
-    [Fact]
-    public async Task RunAsync_GlobalFreeleechNoLongerFree_SkipsDownload()
+    /// <summary>MAM's answers for one torrent: its search record, free or not, and its file; the paths asked are kept.</summary>
+    private static (Fetchshelf.Clients.Mam.MamClient Client, List<string> Asked) FreenessMam(bool isFree, bool found = true)
     {
-        using var context = SelectionTestSupport.CreateContext(DbPath);
-        context.SelectedTorrents.Add(BuildSelected(1, SelectedTorrentCost.GlobalFreeleech));
-        await context.SaveChangesAsync();
-
+        var asked = new List<string>();
         var mam = DownloadTestSupport.CreateMamClient(DownloadTestSupport.DefaultAccountStateJson, request =>
         {
             var path = request.RequestUri!.AbsolutePath;
             if (path.Contains("download.php"))
             {
+                asked.Add("download");
                 return DownloadResponse(TorrentBytes1);
             }
 
             if (path.Contains("loadSearchJSONbasic.php"))
             {
+                asked.Add("search");
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent(DownloadTestSupport.TorrentRecordJson(1, "dl1", isFree: false)),
+                    Content = new StringContent(found
+                        ? DownloadTestSupport.TorrentRecordJson(1, "dl1", isFree: isFree)
+                        : """{"perpage":100,"start":0,"total":0,"found":0,"data":[]}"""),
                 };
             }
 
             return null;
         });
-        var qb = DownloadTestSupport.CreateQBittorrentClient([], []);
-        var runner = new DownloadRunner(context, new EventStore(context), mam, new MamAccessGate(), [qb], new DownloadRunnerOptions(MinRatio: 2, AddTorrentsStopped: false), safetyBuffers: NoBuffers);
+        return (mam, asked);
+    }
 
-        var started = (await runner.RunAsync()).Started;
+    private DownloadRunner FreenessRunner(FetchshelfDbContext context, Fetchshelf.Clients.Mam.MamClient mam) =>
+        new(context, new EventStore(context), mam, new MamAccessGate(), [DownloadTestSupport.CreateQBittorrentClient([], [])],
+            new DownloadRunnerOptions(MinRatio: 2, AddTorrentsStopped: false), safetyBuffers: NoBuffers);
 
-        Assert.Equal(0, started);
+    [Fact]
+    public async Task RunAsync_NoLongerFree_SelectedByHand_StaysQueued_WithoutFetchingTheFile()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        var selection = BuildSelected(1, SelectedTorrentCost.GlobalFreeleech);
+        selection.ByHand = true;
+        context.SelectedTorrents.Add(selection);
+        await context.SaveChangesAsync();
+        var (mam, asked) = FreenessMam(isFree: false);
+
+        var summary = await FreenessRunner(context, mam).RunAsync();
+
+        Assert.Equal(0, summary.Started);
+        Assert.Equal(1, summary.LeftQueued);
+        Assert.Equal(0, summary.RemovedNoLongerFree);
+        Assert.Equal("no longer free on MAM", summary.LimitedBy);
+        Assert.Equal(["search"], asked);
         Assert.Empty(context.Torrents);
-        Assert.Null(context.SelectedTorrents.Single().StartedAt);
+        var kept = context.SelectedTorrents.AsNoTracking().Single();
+        Assert.Null(kept.RemovedAt);
+        Assert.Equal(nameof(DownloadOutcome.NoLongerFree), kept.LastOutcome);
+    }
+
+    [Theory]
+    [InlineData(SelectedTorrentCost.GlobalFreeleech)]
+    [InlineData(SelectedTorrentCost.PersonalFreeleech)]
+    [InlineData(SelectedTorrentCost.Vip)]
+    public async Task RunAsync_NoLongerFree_SelectedByAJob_IsRemovedFromTheQueue_WithoutFetchingTheFile(SelectedTorrentCost cost)
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        context.SelectedTorrents.Add(BuildSelected(1, cost));
+        await context.SaveChangesAsync();
+        var (mam, asked) = FreenessMam(isFree: false);
+
+        var summary = await FreenessRunner(context, mam).RunAsync();
+
+        Assert.Equal(0, summary.Started);
+        Assert.Equal(0, summary.LeftQueued);
+        Assert.Equal(0, summary.Failed);
+        Assert.Equal(1, summary.RemovedNoLongerFree);
+        Assert.Equal(["search"], asked);
+        Assert.NotNull(context.SelectedTorrents.AsNoTracking().Single().RemovedAt);
+        Assert.Empty(context.ErroredTorrents); // not an error
+    }
+
+    [Fact]
+    public async Task RunAsync_StillFree_StartsIt_AskingForTheRecordOnce_BeforeTheFile()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        context.SelectedTorrents.Add(BuildSelected(1, SelectedTorrentCost.GlobalFreeleech));
+        await context.SaveChangesAsync();
+        var (mam, asked) = FreenessMam(isFree: true);
+
+        var summary = await FreenessRunner(context, mam).RunAsync();
+
+        Assert.Equal(1, summary.Started);
+        Assert.Equal(["search", "download"], asked);
+    }
+
+    [Fact]
+    public async Task RunAsync_RatioCost_AsksForNoRecord()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        context.SelectedTorrents.Add(BuildSelected(1, SelectedTorrentCost.Ratio));
+        await context.SaveChangesAsync();
+        var (mam, asked) = FreenessMam(isFree: false);
+
+        var summary = await FreenessRunner(context, mam).RunAsync();
+
+        Assert.Equal(1, summary.Started);
+        Assert.Equal(["download"], asked);
+    }
+
+    [Fact]
+    public async Task RunAsync_FreeCost_NotFoundBySearch_IsLeftToTheFileFetch()
+    {
+        // The search finds nothing, but the file comes: whether it is free can't be told, so it isn't started.
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        context.SelectedTorrents.Add(BuildSelected(1, SelectedTorrentCost.GlobalFreeleech));
+        await context.SaveChangesAsync();
+        var (mam, asked) = FreenessMam(isFree: true, found: false);
+
+        var summary = await FreenessRunner(context, mam).RunAsync();
+
+        Assert.Equal(0, summary.Started);
+        Assert.Equal(1, summary.RemovedNoLongerFree);
+        Assert.Equal(["search", "download"], asked);
     }
 
     [Fact]

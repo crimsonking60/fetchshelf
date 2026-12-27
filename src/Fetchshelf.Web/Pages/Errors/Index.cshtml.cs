@@ -114,6 +114,7 @@ public class IndexModel(FetchshelfDbContext dbContext, IJobRegistry jobRegistry)
                 CreatedAt = DateTimeOffset.UtcNow,
                 // Put back by hand, so at the top, as a selection by hand goes.
                 Position = await SelectionQueue.NewPositionAsync(dbContext, atTop: true),
+                ByHand = true,
             });
             dbContext.ErroredTorrents.Remove(entity);
             await dbContext.SaveChangesAsync();

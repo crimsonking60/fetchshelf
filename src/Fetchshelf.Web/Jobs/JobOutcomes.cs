@@ -354,7 +354,8 @@ public static class JobOutcomes
         var line = (summary.Queued == 0
             ? "No selected torrents waiting to be downloaded"
             : $"{summary.Started} of {Count(summary.Queued, "queued torrent", "queued torrents")} added to qBittorrent"
-                + (summary.LeftQueued > 0 ? $"; {summary.LeftQueued} stay queued: {summary.LimitedBy}" : ""))
+                + (summary.LeftQueued > 0 ? $"; {summary.LeftQueued} stay queued: {summary.LimitedBy}" : "")
+                + (summary.RemovedNoLongerFree > 0 ? $"; {summary.RemovedNoLongerFree} removed from the queue as no longer free" : ""))
             + (summary.Paused > 0 ? $"; {summary.Paused} paused, not started" : "")
             + (summary.AlreadyInLibrary > 0 ? $"; {Count(summary.AlreadyInLibrary, "already in the library", "already in the library")}, taken off the queue" : "");
         var counts = new Dictionary<string, long>
@@ -365,6 +366,7 @@ public static class JobOutcomes
             ["started"] = summary.Started,
             ["failed"] = summary.Failed,
             ["left_queued"] = summary.LeftQueued,
+            ["removed_no_longer_free"] = summary.RemovedNoLongerFree,
         };
         var failed = summary.Failed - (summary.StoppedByMam ? 1 : 0);
         if (summary.StoppedByMam)

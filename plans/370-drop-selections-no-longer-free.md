@@ -45,19 +45,21 @@ queue position), but doesn't store it.
 
 In `DownloadRunner`'s start step, for costs `Vip`, `PersonalFreeleech` and `GlobalFreeleech`:
 
-1. Fetch the current record (`FetchCurrentRecordAsync`, the search API) **before** `FetchTorrentFileAsync`, reusing
-   the record when the wedge check fetched one already. Not free: `NoLongerFree`, no `.torrent` request, no
-   `TorrentNotAdded` call (nothing was fetched).
+1. Fetch the current record (`FetchCurrentRecordAsync`, the search API) **before** `FetchTorrentFileAsync`. Not free:
+   `NoLongerFree`, no `.torrent` request, no `TorrentNotAdded` call (nothing was fetched). A record the search doesn't
+   find is left to the file fetch, which tells *no longer on MAM* apart; if the file comes anyway, it is taken as not
+   free, as before. (The wedge check's record can't be reused: free costs and wedge costs never meet.)
+   As the freeness check now comes before the check whether qBittorrent already has the torrent, a torrent that is no
+   longer free and that qBittorrent has is no longer recorded by the Download job.
 2. The rest of the start step is unchanged.
 
 Then in the outcome handling:
 
 - `NoLongerFree` and `ByHand`: stays queued, as today (waits, Queue page reason unchanged).
-- `NoLongerFree` and not `ByHand`: a new outcome `DroppedNoLongerFree` (or the same outcome with a removal branch,
-  whichever reads better in the code): `RemovedAt` set, `LastOutcome` recorded, logged at information as
+- `NoLongerFree` and not `ByHand`: a new outcome `RemovedNoLongerFree`: `RemovedAt` set, `LastOutcome` recorded, logged at information as
   "{Torrent} removed from the queue: it is no longer free on MAM; {grabber} can select it again if it turns free".
   Not an error: nothing on the Errors page.
-- `DownloadRunSummary` gets `NoLongerFree` (count removed); `JobOutcomes.Download` adds "{n} removed as no longer
+- `DownloadRunSummary` gets `RemovedNoLongerFree` (count removed); `JobOutcomes.Download` adds "{n} removed as no longer
   free" to the result line when above 0.
 
 `DownloadQueueForecast` (Queue page) is unchanged: it can't know freeness.

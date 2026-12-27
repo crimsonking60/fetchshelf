@@ -2776,10 +2776,16 @@ same reason can show different numbers. Before the first account read since Fetc
 while MAM calls are paused, it says until when.
 
 Below the reason, a row shows what the last Download run found that only MAM or qBittorrent could say: that the
-torrent is *no longer free on MAM* (it waits until it is free again, or until its cost is changed with **Update**),
-that it *failed* (with a link to the **Errors** page), or that it was *not reached* because MAM stopped the run at a
+torrent is *no longer free on MAM*, if it was picked by hand (it waits until it is free again, or until its cost is
+changed with **Update**), that it *failed* (with a link to the **Errors** page), or that it was *not reached* because MAM stopped the run at a
 torrent above it. Moving, resuming or updating the row clears it, as the next run may find otherwise. Click **Why it
 waits** to sort the rows by their reason.
+
+A torrent an autograb, a list, Follow or Upgrade picked for a free cost (VIP, personal or global freeleech) doesn't
+wait once it is no longer free: the Download job takes it off the queue, so it doesn't hold a place under the block's
+`max_active_downloads`, and says how many it took off in its result line. The block picks it again if it turns free
+while its search still finds it. One picked by hand on the **Search**, **Following** or **Lists** page waits, as it
+was chosen on purpose. The Download job asks MAM whether such a torrent is still free before fetching its file.
 
 ### Torrents
 
