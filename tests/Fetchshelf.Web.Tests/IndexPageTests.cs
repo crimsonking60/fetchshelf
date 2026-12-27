@@ -660,13 +660,13 @@ public partial class IndexPageTests
         Assert.Matches("Wedge(\u00a0|&#xA0;|&nbsp;)download</button>", cell);
     }
 
-    private static string NarratedSearchResponseJson(int mediaType) => $$"""
+    private static string NarratedSearchResponseJson(int mediaType, bool withNarrators = true) => $$"""
         {
             "perpage": 100, "start": 0, "total": 1, "found": 1,
             "data": [
                 {
                     "id": 1, "title": "The Way of Kings", "author_info": "{\"1\":\"Brandon Sanderson\"}",
-                    "narrator_info": "{\"7\":\"Kate Reading\",\"3\":\"Michael Kramer\"}", "series_info": "{}", "isbn": null, "description": null,
+                    "narrator_info": "{{(withNarrators ? "{\\\"7\\\":\\\"Kate Reading\\\",\\\"3\\\":\\\"Michael Kramer\\\"}" : "{}")}}", "series_info": "{}", "isbn": null, "description": null,
                     "mediatype": {{mediaType}}, "main_cat": 13, "maincat": 1, "category": 39, "categories": "[13]",
                     "language": 1, "browseflags": 0, "filetype": "m4b", "numfiles": 1, "size": "10 MiB",
                     "tags": "", "owner": 1, "owner_name": "uploader", "added": "2026-01-01 00:00:00",
@@ -694,9 +694,22 @@ public partial class IndexPageTests
     }
 
     [Fact]
-    public async Task Get_Results_ShowNoNarrators_ForAnEbook()
+    public async Task Get_Results_ShowNarrators_ForEveryMediaTypeThatHasThem()
     {
-        using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(NarratedSearchResponseJson(mediaType: 2)));
+        // Radio (MAM media type 4) lists narrators too.
+        using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(NarratedSearchResponseJson(mediaType: 4)));
+        var client = fixture.CreateClient();
+
+        var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
+
+        Assert.Contains("result-narrators", html);
+        Assert.Contains("Kate Reading", html);
+    }
+
+    [Fact]
+    public async Task Get_Results_ShowNoNarratorLine_WhenMamListsNone()
+    {
+        using var fixture = new FetchshelfWebAppFixture(mamHandler: MamHandler(NarratedSearchResponseJson(mediaType: 1, withNarrators: false)));
         var client = fixture.CreateClient();
 
         var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();

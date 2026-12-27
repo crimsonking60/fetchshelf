@@ -23,7 +23,7 @@ public sealed record SearchResultViewModel(
     public IReadOnlyList<string> Authors { get; init; } = [];
 
     /// <summary>
-    /// The narrators one by one, in MAM's order, each linking to more read by them; empty for anything but an audiobook.
+    /// The narrators one by one, in MAM's order, each linking to more read by them; empty when MAM lists none.
     /// </summary>
     public IReadOnlyList<string> Narrators { get; init; } = [];
 
@@ -157,14 +157,12 @@ public sealed record SearchResultViewModel(
             : $"{authors[..maxLength].TrimEnd()}... more";
     }
 
-    /// <summary>An audiobook's narrators, cleaned as the stored metadata's are; none for other media types.</summary>
+    /// <summary>The narrators MAM lists, for any media type (radio has them too), cleaned as the stored metadata's are.</summary>
     private static List<string> NarratorsOf(MamTorrentRecord record) =>
-        MediaTypeSlugOf(record) != "audiobook"
-            ? []
-            : record.Narrators.OrderBy(kv => kv.Key)
-                .Select(kv => MamMetadataCleaner.NormalizeNameCasing(MamMetadataCleaner.DecodeHtmlEntities(kv.Value)).Trim())
-                .Where(name => name.Length > 0)
-                .ToList();
+        record.Narrators.OrderBy(kv => kv.Key)
+            .Select(kv => MamMetadataCleaner.NormalizeNameCasing(MamMetadataCleaner.DecodeHtmlEntities(kv.Value)).Trim())
+            .Where(name => name.Length > 0)
+            .ToList();
 
     private static string AuthorsDisplayOf(MamTorrentRecord record) =>
         string.Join(", ", record.Authors.OrderBy(kv => kv.Key).Select(kv => kv.Value));

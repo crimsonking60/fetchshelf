@@ -1271,7 +1271,7 @@ The **Search** page, **Search MAM** in the menu, searches MAM. Use it to search 
 - **More like this.** An author's or narrator's name in a result, and every author, narrator and series in the details, is a link
   to a new search for more of the same: the name as a phrase, in that field only (`"Brandon Sanderson"` in
   **Author**), in the language you have chosen. Open it in a new tab to keep your results.
-- The columns are **Title** (with the authors, and an audiobook's narrators under them), **Format** (the media type, with a quality pill under it),
+- The columns are **Title** (with the authors, and the narrators under them when MAM lists any, as for audiobooks and radio), **Format** (the media type, with a quality pill under it),
   **Status**, **Size** and **Cost**. The status says where the torrent is
   in Fetchshelf: **Selected** (waiting to be downloaded), **Downloading** (added to qBittorrent and not
   finished yet), **Downloaded** (finished, or recorded in Fetchshelf, but not in your library) or
