@@ -22,6 +22,19 @@ public sealed record SearchResultViewModel(
     /// <summary>The authors one by one, in MAM's order, each linking to more by them.</summary>
     public IReadOnlyList<string> Authors { get; init; } = [];
 
+    /// <summary>
+    /// The narrators one by one, in MAM's order, each linking to more read by them; empty for anything but an audiobook.
+    /// </summary>
+    public IReadOnlyList<string> Narrators { get; init; } = [];
+
+    /// <summary>The narrators as one line, for the tooltip when <see cref="NarratorsShortDisplay"/> cuts it.</summary>
+    public string NarratorsDisplay => string.Join(", ", Narrators);
+
+    /// <summary><see cref="NarratorsDisplay"/> cut as the authors are, or unchanged if it fits.</summary>
+    public string NarratorsShortDisplay => ShortenAuthors(NarratorsDisplay);
+
+    public bool NarratorsShortened => NarratorsDisplay.Length > MaxAuthorsLength;
+
     /// <summary>True when qBittorrent has the torrent, false when it doesn't, null when qBittorrent couldn't be asked.</summary>
     public bool? InQBittorrent { get; init; }
 
@@ -66,6 +79,7 @@ public sealed record SearchResultViewModel(
         {
             MamMediaTypeId = MamTorrentMapper.EffectiveMediaTypeId(record),
             Authors = record.Authors.OrderBy(kv => kv.Key).Select(kv => kv.Value).ToList(),
+            Narrators = NarratorsOf(record),
             MetadataQuality = MamMetadataQuality.Rate(record),
             FormatQuality = preferenceLists is null ? null : RateFormats(record, preferenceLists),
             IsSnatchedByMe = record.IsSnatchedByMe,
@@ -142,6 +156,15 @@ public sealed record SearchResultViewModel(
             ? $"{authors[..lastBoundary]}, ... more"
             : $"{authors[..maxLength].TrimEnd()}... more";
     }
+
+    /// <summary>An audiobook's narrators, cleaned as the stored metadata's are; none for other media types.</summary>
+    private static List<string> NarratorsOf(MamTorrentRecord record) =>
+        MediaTypeSlugOf(record) != "audiobook"
+            ? []
+            : record.Narrators.OrderBy(kv => kv.Key)
+                .Select(kv => MamMetadataCleaner.NormalizeNameCasing(MamMetadataCleaner.DecodeHtmlEntities(kv.Value)).Trim())
+                .Where(name => name.Length > 0)
+                .ToList();
 
     private static string AuthorsDisplayOf(MamTorrentRecord record) =>
         string.Join(", ", record.Authors.OrderBy(kv => kv.Key).Select(kv => kv.Value));
