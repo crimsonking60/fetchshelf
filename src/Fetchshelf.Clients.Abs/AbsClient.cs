@@ -90,6 +90,16 @@ public sealed class AbsClient
         response.EnsureSuccessStatusCode();
     }
 
+    /// <summary>
+    /// Asks Audiobookshelf to scan a library for changed folders (`POST /api/libraries/{id}/scan`). It needs an admin
+    /// token. Audiobookshelf answers at once and scans in the background, so how the scan goes isn't known here.
+    /// </summary>
+    public async Task ScanLibraryAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsync(BuildUrl($"/api/libraries/{Uri.EscapeDataString(libraryId)}/scan"), null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
     public async Task DeleteItemAsync(string itemId, CancellationToken cancellationToken = default)
     {
         using var response = await _httpClient.DeleteAsync(BuildUrl($"/api/items/{Uri.EscapeDataString(itemId)}"), cancellationToken);

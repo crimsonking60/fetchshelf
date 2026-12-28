@@ -21,8 +21,9 @@ Read from Audiobookshelf's source (`server/routers/ApiRouter.js`, `server/contro
   wasn't read. It is **not** used: the library scan is documented and enough. It can be revisited if whole-library
   scans prove slow on large libraries.
 
-Not checked: what Audiobookshelf does with a scan request while a scan of that library is running (the controller
-answers 200 either way). The wait below keeps such overlaps rare.
+Checked when taken up (`server/scanner/LibraryScanner.js`): a scan request for a library already being scanned is
+ignored, with `Already scanning <id>` in Audiobookshelf's log; it is neither queued nor run alongside. The controller
+answers 200 either way, so Fetchshelf can't tell. The wait below keeps such overlaps rare, and the docs say so.
 
 ## Design
 

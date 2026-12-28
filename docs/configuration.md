@@ -504,6 +504,7 @@ Optional. Leave the section out to turn the integration off.
 | `browser_url` | unset | The address you open Audiobookshelf at in a browser, such as `http://192.168.1.10:13378`, for the links to it on the torrent and book pages. Set it when `url` is an address only Fetchshelf can reach, such as a Docker service name. Unset, the links use `url`. |
 | `token` | (required) | API token for Audiobookshelf. Treat it as a secret, and see [Values from the environment and from files](#values-from-the-environment-and-from-files) to keep it out of the file. |
 | `interval` | `10` | Minutes between runs of the **Audiobookshelf** job, which matches linked books to Audiobookshelf items and keeps the shelves marked *Show in Audiobookshelf* as collections there. `0` to 43200, as for `search_interval`. |
+| `scan_library` | `false` | `true` asks Audiobookshelf to scan a library after Fetchshelf changes its files: links, relinks, cleans, unlinks and Library check deletions. For a library on a network share (SMB, NFS), where Audiobookshelf's folder watcher sees no changes. Fetchshelf waits until no file has changed for 30 seconds, then asks once for each Audiobookshelf library that holds a changed folder. Audiobookshelf allows this only to an **admin** user's token; with another token, the log says it was refused and nothing else happens. See [below](#scanning-the-library). |
 | `media_type` | `[]` | The [media types](#media-types) kept in step with Audiobookshelf, such as `["Audiobook"]` to leave ebooks out; empty for every type. Books of another type are not matched, so their metadata is not pushed, their items are not deleted, and they are not put in shelf collections. A book of such a type matched before is let go on the next run: its Audiobookshelf item stays as it is. |
 | `path_mapping` | `{}` | Table mapping a path prefix as Audiobookshelf sees it to the same location as Fetchshelf sees it, in the same order as qBittorrent's [`path_mapping`](#qbittorrent). |
 
@@ -536,6 +537,24 @@ What it does:
 - A Books page shelf marked **Show in Audiobookshelf** is kept as a collection in each Audiobookshelf library holding its
   matched books, by the same job; the API key's user needs permission to update and delete. See
   [Shelves in Audiobookshelf](user-guide.md#shelves-in-audiobookshelf).
+
+### Scanning the library
+
+Audiobookshelf notices new books by watching its library folders, or by a scheduled or manual scan. The watcher sees
+nothing on a network share, so a linked book stays out of Audiobookshelf until the next scan, and the matcher logs it
+as *not in Audiobookshelf yet* meanwhile. With `scan_library = true`:
+
+- Every change Fetchshelf makes to a library folder is noted, and once 30 seconds pass with no new one, Fetchshelf
+  asks for one scan of each Audiobookshelf library holding a changed folder (found as the matcher finds a book's
+  library, through `path_mapping`). A Link run's books share one scan.
+- Folders in no Audiobookshelf library (an ebook library kept out of it, say) are skipped.
+- Audiobookshelf scans in the background and doesn't say when it is done; the **Audiobookshelf** job matches the
+  new books on its next run.
+- A request that comes while Audiobookshelf is already scanning that library is ignored by Audiobookshelf (its log
+  says *Already scanning*), and Fetchshelf can't tell. A book linked during a long scan may then wait for the next
+  change's scan, or for Audiobookshelf's own schedule.
+- Audiobookshelf unreachable, or refusing the token as not an admin's, is a warning in the log. The changes are not
+  asked about again; the next change asks for a scan anew, and Audiobookshelf's own schedule still runs.
 
 ## `[hardcover]`
 

@@ -54,6 +54,7 @@ setup. If you use one, please report how it went, good or bad (see
 - qBittorrent through a [qui](https://getqui.com/) client proxy URL, without `username` and `password`.
 - Read status from Hardcover (`read_status_from_hardcover`).
 - `${NAME}` and `${file:/path}` values in `config.toml`, in Docker.
+- Audiobookshelf library scans (`[audiobookshelf] scan_library`).
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
   tried against the services themselves. The `ntfy` format is confirmed, and the `json` format and the messages'
   contents are covered by tests.

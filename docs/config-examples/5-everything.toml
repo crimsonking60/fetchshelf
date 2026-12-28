@@ -116,6 +116,7 @@ url = "http://audiobookshelf:13378" # the address Fetchshelf reaches Audiobooksh
 browser_url = "http://192.168.1.10:13378" # the address you open it at in a browser, for the links to it; unset = url
 token = "replace-with-your-audiobookshelf-api-token"
 interval = 10 # minutes between matching linked books to Audiobookshelf items
+scan_library = true # ask Audiobookshelf to scan a library after its files change (needs an admin token)
 media_type = ["Audiobook", "PeriodicalAudiobook"] # only these are kept in step with Audiobookshelf; empty = every type
 
 # Only needed when Audiobookshelf sees the library at another path than Fetchshelf does. Like

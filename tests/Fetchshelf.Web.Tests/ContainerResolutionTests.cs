@@ -63,6 +63,7 @@ public sealed class ContainerResolutionTests
         [audiobookshelf]
         url = "http://abs.test"
         token = "abs-token"
+        scan_library = true
 
         [audiobookshelf.path_mapping]
         "/abs" = "/library/audiobooks"
@@ -104,7 +105,30 @@ public sealed class ContainerResolutionTests
 
         Assert.All(Runners, runner => Assert.NotNull(scope.ServiceProvider.GetRequiredService(runner)));
         Assert.NotEmpty(scope.ServiceProvider.GetServices<IHostedService>());
+        Assert.Contains(scope.ServiceProvider.GetServices<IHostedService>(), service => service is Fetchshelf.Web.Audiobookshelf.AbsScanSender);
+        // The event store is handed the scan queue, so links, cleans and unlinks reach it.
+        Assert.Same(
+            scope.ServiceProvider.GetRequiredService<Fetchshelf.Data.Organizer.AbsScanQueue>(),
+            scope.ServiceProvider.GetRequiredService<Fetchshelf.Data.Organizer.IAbsScanQueue>());
         Assert.All(PageModels(), page => Assert.NotNull(ActivatorUtilities.CreateInstance(scope.ServiceProvider, page)));
+    }
+
+    [Fact]
+    public async Task ScanLibrary_TheEventStoreTellsTheQueueOfAChangedFolder()
+    {
+        using var fixture = Fixture(Everything);
+        await fixture.CreateClient().GetAsync("/health");
+        using var scope = fixture.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<Fetchshelf.Data.EventStore>().AppendAsync(new Fetchshelf.Data.Entities.EventEntity
+        {
+            OccurredAt = DateTimeOffset.UtcNow,
+            Kind = Fetchshelf.Data.Entities.EventKind.Linked,
+            LibraryPath = "/library/audiobooks/Author/Book",
+        });
+
+        // The sender takes it only after 30 quiet seconds.
+        Assert.Equal(["/library/audiobooks/Author/Book"], scope.ServiceProvider.GetRequiredService<Fetchshelf.Data.Organizer.AbsScanQueue>().Take());
     }
 
     [Fact]
