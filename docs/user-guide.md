@@ -1441,6 +1441,17 @@ or `abridged`, file size, uploader, upload date, seeders, leechers, times snatch
 skips anthologies, keeping a book like Good Omens with two authors). A torrent must satisfy **every** field
 you set. The details are in the [configuration reference](configuration.md#the-shared-torrent-filter).
 
+Two of these fields limit a block even when you leave them out:
+
+| Field | Left out | To take everything |
+|---|---|---|
+| `categories` | Audiobooks and ebooks only: **no Musicology or Radio** | `categories = { musicology = true, radio = true }` (audio and ebook stay on) |
+| `languages` | The top-level `languages`; any language when that isn't set either | `languages = []` |
+
+Both are sent to MAM with the search, so MAM leaves out what they exclude: those torrents aren't among the
+run's search results, and its history doesn't list them. Music and other torrents without a spoken
+language are often marked *Other* on MAM, so a block limited to English misses them too.
+
 If most of what you want is in the same languages, set them once at the top of the file instead of in every
 block:
 
@@ -1508,6 +1519,15 @@ names the jobs are only called `autograb[0]`, `autograb[1]` and so on, by their 
 name also shows on the **Queue** page and in **Events** as what chose each torrent, and in the log
 lines of each run. Without a name the log only gives the block's `type`, which is the same for all three
 blocks above.
+
+These blocks take your bookmarks in English and in the audio and ebook categories only, if your top-level
+`languages` is English, as described in [Filtering](#filtering). You bookmarked every torrent on purpose, so
+for bookmarks it often makes sense to take everything:
+
+```toml
+languages = []
+categories = { musicology = true, radio = true }
+```
 
 ### Trying a block out safely
 
@@ -3624,6 +3644,11 @@ instead: new torrents then arrive in qBittorrent stopped.
 
 **How do I download only audiobooks, or only ebooks?** Set `media_type = ["Audiobook"]` (or `["Ebook"]`) on
 your autograbs, or `categories = { audio = true, ebook = false }`.
+
+**Why doesn't an autograb find music or radio, or a bookmark I can see on MAM?** A block takes audiobooks and
+ebooks in your top-level `languages` unless it says otherwise, and MAM leaves the rest out of the search. Add
+`categories = { musicology = true, radio = true }` and, for any language, `languages = []`; see
+[Filtering](#filtering).
 
 **How do I avoid anthologies?** Use `max_authors`, for example `max_authors = 3`.
 
