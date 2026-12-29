@@ -111,4 +111,20 @@ public sealed class CatalogSortTests
         Assert.Equal(["1937", "1965", "none-new", "none-old"], Ids(books, CatalogSort.Published));
         Assert.Equal(["1965", "1937", "none-new", "none-old"], Ids(books, CatalogSort.Published, descending: true));
     }
+
+    [Fact]
+    public void Pages_FewestFirstOrMost_BooksWithoutThemLast_TheNewestAddedFirstAmongThem()
+    {
+        IReadOnlyList<CatalogBook> books =
+        [
+            Book("none-old", daysAgo: 5),
+            Book("412") with { Pages = 412 },
+            Book("none-new", daysAgo: 1),
+            Book("96") with { Pages = 96 },
+        ];
+
+        Assert.True(CatalogSort.IsKnown(CatalogSort.Pages));
+        Assert.Equal(["96", "412", "none-new", "none-old"], Ids(books, CatalogSort.Pages));
+        Assert.Equal(["412", "96", "none-new", "none-old"], Ids(books, CatalogSort.Pages, descending: true));
+    }
 }

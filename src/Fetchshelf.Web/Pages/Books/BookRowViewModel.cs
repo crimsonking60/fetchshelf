@@ -27,7 +27,8 @@ public sealed record BookRowViewModel(
     DateTimeOffset AddedAt,
     string? CoverHref,
     string Initial,
-    int? PublishedYear = null)
+    int? PublishedYear = null,
+    int? Pages = null)
 {
     /// <summary>How many genres a row shows; the rest are in the cell's tooltip.</summary>
     public const int GenresShown = 3;
@@ -51,6 +52,7 @@ public sealed record BookRowViewModel(
             book.AddedAt,
             book.MayHaveCover ? BookEndpoints.CoverHref(book) : null,
             book.Title.Length > 0 ? book.Title[..1].ToUpperInvariant() : "?",
-            book.PublishedYear);
+            book.PublishedYear,
+            book.Pages);
     }
 }

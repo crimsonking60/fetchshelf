@@ -60,6 +60,9 @@ public sealed record CatalogBook
     /// <summary>The year the book was first published, as a lookup at Hardcover or Open Library found it; null when none did.</summary>
     public int? PublishedYear { get; init; }
 
+    /// <summary>The book's pages, as a lookup at Hardcover or Open Library found them; null when none did.</summary>
+    public int? Pages { get; init; }
+
     /// <summary>The book's folder in its library.</summary>
     public required string Folder { get; init; }
 

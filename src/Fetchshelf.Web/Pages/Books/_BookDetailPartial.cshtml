@@ -49,6 +49,10 @@
         {
             <p id="book-published"><span class="label">First published</span><span class="value">@year</span></p>
         }
+        @if (book.Pages is { } pages)
+        {
+            <p id="book-pages"><span class="label">Pages</span><span class="value">@pages.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</span></p>
+        }
         <p><span class="label">Media type</span><span class="value">@BookCardViewModel.MediaTypeLabel(book.MediaType)</span></p>
         <p><span class="label">Language</span><span class="value">@Model.LanguageName</span></p>
         @if (book.Genres.Count > 0)

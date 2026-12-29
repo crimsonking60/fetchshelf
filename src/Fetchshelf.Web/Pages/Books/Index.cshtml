@@ -285,6 +285,7 @@ else if (Model.Books is { } books)
                         <th class="col-wide">Narrators</th>
                     }
                     <th class="col-fit" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Published" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Published</th>
+                    <th class="col-fit col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Pages" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Pages</th>
                     <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Type" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Type</th>
                     <th>Formats</th>
                     <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Language" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Language</th>
@@ -335,6 +336,7 @@ else if (Model.Books is { } books)
                             <td class="col-wide book-row-narrators">@string.Join(", ", row.Narrators)</td>
                         }
                         <td class="book-row-published">@row.PublishedYear</td>
+                        <td class="col-wide book-row-pages">@row.Pages</td>
                         <td class="col-wide book-row-type">@row.MediaType</td>
                         <td class="book-row-formats">@foreach (var format in row.Formats)
                         {

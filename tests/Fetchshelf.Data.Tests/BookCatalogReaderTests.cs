@@ -93,6 +93,20 @@ public sealed class BookCatalogReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadAsync_GivesTheLookedUpPages_AlsoOfALookupWithoutAYear()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await SeedAsync(context, "paged", "/library/ebooks/Author/Paged");
+        await SeedAsync(context, "plain", "/library/ebooks/Author/Plain");
+        context.BookLookups.Add(new BookLookupEntity { TorrentId = "paged", Source = "Hardcover", Pages = 310, CheckedAt = DateTimeOffset.UtcNow });
+        await context.SaveChangesAsync();
+
+        var catalog = await ReadAsync(context);
+
+        Assert.Equal((310, (int?)null), (catalog.Find("paged")!.Pages, catalog.Find("plain")!.Pages));
+    }
+
+    [Fact]
     public async Task ReadAsync_ADescriptionWrittenByHand_ComesBeforeTheLookedUpOne()
     {
         using var context = OrganizerTestSupport.CreateContext(DbPath);
