@@ -280,19 +280,11 @@ else if (Model.Books is { } books)
                     <th class="phone-title" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Title" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Title</th>
                     <th sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Author" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Authors</th>
                     <th sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Series" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Series</th>
-                    @if (Model.HasNarrators)
-                    {
-                        <th class="col-wide">Narrators</th>
-                    }
                     <th class="col-fit" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Published" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Published</th>
                     <th class="col-fit col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Pages" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Pages</th>
                     <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Type" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Type</th>
                     <th>Formats</th>
                     <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Language" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Language</th>
-                    @if (Model.GenresOn)
-                    {
-                        <th class="col-wide">Genres</th>
-                    }
                     @if (Model.ShowsLibraryColumn)
                     {
                         <th class="col-wide" sort-by="@Fetchshelf.Core.Catalog.CatalogSort.Library" sort-state="sortState" sort-page="/Books/Index" sort-route="sortRoute">Library</th>
@@ -326,15 +318,22 @@ else if (Model.Books is { } books)
                                 <text>, </text>
                             }
                             <a asp-page="/Books/Index" asp-route-Author="@row.Authors[i]">@row.Authors[i]</a>
+                        }
+                        @if (row.Narrators.Count > 0)
+                        {
+                            <div class="sub book-row-narrators">Narrators: @for (var i = 0; i < row.Narrators.Count; i++)
+                            {
+                                @if (i > 0)
+                                {
+                                    <text>, </text>
+                                }
+                                <a asp-page="/Books/Index" asp-route-Narrator="@row.Narrators[i]">@row.Narrators[i]</a>
+                            }</div>
                         }</td>
                         <td class="book-row-series">@if (row.SeriesName is { } seriesName)
                         {
                             <a asp-page="/Books/Index" asp-route-Series="@seriesName">@row.SeriesText</a>
                         }</td>
-                        @if (Model.HasNarrators)
-                        {
-                            <td class="col-wide book-row-narrators">@string.Join(", ", row.Narrators)</td>
-                        }
                         <td class="book-row-published">@row.PublishedYear</td>
                         <td class="col-wide book-row-pages">@row.Pages</td>
                         <td class="col-wide book-row-type">@row.MediaType</td>
@@ -343,10 +342,6 @@ else if (Model.Books is { } books)
                             <span class="status-badge">@format</span>
                         }</td>
                         <td class="col-wide book-row-language">@row.Language</td>
-                        @if (Model.GenresOn)
-                        {
-                            <td class="col-wide book-row-genres" title="@(row.Genres.Count > Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown ? string.Join(", ", row.Genres) : null)">@string.Join(", ", row.Genres.Take(Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown))@(row.Genres.Count > Fetchshelf.Web.Pages.Books.BookRowViewModel.GenresShown ? ", ..." : "")</td>
-                        }
                         @if (Model.ShowsLibraryColumn)
                         {
                             <td class="col-wide book-row-library">@row.LibraryName</td>

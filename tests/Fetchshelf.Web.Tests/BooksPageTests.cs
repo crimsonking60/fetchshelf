@@ -1059,16 +1059,19 @@ public sealed class BooksPageTests : IDisposable
         var html = WebUtility.HtmlDecode(await client.GetStringAsync("/books?Layout=list"));
         var table = Table(html);
 
-        foreach (var heading in new[] { "Title", "Authors", "Series", "Narrators", "Type", "Formats", "Language", "Library", "Size", "Added" })
+        foreach (var heading in new[] { "Title", "Authors", "Series", "Published", "Pages", "Type", "Formats", "Language", "Library", "Size", "Added" })
         {
             Assert.Contains($">{heading}", table);
         }
 
-        Assert.DoesNotContain(">Genres", table); // genres = false
         Assert.Contains("hx-get=\"/books/sword?handler=Partial\"", table);
         Assert.Contains("<a href=\"/Books?Author=Ann%20Leckie\">Ann Leckie</a>", table);
         Assert.Contains("<a href=\"/Books?Series=Imperial%20Radch\">Imperial Radch #2</a>", table);
-        Assert.Contains("Adjoa Andoh, Celeste Ciulla", table);
+        // The narrators are under the authors, not in a column of their own.
+        Assert.DoesNotContain(">Narrators<", table);
+        Assert.Contains("<div class=\"sub book-row-narrators\">Narrators: ", table);
+        Assert.Contains("<a href=\"/Books?Narrator=Adjoa%20Andoh\">Adjoa Andoh</a>", table);
+        Assert.Contains("<a href=\"/Books?Narrator=Celeste%20Ciulla\">Celeste Ciulla</a>", table);
         Assert.Contains("<td class=\"col-wide book-row-library\">Audiobooks</td>", table);
         Assert.Contains("class=\"books-table phone-cards phone-labels\"", html);
         // One library's books have no Library column.
