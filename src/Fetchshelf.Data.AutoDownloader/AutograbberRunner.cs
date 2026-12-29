@@ -87,6 +87,7 @@ public sealed class AutograbberRunner(
         }
 
         var detailLevel = _dryRun ? LogLevel.Information : LogLevel.Debug;
+        selectionRunner.ListsEveryCandidate = true;
         var filter = SharedFilterConfigMapper.ToTorrentFilter(entry);
         var selectedCount = 0;
         var resultCount = 0;
@@ -122,6 +123,7 @@ public sealed class AutograbberRunner(
                 catch (UnrecognizedReferenceDataException ex)
                 {
                     _logger.Log(detailLevel, "MAM torrent {MamId} could not be read ({Reason}), skipped", record.MamId, ex.Message);
+                    selectionRunner.AddSkippedDetail($"could not be read ({ex.Message})", record, null);
                     continue;
                 }
 
@@ -134,9 +136,10 @@ public sealed class AutograbberRunner(
                     TimesCompleted = record.TimesCompleted,
                 };
 
-                if (!TorrentFilterMatcher.Matches(filter, candidate))
+                if (TorrentFilterMatcher.Mismatch(filter, candidate) is { } mismatch)
                 {
-                    _logger.LogDebug("MAM torrent {MamId} \"{Title}\" does not pass the filter", record.MamId, metadata.Title);
+                    _logger.LogDebug("MAM torrent {MamId} \"{Title}\" does not pass the filter ({Mismatch})", record.MamId, metadata.Title, mismatch);
+                    selectionRunner.AddSkippedDetail($"does not pass the filter ({mismatch})", record, metadata);
                     continue;
                 }
 

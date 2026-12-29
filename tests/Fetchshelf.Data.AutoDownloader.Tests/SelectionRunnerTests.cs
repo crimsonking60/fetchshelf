@@ -537,6 +537,42 @@ public sealed class SelectionRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Details_ListingEveryCandidate_AlsoListThoseAlreadySelectedInTheLibraryOrIgnored()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        var owned = MamTorrentMapper.Map(SelectionTestSupport.BuildRecord(mamId: 5, title: "Owned Book"));
+        context.Torrents.Add(new TorrentEntity
+        {
+            Id = "hash5",
+            MamId = 5,
+            NormalizedTitleKey = Fetchshelf.Core.Metadata.TitleNormalizer.Normalize(owned.Title),
+            Title = owned.Title,
+            MetadataJson = Fetchshelf.Core.Organizer.TorrentMetadataSerializer.Serialize(owned),
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+        await context.SaveChangesAsync();
+        var runner = CreateRunner(context);
+        runner.ListsEveryCandidate = true;
+
+        await Process(runner, SelectionTestSupport.BuildRecord(mamId: 1, title: "Free Book", isFree: true));
+        await Process(runner, SelectionTestSupport.BuildRecord(mamId: 1, title: "Free Book", isFree: true));
+        await Process(runner, SelectionTestSupport.BuildRecord(mamId: 5, title: "Owned Book", isFree: true));
+        var ignored = SelectionTestSupport.BuildRecord(mamId: 4, title: "Ignored Book");
+        await runner.ProcessCandidateAsync(ignored, MamTorrentMapper.Map(ignored), [4], ConfiguredCost.Free, DownloadPlacement.None, null);
+        runner.AddSkippedDetail("could not be read (unknown category 999)", SelectionTestSupport.BuildRecord(mamId: 6, title: "Odd Book"), null);
+
+        Assert.Equal(
+            [
+                "Selected: Free Book by Brandon Sanderson (m4b, 100.0 MiB) - MAM 1",
+                "Skipped, already selected: Free Book by Brandon Sanderson (m4b, 100.0 MiB) - MAM 1",
+                "Skipped, already in the library: Owned Book by Brandon Sanderson (m4b, 100.0 MiB) - MAM 5",
+                "Skipped, in ignore_torrents: Ignored Book by Brandon Sanderson (m4b, 100.0 MiB) - MAM 4",
+                "Skipped, could not be read (unknown category 999): Odd Book - MAM 6",
+            ],
+            runner.Details);
+    }
+
+    [Fact]
     public async Task Details_InADryRun_SayWouldSelect()
     {
         using var context = SelectionTestSupport.CreateContext(DbPath);

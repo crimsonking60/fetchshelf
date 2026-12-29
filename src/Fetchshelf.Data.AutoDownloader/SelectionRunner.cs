@@ -43,6 +43,21 @@ public sealed class SelectionRunner(
     public IReadOnlyList<string> Details =>
         _notListed == 0 ? _details : [.. _details, $"And {_notListed} more not listed."];
 
+    /// <summary>
+    /// Whether <see cref="Details"/> also lists the torrents turned down because they are already in the library, already
+    /// selected, or in `ignore_torrents`. An autograb sets it, so its run accounts for every search result; Follow and the
+    /// lists leave it off, as most of what they find again is already owned.
+    /// </summary>
+    public bool ListsEveryCandidate { get; set; }
+
+    /// <summary>
+    /// Adds a line for a search result turned down before it reached <see cref="ProcessCandidateAsync"/>, such as one
+    /// that fails the block's filter: "Skipped, does not pass the filter (language Other): Title - MAM 1".
+    /// </summary>
+    /// <param name="metadata">The torrent's details; null when they could not be read, and the line gives MAM's title.</param>
+    public void AddSkippedDetail(string reason, MamTorrentRecord record, TorrentMetadata? metadata) =>
+        AddLine($"Skipped, {reason}", skipped: true, record, metadata);
+
     /// <param name="placement">
     /// The block's own `category`, `client` and `save_path`; each unset one comes from the first matching `[[tag]]` rule
     /// that sets it.
@@ -84,13 +99,20 @@ public sealed class SelectionRunner(
             SelectionOutcome.DuplicateOfLibrary => ("Skipped, the library has it as good or better", true),
             SelectionOutcome.DuplicateOfSelected => ("Skipped, already selected as good or better", true),
             SelectionOutcome.CostNotFree => ("Skipped, not free", true),
+            SelectionOutcome.RefreshedLibrary when ListsEveryCandidate => ("Skipped, already in the library", true),
+            SelectionOutcome.RefreshedSelected when ListsEveryCandidate => ("Skipped, already selected", true),
+            SelectionOutcome.Ignored when ListsEveryCandidate => ("Skipped, in ignore_torrents", true),
+            SelectionOutcome.MetadataOnlyStop when ListsEveryCandidate => ("Skipped, the cost is metadata_only", true),
             _ => ((string?)null, false),
         };
-        if (what is null)
+        if (what is not null)
         {
-            return;
+            AddLine(what, skipped, record, metadata);
         }
+    }
 
+    private void AddLine(string what, bool skipped, MamTorrentRecord record, TorrentMetadata? metadata)
+    {
         if (_details.Count >= MaxDetails || (skipped && _skippedListed >= MaxSkippedDetails))
         {
             _notListed++;
@@ -98,6 +120,12 @@ public sealed class SelectionRunner(
         }
 
         _skippedListed += skipped ? 1 : 0;
+        if (metadata is null)
+        {
+            _details.Add($"{what}: {record.Title} - MAM {record.MamId}");
+            return;
+        }
+
         var authors = metadata.Authors.Count == 0 ? "" : $" by {string.Join(", ", metadata.Authors)}";
         var types = metadata.FileTypes.Count == 0 ? "" : $"{string.Join(", ", metadata.FileTypes)}, ";
         _details.Add($"{what}: {metadata.Title}{authors} ({types}{DownloadBudget.FormatBytes(metadata.TotalSizeBytes)}) - MAM {record.MamId}");

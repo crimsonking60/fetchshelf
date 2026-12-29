@@ -1541,9 +1541,10 @@ categories = { musicology = true, radio = true }
   2. On the **Jobs** page, press **Dry run** for it.
   3. Open the job's history (its name on the **Jobs** page) and unfold the run's lines: each torrent it
      would select, and each one it would turn down for a reason worth seeing (a duplicate, no preferred
-     format, not free), with links to their details. A run shows at most 100 such lines, 50 of them for
-     torrents turned down, and says how many more there were. The log has them all, with the results the
-     filter rejects at the `debug` level.
+     format, not free), with links to their details. An autograb lists every search result: also those already
+     in the library, already selected, in `ignore_torrents`, or rejected by its filter, with the setting they
+     fail. A run shows at most 100 such lines, 50 of them for torrents turned down, and says how many more
+     there were. The log has them all at the `debug` level.
   4. If the list is not what you want, change the block's settings, restart and press **Dry run** again.
   5. When it is, remove `search_interval = 0` (or press **Run now**), and it runs for real.
 
@@ -3187,7 +3188,8 @@ kind of optional job you have not configured, such as *Hardcover list is not con
   these buttons.
 - **The history** of a job, opened from its name, lists its runs. Under a run of an autograb, a list,
   Follow or Upgrade, its lines say what it selected, or would have in a dry run, and what it turned down, at most
-  100 of them.
+  100 of them. An autograb's lines account for every search result, including those already in the library or
+  selected and those its filter rejects.
 - **Cancel** replaces **Run now** while a job runs, and stops it. It asks for no confirmation, because
   nothing is lost that the next run doesn't redo: each job stops only where nothing is left half done.
   Download stops before a torrent's file is fetched, when nothing has been spent; a torrent whose file was

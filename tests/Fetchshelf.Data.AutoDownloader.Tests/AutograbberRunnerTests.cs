@@ -216,7 +216,31 @@ public sealed class AutograbberRunnerTests : IDisposable
         Assert.Equal(1, summary.SelectedForDownload);
         Assert.Contains(logger.Messages(LogLevel.Information), m => m.Contains("2 search results, 1 selected"));
         Assert.Contains(logger.Messages(LogLevel.Debug), m => m.Contains("MAM torrent 1 \"High Seeders\": selected"));
-        Assert.Contains(logger.Messages(LogLevel.Debug), m => m.Contains("MAM torrent 2 \"Low Seeders\" does not pass the filter"));
+        Assert.Contains(logger.Messages(LogLevel.Debug), m => m.Contains("MAM torrent 2 \"Low Seeders\" does not pass the filter (2 seeders)"));
+    }
+
+    [Fact]
+    public async Task RunAsync_DetailsAccountForEverySearchResult()
+    {
+        using var context = SelectionTestSupport.CreateContext(DbPath);
+        var (client, _) = CreateFakeClient(SearchResponseWithTwoTorrents());
+        var first = new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists);
+        await new AutograbberRunner(client, new MamAccessGate(), first, context, new ListLogger<AutograbberRunner>())
+            .RunAsync(Entry(minSeeders: 8), ignoreTorrents: []);
+
+        Assert.Equal(
+            [
+                "Selected: High Seeders by Author A (m4b, 100.0 MiB) - MAM 1",
+                "Skipped, does not pass the filter (2 seeders): Low Seeders by Author B (m4b, 100.0 MiB) - MAM 2",
+            ],
+            first.Details);
+
+        var (again, _) = CreateFakeClient(SearchResponseWithTwoTorrents());
+        var second = new SelectionRunner(context, new EventStore(context), [], SelectionTestSupport.PreferenceLists);
+        await new AutograbberRunner(again, new MamAccessGate(), second, context, new ListLogger<AutograbberRunner>())
+            .RunAsync(Entry(minSeeders: 8), ignoreTorrents: []);
+
+        Assert.Equal("Skipped, already selected: High Seeders by Author A (m4b, 100.0 MiB) - MAM 1", second.Details[0]);
     }
 
     /// <summary>A MAM with <paramref name="count"/> bookmarks, answering each search with the slice it asks for; the request bodies.</summary>
