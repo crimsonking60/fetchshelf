@@ -1167,7 +1167,9 @@ kept apart from MAM's metadata:
   details say *First published 1937*.
 - **Its series and number, pages, genres, description and ISBN**, from Hardcover; the pages and ISBN only from Open
   Library. A torrent's page shows them under **Looked up**, with where the book was found and how, and a link to it
-  there. The pages are also in the book's details on the **Books** page and in the list's **Pages** column.
+  there. The pages are also in the book's details on the **Books** page and in the list's **Pages** column. The
+  book's details also give its ISBN: MAM's when it is a valid one, else the looked-up one when it fills a gap, as for
+  the metadata files.
 
 Where it is used:
 

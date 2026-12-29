@@ -178,6 +178,7 @@ public sealed class BookLookupPagesTests : IDisposable
         await SeedBookAsync(fixture, "unknown", "Unknown", 3);
         var dune = Found("dune", 1965);
         dune.Pages = 1412;
+        dune.MatchedBy = "title"; // An ebook found by its title gets the looked-up ISBN, as MAM gives none.
         var hobbit = Found("hobbit", 1937);
         hobbit.Pages = 310;
         await AddLookupAsync(fixture, dune);
@@ -190,8 +191,12 @@ public sealed class BookLookupPagesTests : IDisposable
         Assert.Contains(">Pages<span class=\"sort-arrow\"", list);
         Assert.Contains("<td class=\"col-wide book-row-pages\">310</td>", list);
         Assert.True(At(list, "The Hobbit") < At(list, "Dune") && At(list, "Dune") < At(list, "Unknown"));
-        Assert.Contains("<span class=\"label\">Pages</span><span class=\"value\">1,412</span>", await client.GetStringAsync("/books/dune"));
-        Assert.DoesNotContain("book-pages", await client.GetStringAsync("/books/unknown"));
+        var duneDetails = await client.GetStringAsync("/books/dune");
+        Assert.Contains("<span class=\"label\">Pages</span><span class=\"value\">1,412</span>", duneDetails);
+        Assert.Contains("<span class=\"label\">ISBN</span><span class=\"value\">9780547928227</span>", duneDetails);
+        var unknownDetails = await client.GetStringAsync("/books/unknown");
+        Assert.DoesNotContain("book-pages", unknownDetails);
+        Assert.DoesNotContain("book-isbn", unknownDetails);
     }
 
     [Fact]

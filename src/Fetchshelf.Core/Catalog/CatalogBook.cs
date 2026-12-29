@@ -63,6 +63,12 @@ public sealed record CatalogBook
     /// <summary>The book's pages, as a lookup at Hardcover or Open Library found them; null when none did.</summary>
     public int? Pages { get; init; }
 
+    /// <summary>
+    /// The book's ISBN: MAM's when it is a valid one, else the one a lookup found for an edition of the book's format
+    /// (<see cref="Metadata.LookedUpIsbn"/>); null when there is neither.
+    /// </summary>
+    public string? Isbn { get; init; }
+
     /// <summary>The book's folder in its library.</summary>
     public required string Folder { get; init; }
 

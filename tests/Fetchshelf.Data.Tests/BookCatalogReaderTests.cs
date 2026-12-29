@@ -107,6 +107,30 @@ public sealed class BookCatalogReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadAsync_GivesMamsValidIsbn_ElseTheLookedUpOneOfTheBooksFormat()
+    {
+        using var context = OrganizerTestSupport.CreateContext(DbPath);
+        await SeedAsync(context, "mam", "/library/ebooks/Author/Mam");
+        await SeedAsync(context, "filled", "/library/ebooks/Author/Filled");
+        await SeedAsync(context, "none", "/library/ebooks/Author/None");
+        foreach (var (id, isbn) in new[] { ("mam", "978-0-441-01359-3"), ("filled", "not an isbn"), ("none", (string?)null) })
+        {
+            var torrent = await context.Torrents.SingleAsync(t => t.Id == id);
+            torrent.MetadataJson = TorrentMetadataSerializer.Serialize(TorrentMetadataSerializer.Deserialize(torrent.MetadataJson) with { Isbn = isbn });
+        }
+
+        context.BookLookups.Add(new BookLookupEntity { TorrentId = "mam", Source = "Hardcover", MatchedBy = "title", Isbn = "9780000000002", CheckedAt = DateTimeOffset.UtcNow });
+        context.BookLookups.Add(new BookLookupEntity { TorrentId = "filled", Source = "Hardcover", MatchedBy = "title", Isbn = "9780593135204", CheckedAt = DateTimeOffset.UtcNow });
+        await context.SaveChangesAsync();
+
+        var catalog = await ReadAsync(context);
+
+        Assert.Equal("9780441013593", catalog.Find("mam")!.Isbn);
+        Assert.Equal("9780593135204", catalog.Find("filled")!.Isbn);
+        Assert.Null(catalog.Find("none")!.Isbn);
+    }
+
+    [Fact]
     public async Task ReadAsync_ADescriptionWrittenByHand_ComesBeforeTheLookedUpOne()
     {
         using var context = OrganizerTestSupport.CreateContext(DbPath);
