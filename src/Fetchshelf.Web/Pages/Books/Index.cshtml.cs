@@ -349,6 +349,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         CatalogSort.Language => "Language",
         CatalogSort.Library => "Library",
         CatalogSort.Published => "Published",
+        CatalogSort.Pages => "Pages",
         _ => "Size",
     };
 

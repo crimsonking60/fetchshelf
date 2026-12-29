@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Fetchshelf.Core.Catalog;
+using Fetchshelf.Core.Metadata;
 using Fetchshelf.Core.Organizer;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Organizer;
@@ -25,10 +26,10 @@ public sealed class BookCatalogReader(
             .Select(t => new { t.Id, t.MetadataJson, t.LibraryPath, t.LinkedFilesJson, t.ChosenAudioExtension, t.ChosenEbookExtension, t.CreatedAt, t.AbsId, t.CollectionTorrentId, t.EditedPublishedYear })
             .ToListAsync(cancellationToken);
 
-        // The years the book lookups found, kept apart from MAM's metadata, and their descriptions when those are used.
+        // The years and pages the book lookups found, kept apart from MAM's metadata, and their descriptions when those are used.
         var found = await dbContext.BookLookups.AsNoTracking()
-            .Where(l => l.PublishedYear != null || (lookedUpDescription && l.Description != null))
-            .Select(l => new { l.TorrentId, l.PublishedYear, Description = lookedUpDescription ? l.Description : null })
+            .Where(l => l.PublishedYear != null || l.Pages != null || l.Isbn != null || (lookedUpDescription && l.Description != null))
+            .Select(l => new { l.TorrentId, l.PublishedYear, l.Pages, l.MatchedBy, l.Isbn, Description = lookedUpDescription ? l.Description : null })
             .ToDictionaryAsync(l => l.TorrentId, cancellationToken);
         // What grabbed each torrent, by its latest Grabbed event; a split collection's books by the collection's.
         var grabbed = (await dbContext.Events.AsNoTracking()
@@ -58,6 +59,8 @@ public sealed class BookCatalogReader(
                     AbsId = row.AbsId,
                     HasOwnFolder = !libraries[index].IsSeriesLayout,
                     PublishedYear = row.EditedPublishedYear ?? lookup?.PublishedYear,
+                    Pages = lookup?.Pages,
+                    Isbn = BookIdentifiers.Isbn(metadata.Isbn) ?? LookedUpIsbn.Fill(metadata.MediaType, metadata.Isbn, lookup?.MatchedBy, lookup?.Isbn),
                     // A description written by hand comes before a looked-up one.
                     Description = metadata.DescriptionEditedByHand || string.IsNullOrWhiteSpace(lookup?.Description) ? book.Description : lookup.Description,
                     GrabbedBy = grabbed.GetValueOrDefault(row.CollectionTorrentId ?? row.Id),

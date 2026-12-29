@@ -1024,17 +1024,18 @@ Its check looks at four areas:
 The two icons at the end of the filter box's line switch how the books are shown: the **gallery** of covers, the
 default, or the **list**, a table with a row per book. The browser remembers the choice, so the page opens in it next
 time, and each keeps its own page size (the list shows 100 a page until another size is chosen). The list's columns
-are a small cover, **Title** (opening the book as a cover does), **Authors** and **Series** (each leading to their
-books), **Narrators** (when a book has one), **Published** (the year it was [first published](#first-published-years)),
-**Type**, **Formats**, **Language**, **Genres** (with `genres = true`, the first three; the rest on pointing at them),
-**Library** (when more than one library has books, and not on one library's books), **Size** and **Added**. On a
-tablet in portrait, **Narrators**, **Type**, **Language**, **Genres** and **Library** give way; the book shows them
-all.
+are a small cover, **Title** (opening the book as a cover does), **Authors** (with *Narrators:* under them when a
+book has any) and **Series** (each name leading to its books), **Published** (the year it was
+[first published](#first-published-years)), **Pages** (as the [book lookup](#first-published-years) found them),
+**Type**, **Formats**, **Language**, **Library** (when more than one library has books, and not on one library's
+books), **Size** and **Added**. On a tablet in portrait, **Pages**, **Type**, **Language** and **Library** give way;
+the book shows them all, and its genres.
 
 Click a column heading to sort by it, and again to reverse it: text A-Z first, **Size** and **Added** largest and
 newest first. **Sort** then says what the books are sorted by, such as *Size* or *Title, reversed*, and switching to
 the gallery keeps the order. Choosing in **Sort** goes back to that choice's own direction. Books without an author or
-series come last when sorting by them.
+series come last when sorting by them, and those without a year or pages when sorting by **Published** or **Pages**
+(fewest first).
 
 ### Shelves
 
@@ -1166,7 +1167,9 @@ kept apart from MAM's metadata:
   details say *First published 1937*.
 - **Its series and number, pages, genres, description and ISBN**, from Hardcover; the pages and ISBN only from Open
   Library. A torrent's page shows them under **Looked up**, with where the book was found and how, and a link to it
-  there.
+  there. The pages are also in the book's details on the **Books** page and in the list's **Pages** column. The
+  book's details also give its ISBN: MAM's when it is a valid one, else the looked-up one when it fills a gap, as for
+  the metadata files.
 
 Where it is used:
 
