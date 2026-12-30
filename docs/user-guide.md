@@ -888,7 +888,7 @@ Below them, where books are shown, a line of choices that apply as soon as one i
   first** and **Published, newest first**, by the year each book was [first published](#first-published-years).
   Books without a year come last, the newest added first among them.
 - **Main category**, with [`genres = true`](#sorting-books-by-genre): only fiction, nonfiction or neither.
-- **Media type**, by MAM's names: Audiobook, Ebook, Comic Book / Graphic Novel, Manga, Periodical Ebook and so on. A
+- **Media type**: Audiobook, Ebook, Comic book (MAM's Comic Book / Graphic Novel), Manga, Periodical (ebook) and so on. A
   book is of its torrent's media type, so an audiobook with a companion PDF is an audiobook.
 - **Language**, A-Z by name, only when the books shown are in more than one language (or one is chosen).
 - **Genre**, with `genres = true`: only the books of one of MAM's genres, or of none.
@@ -1327,7 +1327,8 @@ The **Search** page, **Search MAM** in the menu, searches MAM. Use it to search 
   costs no ratio. A message at the top of the page says whether the torrent was selected, and if not, why:
   for example, that a copy is already in your library. A selected torrent's status then follows it into the
   library by itself (see below). With `download_after_selection = false` the buttons say **Select** and
-  **Wedge select**, since the torrent then waits on the **Queue** page for the next Download run.
+  **Wedge select**, since the torrent then waits on the **Queue** page for the next Download run; the buttons on the **Following** and
+  **Lists** pages do the same.
 - **Can't download** replaces the download buttons on a torrent Fetchshelf would refuse anyway: one whose
   MAM listing has no file types, or whose file types are all missing from your format list for its kind of
   book (`ebook_types`, `comic_types`, `audio_types`, `music_types` or `radio_types`). Point at it to see which. In the
@@ -1816,6 +1817,8 @@ categories = { ebook = false }
   through the same rules as automatic downloads. They are selected even when no unsatisfied-snatch slot is free, and
   wait on the **Queue** page until the Download job can start them.
 - **Ignore** a series to leave it out of the series with missing books.
+- Once a series is followed, its buttons read **Change to Auto** or **Change to Followed** and **Stop following**, as on
+  the **Following** page; an ignored one has **Stop ignoring**.
 - **Follow** a series or an author with the button on a torrent's page, in a book's details on the **Books** page
   (in its dialog, following comes back to the **Books** page as it was), or next to an author or series filter on
   the **Torrents** page. One with nothing in the library yet can be followed from MAM's search results: a search
@@ -1854,7 +1857,7 @@ Followed**, **Search now** and **Stop following** buttons.
 ![The Following page: what the grab blocks download by themselves, then one row per followed series or author with its counts, when it was searched and its buttons](images/following.png)
 
 A series' or author's name opens its own page, with the same buttons and what was found for it: each torrent's
-format, as MAM's media type (*Comic Book / Graphic Novel*, *Periodical Ebook* and the like, as on the **Search**
+format, as MAM's media type (*Comic book*, *Periodical (ebook)* and the like, as on the **Search**
 page; a find recorded before media types were kept shows *Audiobook* or *Ebook* until a search sees it again) with the
 [quality pill](#finding-and-downloading-books) under it (the information as MAM had it when last found, the formats
 against the format lists as they are now; a find recorded before this has none until the next search of its series or author), its size, and,
@@ -1899,15 +1902,15 @@ found; a run that takes longer than 15 seconds carries on, and the Jobs page sho
 didn't get to it, such as one stopped at `max_active_downloads`, says so, and it is searched first in the next one.
 
 What the library already has is never offered: the same torrent, another copy of the same book, or, for a
-series, an entry owned in that format and language. Such a book is listed once, as *Already owned* (or *Selected*
+series, an entry owned in that format and language. Such a book is listed once, as *In the library* (or *Selected*
 when it is queued), so a follow's page shows the whole series or author, and its *In the library* count says what is
 had. A book found before the library had it, for example before a collection holding it was linked, moves
-on to *Already owned* at the follow's next search, also when that search no longer reaches its torrent: each search
+on to *In the library* at the follow's next search, also when that search no longer reaches its torrent: each search
 reads only the newest uploads, and all of them only every 30 days. Each book and format is listed once, however many
 uploads of it MAM has, and an extra listing left by an earlier version goes at the next search; a dismissed one stays.
 A selected book stays *Selected* only while it is on its way: in the queue, or downloading. Once its torrent is linked,
 or linked and then retired for a better copy, it counts as in the library; one whose torrent has gone from
-Fetchshelf while the library has the book by another copy moves on to *Already owned* at the next run of the Follow
+Fetchshelf while the library has the book by another copy moves on to *In the library* at the next run of the Follow
 job; and one taken off the queue without being downloaded is dismissed then, so an Auto follow doesn't select it
 again. A book in two languages is two books: with `[[follow.grab]]`
 blocks that take English and Hungarian, both editions of a series' books are found, each on its own, and the lists get a
@@ -2623,7 +2626,7 @@ of Search, Torrents, Books and Series, and <kbd>g</kbd> then a letter to a page 
 | **Statistics** | Totals of the library, and what was grabbed month by month and by whom. |
 | **Unsats burndown** | MAM's own count of unsatisfied torrents going forward, hour by hour from when it was read until it gets to 0, with the hours where seeding completes highlighted. Only in the menu with a `[seeding]` section. See [Seeding torrents until MAM counts them as satisfied](#seeding-torrents-until-mam-counts-them-as-satisfied). |
 | **MAM API stats** | Every call Fetchshelf made to MAM, as a chart and a table, to see the pattern behind a 429 (too many requests). Only in the menu when `mam_id` is set. See [MAM API](#mam-api). |
-| **Queue** | Torrents that are chosen and not yet finished downloading, in the queue's order: those downloading first, then those waiting, numbered in the order the Download job starts them, each with its media type and size. Above them: how many there are and their size, split into those waiting, those paused and those downloading, and the queue by cost, by media type and by what picked it; with MAM set up, the account's numbers as on the **Jobs** page, and how many of those waiting they would let the Download job start. **Picked by**, **State** (*Waiting*, *Paused*, *Downloading*) and **Cost** show only some of the rows, 100 to a page, and **Clear filters** shows them all again. With a MAM account, **Why it waits** says what the next Download run would do with each waiting row (see [Why a torrent waits](#why-a-torrent-waits)). Click **#** for the queue's order, or **Title**, **Media type**, **Size** or **Cost** to sort by them. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. Under each title is what picked it: an autograb by its name, a list as *List: name*, and following as *Follow: name*. See [The queue's order](#the-queues-order). |
+| **Queue** | Torrents that are chosen and not yet finished downloading, in the queue's order: those downloading first, then those waiting, numbered in the order the Download job starts them, each with its media type and size. Above them: how many there are and their size, split into those waiting, those paused and those downloading, and the queue by cost, by media type and by what picked it; with MAM set up, the account's numbers as on the **Jobs** page, and how many of those waiting they would let the Download job start. **Grabbed by**, **State** (*Waiting*, *Paused*, *Downloading*) and **Cost** show only some of the rows, 100 to a page, and **Clear filters** shows them all again. With a MAM account, **Why it waits** says what the next Download run would do with each waiting row (see [Why a torrent waits](#why-a-torrent-waits)). Click **#** for the queue's order, or **Title**, **Media type**, **Size** or **Cost** to sort by them. A title opens what Fetchshelf stored about the torrent when it was picked, with **Open on MAM**. Under each title is what picked it: an autograb by its name, a list as *List: name*, and following as *Follow: name*. See [The queue's order](#the-queues-order). |
 | **Torrents** | Every torrent Fetchshelf knows. |
 | **Books** (home) | Every linked book, audiobooks included, to find one and open it in Audiobookshelf or download it. See [Browsing your books](#browsing-your-books). |
 | **Series** | Every series in the library, with its missing books; with a `[follow]` section, buttons to follow it, set it to Auto or ignore it. It lists the series not ignored unless **All series** or **Ignored** is chosen. |
@@ -2739,7 +2742,7 @@ a `[[bookmarks_list]]` or a follow's first search, is read 1,000 results to a ca
 
 Shows each queued torrent with its cost, category, tags, what chose it (an autograb, a list, Follow, Upgrade
 or the Search page), and when it was queued and started. A started torrent stays until its download finishes. You can remove entries, or change a queued torrent's cost,
-category and tags before it starts. The cost can be changed to `Ratio`, `TryWedge` or `UseWedge` (the
+category and tags before it starts. The cost can be changed to *Ratio*, *Wedge if one is left* or *Wedge* (the
 `ratio`, `try_wedge` and `wedge` costs from the configuration); the free costs only record what MAM
 reported, so they cannot be chosen by hand.
 
@@ -2765,7 +2768,7 @@ at the top, as someone is waiting for it; one a job picks goes in at the bottom.
   gives a book back to its list. Picking a paused torrent again by hand says it is already in the queue, paused.
 - **Every row the filters match:** with a filter set, or more rows than one page shows, the bar under the list offers
   **All … matching the filters**. Ticked, **Move to top**, **Move to bottom**, **Pause** and **Resume** take every
-  matching row, on every page: to pause everything a list picked, choose it under **Picked by**, tick a row, tick
+  matching row, on every page: to pause everything a list picked, choose it under **Grabbed by**, tick a row, tick
   **All … matching the filters**, and press **Pause**.
 
 A torrent that has started is in qBittorrent, and is paused or resumed there.
@@ -2823,9 +2826,9 @@ was chosen on purpose. The Download job asks MAM whether such a torrent is still
   - *Status*: *Linked*, or *Not linked*, which covers the four kinds below. *Waiting to be linked* means the
     Link job hasn't linked it yet, because it is still downloading or no library accepts it (then it is also
     flagged *No library*). *Replaced* means the Clean job retired it for a better copy, and *Unlinked by
-    you* that you unlinked it. *Metadata only* is a book recorded with `metadata_only_add`, which Fetchshelf
+    hand* that you unlinked it. *Metadata only* is a book recorded with `metadata_only_add`, which Fetchshelf
     never downloads. A collection linked as its books counts as *Linked* while one of its books is, and as
-    *Unlinked by you* once none is.
+    *Unlinked by hand* once none is.
   - *Library*: the `[[library]]` the torrent was linked into.
   - *qBittorrent category*: the torrent's category in qBittorrent, as of the last Link run or
     **Check qBittorrent**.
@@ -2857,7 +2860,7 @@ was chosen on purpose. The Download job asks MAM whether such a torrent is still
   *(unlinked)* after its title, and one MAM no longer has *(removed from MAM)* after its status.
   **Edit** on each row opens the metadata editor.
 - **Bulk actions.** Tick rows, then **Clean selected**, **Refresh selected**, **Relink selected**, **Unlink
-  selected** or **Remove selected**. The last two sit apart at the right of the bar and ask for confirmation first.
+  selected** or **Remove records**. The last two sit apart at the right of the bar and ask for confirmation first.
   - *Clean* looks for another linked copy of the same book and retires the worse of the two, which can be
     the other copy (see [Better formats replace worse ones](#better-formats-replace-worse-ones)).
     Retiring removes that copy from your library: the hardlinks, copies or symlinks Fetchshelf made, its
@@ -2908,7 +2911,7 @@ was chosen on purpose. The Download job asks MAM whether such a torrent is still
   torrent on MAM and, once the book is matched there, in Audiobookshelf, and the torrent's events. Notices
   show a library mismatch, an unlinked book, a book MAM no longer has (with the date that was found; the MAM
   link stays, as MAM may say why) and, for a replaced book, a link to the torrent that replaced it. Actions: **Clean**, **Refresh**, **Refresh and relink**, **Unlink**, **Start** and **Stop** in
-  qBittorrent, **Remove from qBittorrent with data**, **Remove record**, and, for a replaced book, **Clear
+  qBittorrent, **Remove from qBittorrent with data**, **Remove record** (which asks first), and, for a replaced book, **Clear
   replaced marker**. While qBittorrent has the torrent, you can also change its category and tags there:
   choose one of your libraries' categories or `extra_categories`, untick a tag to remove it, type new ones
   separated by commas, and press **Set category and tags**. Any other category no library uses is only offered
@@ -3010,8 +3013,8 @@ any are ticked, as on the **Torrents** page.
 |---|---|---|
 | **Unknown folder** | A folder that no book's folder is, or is inside of, and that holds files: an old folder left behind, or a book Fetchshelf no longer knows. Or an empty one, with no files anywhere below it, such as an author or series folder that versions before 2026.11.9 left behind when they cleaned or moved a book. | **Delete selected**, **Ignore selected** |
 | **Unknown file** | In a series library, a file in a series folder that none of its books lists; anywhere, a file in a library's own folder or in a folder above book folders, such as an author or series folder. Not a file inside a book's own folder (see below). | **Delete selected**, **Ignore selected** |
-| **Folder missing** | A linked book whose folder is gone. | **Relink selected**, **Remove record** |
-| **Files missing** | A linked book whose folder is there, but some of its files aren't. | **Relink selected**, **Remove record** |
+| **Folder missing** | A linked book whose folder is gone. | **Relink selected**, **Remove records** |
+| **Files missing** | A linked book whose folder is there, but some of its files aren't. | **Relink selected**, **Remove records** |
 | **Collection not split** | A torrent linked as one book that **Relink** would [split into its books](#collections): in a library whose `split_collections` is on, with no choice of its own on its page, linked before splitting was on or before its file names could be read as a collection's. Found from its file list in qBittorrent, with the number of books. | **Relink selected** |
 
 - **A book's own folder is not checked for extra files**, except in a series library, where the series folder is the
@@ -3034,7 +3037,7 @@ any are ticked, as on the **Torrents** page.
   - give it a library's category on its torrent page, then Relink, when no library accepts its qBittorrent category,
     save path or tags;
   - add an author on its Edit page, then Relink, when the book has no author;
-  - **Remove record**, when qBittorrent no longer has the torrent (unless you add it to qBittorrent again);
+  - **Remove records**, when qBittorrent no longer has the torrent (unless you add it to qBittorrent again);
   - check again later, when the torrent is still downloading;
   - move its files back to where qBittorrent keeps them, or use **Set location** in qBittorrent, then **Force
     recheck** and Relink, when qBittorrent can't find the torrent's files (its state *Missing files*: moved or deleted
@@ -3043,7 +3046,7 @@ any are ticked, as on the **Torrents** page.
   come from it. A torrent whose page says not to split it (**Split into its books** unticked) isn't listed; to split
   one of those, tick the box on its page and click **Refresh and relink** there.
 - **Relink selected** relinks each ticked book as on its torrent page. A book it relinks leaves the list; one it can't
-  stays, with *What to do* brought up to date. **Remove record** makes Fetchshelf forget the book, as on its torrent
+  stays, with *What to do* brought up to date. **Remove records**, which asks first, makes Fetchshelf forget the book, as on its torrent
   page.
 - **Delete selected** and **Relink selected** run in the background, like the bulk actions on the Torrents page: the page
   comes back at once and shows their progress at the top, with **Cancel**, which stops after the folder or book it is
@@ -3057,7 +3060,7 @@ any are ticked, as on the **Torrents** page.
   folder another program keeps or a readme beside the author folders: they leave the list at once, and every later
   check leaves them out, along with everything below an ignored folder. Nothing on the disk changes, so it asks for no
   confirmation and doesn't run in the background. The job's result says how many findings were ignored. Only unknown
-  folders and files can be ignored; a book's findings are put right with **Relink selected** or **Remove record**.
+  folders and files can be ignored; a book's findings are put right with **Relink selected** or **Remove records**.
 - **Ignored**, at the end of the page and collapsed, lists what is ignored, following the library dropdown, with when
   each was ignored. A path that is gone is marked *no longer there*, but stays listed, as a library folder that is
   missing for a while, such as an unmounted share, would otherwise lose them all. **Stop ignoring selected** forgets

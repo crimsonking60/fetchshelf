@@ -173,7 +173,7 @@ public class IndexModel(
 
     /// <summary>
     /// <b>Relink selected</b>, as on the torrent page, one book after the other. A book relinked leaves the list; one that
-    /// couldn't be stays, with why noted on it, so <b>Remove record</b> or a fix by hand can follow.
+    /// couldn't be stays, with why noted on it, so <b>Remove records</b> or a fix by hand can follow.
     /// </summary>
     public IActionResult OnPostRelink(List<int> selectedIds) => Queue(BulkAction.RelinkFindings, BookFindings(selectedIds).Select(f => f.Id).ToList(), selectedIds);
 
@@ -220,7 +220,7 @@ public class IndexModel(
 
     private IActionResult BulkPanelOrPage() => Request.Headers.ContainsKey("HX-Request") ? OnGetBulkOperations() : BackToPage();
 
-    /// <summary><b>Remove record</b>: forgets the selected books, as the torrent page's Remove record does.</summary>
+    /// <summary><b>Remove records</b>: forgets the selected books, as the torrent page's Remove record does.</summary>
     public async Task<IActionResult> OnPostRemoveRecordAsync(List<int> selectedIds)
     {
         if (Refusal(selectedIds) is { } refusal)

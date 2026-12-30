@@ -461,7 +461,7 @@ public class EventsPageTests
         Assert.Contains("<p id=\"grab-total\">3 grabs, 2.5 GiB in all (1 of unknown size).</p>", ratio);
         Assert.Contains("<td class=\"col-fit nowrap event-size\">2.0 GiB</td>", ratio);
         Assert.Contains("<td class=\"col-fit nowrap event-size\">512.0 MiB</td>", ratio);
-        Assert.DoesNotContain("cost: UseWedge", Table(ratio));
+        Assert.DoesNotContain("cost: Wedge", Table(ratio));
         // The last 7 days leave out the grab of 40 days ago.
         Assert.Contains("<p id=\"grab-total\">2 grabs, 2.5 GiB in all.</p>", week);
         Assert.Contains("<option value=\"7\" selected=\"selected\">Last 7 days</option>", week);

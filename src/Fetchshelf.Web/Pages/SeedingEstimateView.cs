@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fetchshelf.Web.Pages;
 
 /// <summary>
-/// The Seeding job's estimate next to MAM's own counts, as the Account page and the Unsatisfied burndown page show it
+/// The Seeding job's estimate next to MAM's own counts, as the Account page and the Unsats burndown page show it
 /// (<c>Shared/_SeedingEstimate</c>).
 /// </summary>
 /// <param name="MamSeeding">MAM's count of unsatisfied snatches seeding; null when the account hasn't been read.</param>

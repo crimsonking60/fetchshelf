@@ -165,7 +165,7 @@
                 Media types:
                 @foreach (var type in Enum.GetValues<MediaType>())
                 {
-                    <label><input type="checkbox" name="@(prefix).MediaTypes" value="@type" checked="@Checked(grab.MediaTypes.Contains(type.ToString()))" /> @System.Text.RegularExpressions.Regex.Replace(type.ToString(), "(?<=[a-z])(?=[A-Z])", " ")</label>
+                    <label><input type="checkbox" name="@(prefix).MediaTypes" value="@type" checked="@Checked(grab.MediaTypes.Contains(type.ToString()))" /> @MediaTypeLabels.Of(type)</label>
                 }
                 <span class="muted">(none ticked: any)</span>
                 @Field("media_type", g)

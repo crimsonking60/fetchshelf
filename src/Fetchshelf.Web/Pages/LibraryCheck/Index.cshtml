@@ -131,7 +131,7 @@
     <p>
         <em>What to do</em> says, for each book, what the check found when it asked qBittorrent. <strong>Relink</strong> places
         a book's files again from qBittorrent, when it still has the torrent, a library accepts it and the book has an
-        author; what stops it is put right on the book's own pages first. <strong>Remove record</strong> makes Fetchshelf
+        author; what stops it is put right on the book's own pages first. <strong>Remove records</strong> makes Fetchshelf
         forget the book.
     </p>
     <form method="post">
@@ -171,7 +171,7 @@
                                     <text><strong>Relink</strong>: qBittorrent has the torrent and a library accepts it.</text>
                                     break;
                                 case RelinkBlocker.NotInQBittorrent:
-                                    <text>qBittorrent no longer has the torrent, so Relink has nothing to link from. <strong>Remove record</strong>, unless you add the torrent to qBittorrent again.</text>
+                                    <text>qBittorrent no longer has the torrent, so Relink has nothing to link from. <strong>Remove records</strong>, unless you add the torrent to qBittorrent again.</text>
                                     break;
                                 case RelinkBlocker.NotFinished:
                                     <text>The torrent is still downloading in qBittorrent. Check again once it has finished.</text>
@@ -205,7 +205,8 @@
         <div class="bulk-bar" data-bulk-bar>
             <span class="bulk-count" data-bulk-count>Nothing selected</span>
             <button type="submit" asp-page-handler="Relink" disabled="@Model.Running">Relink selected</button>
-            <button type="submit" asp-page-handler="RemoveRecord" class="danger" disabled="@Model.Running">Remove record</button>
+            <button type="submit" asp-page-handler="RemoveRecord" class="danger" disabled="@Model.Running" data-confirm-noun="book"
+                data-confirm="Remove the records of {n} from Fetchshelf?" data-confirm-label="Remove">Remove records</button>
         </div>
     </form>
 }

@@ -16,8 +16,8 @@
     {
         <p><span class="label">Edition</span><span class="value">@edition.Label</span></p>
     }
-    <p><span class="label">Media type</span><span class="value">@metadata.MediaType</span></p>
-    <p><span class="label">Language</span><span class="value">@metadata.Language</span></p>
+    <p><span class="label">Media type</span><span class="value">@MediaTypeLabels.Of(metadata.MediaType)</span></p>
+    <p><span class="label">Language</span><span class="value">@LanguageNameResolver.DisplayName(metadata.Language)</span></p>
     @if (Model.GenresOn)
     {
         <p><span class="label">Main category</span><span class="value">@(metadata.FictionCategory is { } main ? GenreLabels.FictionLabel(main) : "-")</span></p>
@@ -32,8 +32,8 @@
     <p><span class="label">Files</span><span class="value">@metadata.FileCount@(metadata.FileTypes.Count > 0 ? $": {string.Join(", ", metadata.FileTypes)}" : ""), @Fetchshelf.Core.AutoDownloader.DownloadBudget.FormatBytes(metadata.TotalSizeBytes)</span></p>
     <p><span class="label">Uploaded</span><span class="value"><local-time value="metadata.UploadTime" /></span></p>
     <p><span class="label">VIP</span><span class="value">@Model.Vip</span></p>
-    <p><span class="label">Cost</span><span class="value">@selection.CostDecision@(Model.StartedWithWedge ? ", started with a freeleech wedge" : "")</span></p>
-    <p><span class="label">Selected by</span><span class="value">@(selection.GrabberLabel ?? "-"), <local-time value="selection.CreatedAt" /></span></p>
+    <p><span class="label">Cost</span><span class="value">@CostLabels.Of(selection.CostDecision)@(Model.StartedWithWedge ? ", started with a freeleech wedge" : "")</span></p>
+    <p><span class="label">Grabbed by</span><span class="value">@(selection.GrabberLabel ?? "-"), <local-time value="selection.CreatedAt" /></span></p>
     <p><span class="label">Started</span><span class="value">@if (selection.StartedAt is { } startedAt) { <local-time value="startedAt" /> } else { <text>Not yet</text> }</span></p>
     <p><span class="label">Category</span><span class="value">@(string.IsNullOrEmpty(selection.Category) ? "-" : selection.Category)</span></p>
     <p><span class="label">Tags</span><span class="value">@(selection.Tags.Count == 0 ? "-" : string.Join(", ", selection.Tags))</span></p>

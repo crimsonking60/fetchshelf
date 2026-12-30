@@ -61,7 +61,7 @@ else
             <tr>
                 @if (anyTickable)
                 {
-                    <th><input type="checkbox" aria-label="Tick all" onclick="document.querySelectorAll('.find-select').forEach(c => c.checked = this.checked)" /></th>
+                    <th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('.find-select').forEach(c => c.checked = this.checked)" /></th>
                 }
                 @* A series' book number first, so the books read in their order down the left. *@
                 @if (Model.ShowsBook)
@@ -95,7 +95,7 @@ else
                         <td class="find-tick">
                             @if (waiting || dismissed)
                             {
-                                <input class="find-select" type="checkbox" form="bulk-finds" name="selectedIds" value="@find.Id" aria-label="Tick @find.Title" />
+                                <input class="find-select" type="checkbox" form="bulk-finds" name="selectedIds" value="@find.Id" aria-label="Select @find.Title" />
                             }
                         </td>
                     }
@@ -126,6 +126,10 @@ else
                         {
                             <partial name="_SearchResultStatusPartial" model="badge" />
                         }
+                        else if (IndexModel.StatusTitle(find.Status) is { } statusTitle)
+                        {
+                            <span title="@statusTitle">@IndexModel.StatusLabel(find.Status)</span>
+                        }
                         else
                         {
                             @IndexModel.StatusLabel(find.Status)
@@ -139,14 +143,14 @@ else
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="findId" value="@find.Id" />
                                 <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-                                <button type="submit">Download</button>
+                                <button type="submit">@DownloadLabels.Plain(Settings)</button>
                             </form>
                             <form method="post" asp-page="/Following/Index" asp-page-handler="Download" class="inline" in-place="true">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="findId" value="@find.Id" />
                                 <input type="hidden" name="wedge" value="true" />
                                 <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-                                <button type="submit">Wedge&nbsp;download</button>
+                                <button type="submit">@DownloadLabels.Wedge(Settings)</button>
                             </form>
                             <form method="post" asp-page="/Following/Index" asp-page-handler="Dismiss" class="inline" in-place="true">
                                 @Html.AntiForgeryToken()
@@ -182,8 +186,8 @@ else
                 <span class="bulk-count" data-bulk-count>Nothing selected</span>
                 @if (anyWaiting)
                 {
-                    <button type="submit" name="bulkAction" value="download">Download</button>
-                    <button type="submit" name="bulkAction" value="wedge" data-confirm="Spend one freeleech wedge per book on the {n}?" data-confirm-noun="book" data-confirm-label="Spend wedges">Wedge&nbsp;download</button>
+                    <button type="submit" name="bulkAction" value="download">@DownloadLabels.Plain(Settings)</button>
+                    <button type="submit" name="bulkAction" value="wedge" data-confirm="Spend one freeleech wedge per book on the {n}?" data-confirm-noun="book" data-confirm-label="Spend wedges">@DownloadLabels.Wedge(Settings)</button>
                     <button type="submit" name="bulkAction" value="dismiss">Dismiss</button>
                 }
                 @if (anyDismissed)

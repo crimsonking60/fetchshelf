@@ -44,18 +44,4 @@ public sealed record BookCardViewModel(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(extension => extension.ToUpperInvariant())
             .ToList();
-
-    /// <summary>A media type as the page names it.</summary>
-    public static string MediaTypeLabel(MediaType mediaType) => mediaType switch
-    {
-        MediaType.Audiobook => "Audiobook",
-        MediaType.Ebook => "Ebook",
-        MediaType.Musicology => "Musicology",
-        MediaType.Radio => "Radio",
-        MediaType.Manga => "Manga",
-        MediaType.ComicBook => "Comic book",
-        MediaType.PeriodicalEbook => "Periodical (ebook)",
-        MediaType.PeriodicalAudiobook => "Periodical (audiobook)",
-        _ => mediaType.ToString(),
-    };
 }

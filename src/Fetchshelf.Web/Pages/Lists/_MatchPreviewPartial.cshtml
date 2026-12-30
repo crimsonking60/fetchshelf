@@ -13,7 +13,7 @@
         <p><span class="label">Authors</span><span class="value">@(metadata.Authors.Count == 0 ? "-" : string.Join(", ", metadata.Authors))</span></p>
         <p><span class="label">Narrators</span><span class="value">@(metadata.Narrators.Count == 0 ? "-" : string.Join(", ", metadata.Narrators))</span></p>
         <p><span class="label">Series</span><span class="value">@(metadata.Series.Count == 0 ? "-" : string.Join(", ", metadata.Series.Select(s => Fetchshelf.Core.Organizer.LibraryMetadataJsonBuilder.FormatSequence(s) is { } number ? $"{s.Name} #{number}" : s.Name)))</span></p>
-        <p><span class="label">Format</span><span class="value">@metadata.MediaType, for the book's @format</span></p>
+        <p><span class="label">Format</span><span class="value">@MediaTypeLabels.Of(metadata.MediaType), for the book's @format</span></p>
         <p><span class="label">Files</span><span class="value">@record.FileCount: @record.FileTypesRaw, @record.SizeRaw</span></p>
         <p><span class="label">Cost</span><span class="value">@(record.IsVip ? "VIP" : record.IsPersonalFreeleech ? "Personal freeleech" : record.IsFree ? "Freeleech" : "Not free")</span></p>
         <p><span class="label">On MAM</span><span class="value"><a href="@Model.MamLink" target="_blank" rel="noreferrer">Torrent @Model.MamId</a></span></p>

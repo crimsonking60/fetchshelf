@@ -1,5 +1,6 @@
 @page "{id}"
 @model Fetchshelf.Web.Pages.Torrents.DetailModel
+@using Fetchshelf.Core.Metadata
 @using Fetchshelf.Core.Organizer
 @{
     ViewData["Title"] = "Torrent detail";
@@ -93,8 +94,8 @@
                 }
                 (<a asp-page="/Jobs/History" asp-route-job="@Fetchshelf.Data.Configuration.JobNames.Upgrade">coming up</a>)</span></p>
         }
-        <p><span class="label">Language</span><span class="value">@torrent.Metadata.Language</span></p>
-        <p><span class="label">Media type</span><span class="value">@torrent.Metadata.MediaType</span></p>
+        <p><span class="label">Language</span><span class="value">@LanguageNameResolver.DisplayName(torrent.Metadata.Language)</span></p>
+        <p><span class="label">Media type</span><span class="value">@MediaTypeLabels.Of(torrent.Metadata.MediaType)</span></p>
         @if (torrent.Metadata.FileCount > 0 || torrent.Metadata.FileTypes.Count > 0)
         {
             @* MAM's own details, so they show also for a torrent qBittorrent no longer has. *@
@@ -342,9 +343,9 @@
         </form>
         @if (torrent.UnlinkedAt is null && Model.Books.Count == 0)
         {
-            <form method="post" asp-page-handler="Unlink" asp-route-id="@torrent.Id" data-confirm="@(Model.RemovalWarning + "Remove this book from your library? qBittorrent keeps the torrent and its data, and Fetchshelf stops linking it until you relink it.")" data-confirm-label="Remove">
+            <form method="post" asp-page-handler="Unlink" asp-route-id="@torrent.Id" data-confirm="@(Model.RemovalWarning + "Remove this book from your library? qBittorrent keeps the torrent and its data, and Fetchshelf stops linking it until you relink it.")" data-confirm-label="Unlink">
                 @Html.AntiForgeryToken()
-                <button type="submit">Unlink</button>
+                <button type="submit" class="danger">Unlink</button>
                 <div class="action-note">Takes the book out of the library. qBittorrent keeps seeding it, and the record stays, so it isn't downloaded again. Asks first.</div>
             </form>
         }
@@ -374,10 +375,10 @@
                 <div class="action-note">Forgets that a better copy replaced this one, so the next Link run links it again. While the better copy is linked, the next Clean retires it again.</div>
             </form>
         }
-        <form method="post" asp-page-handler="RemoveRecord" asp-route-id="@torrent.Id">
+        <form method="post" asp-page-handler="RemoveRecord" asp-route-id="@torrent.Id" data-confirm="@Model.RemoveRecordQuestion" data-confirm-label="Remove">
             @Html.AntiForgeryToken()
             <button type="submit" class="danger">Remove record</button>
-            <div class="action-note">Makes Fetchshelf forget this torrent, and a collection's books with it. Files are left as they are; the next Link run takes the torrent up again while qBittorrent has it and a library accepts it.</div>
+            <div class="action-note">Makes Fetchshelf forget this torrent, and a collection's books with it. Files are left as they are; the next Link run takes the torrent up again while qBittorrent has it and a library accepts it. Asks first.</div>
         </form>
     </div>
     <p><a asp-page="/Torrents/Edit" asp-route-id="@torrent.Id">Edit metadata</a></p>

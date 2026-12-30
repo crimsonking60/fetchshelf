@@ -687,7 +687,7 @@ public partial class IndexPageTests
         var html = await (await client.GetAsync("/search?handler=Results&Q=kings")).Content.ReadAsStringAsync();
 
         var narrators = Regex.Match(html, @"<div class=""sub unclamped result-narrators"">.*?</div>", RegexOptions.Singleline).Value;
-        Assert.Contains("Narrated by", narrators);
+        Assert.Contains("Narrators:", narrators);
         // In MAM's order, by id.
         Assert.True(narrators.IndexOf("Michael Kramer", StringComparison.Ordinal) < narrators.IndexOf("Kate Reading", StringComparison.Ordinal));
         Assert.Matches("class=\"more-like\" href=\"[^\"]*Kate(%20|\\+)Reading", narrators);

@@ -307,7 +307,7 @@ public class IndexModel(
 
     /// <summary>
     /// A find's own label, for one not on its way into the library. A new find has none, as a Search result with nothing
-    /// done to it has none: its Download and Dismiss buttons say what can be done. An owned find says "Already owned":
+    /// done to it has none: its Download and Dismiss buttons say what can be done. An owned find says "In the library":
     /// the book is had, by this torrent or another copy of it, or in Audiobookshelf, not necessarily this torrent.
     /// </summary>
     public static string StatusLabel(FollowFindStatus status) => status switch
@@ -315,9 +315,13 @@ public class IndexModel(
         FollowFindStatus.New => string.Empty,
         FollowFindStatus.Selected => "Selected",
         FollowFindStatus.Wanted => "Not free",
-        FollowFindStatus.Owned => "Already owned",
+        FollowFindStatus.Owned => "In the library",
         _ => "Dismissed",
     };
+
+    /// <summary>What a find's label leaves unsaid, as its tooltip; null for a label that says it all.</summary>
+    public static string? StatusTitle(FollowFindStatus status) =>
+        status == FollowFindStatus.Owned ? "The book is had: by this torrent or another copy, or in Audiobookshelf" : null;
 
     private static string Describe(FollowEntity follow) =>
         $"{(follow.Kind == FollowKind.Series ? "the series" : "the author")} {follow.DisplayName}";

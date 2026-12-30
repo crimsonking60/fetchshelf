@@ -29,13 +29,13 @@
     @if (Model.CanFollow)
     {
         <td class="col-fit series-actions">
-            @* Each button sets one mode; the one in use is left out, and "Stop" undoes any. *@
+            @* Each button sets one mode; the one in use is left out, and Stop following (or ignoring) undoes any. *@
             @foreach (var (value, label, title) in new[]
             {
-                ("Watch", "Follow", "List its missing and future books on the Following page"),
-                ("Download", "Auto", "Download its missing and future books automatically"),
+                ("Watch", mode == FollowMode.Download ? "Change to Followed" : "Follow", "List its missing and future books on the Following page"),
+                ("Download", mode == FollowMode.Watch ? "Change to Auto" : "Auto", "Download its missing and future books automatically"),
                 ("Ignore", "Ignore", "Leave it out of the series with missing books"),
-                ("Stop", "Stop", "Stop following or ignoring it"),
+                ("Stop", mode == FollowMode.Ignore ? "Stop ignoring" : "Stop following", mode == FollowMode.Ignore ? "List it among the series again" : "No longer search for its books"),
             }.Where(b => b.Item1 != mode?.ToString() && (b.Item1 != "Stop" || mode is not null)))
             {
                 <form method="post" asp-page="/Series/Index" asp-page-handler="Mode" class="inline"

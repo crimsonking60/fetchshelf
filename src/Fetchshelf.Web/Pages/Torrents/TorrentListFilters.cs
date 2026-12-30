@@ -28,7 +28,7 @@ public static class TorrentListFilters
         ("not-linked", "Not linked"),
         ("waiting", "Waiting to be linked"),
         ("replaced", "Replaced"),
-        ("unlinked", "Unlinked by you"),
+        ("unlinked", "Unlinked by hand"),
         ("metadata-only", "Metadata only"),
     ];
 

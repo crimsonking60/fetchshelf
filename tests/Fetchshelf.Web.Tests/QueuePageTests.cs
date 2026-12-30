@@ -678,7 +678,7 @@ public partial class QueuePageTests
 
         Assert.Contains(">Lantern</a>", html);
         Assert.DoesNotContain(">Dusk</a>", html);
-        Assert.Contains("<option value=\"UseWedge\" selected=\"selected\">UseWedge</option>", Filters(html));
+        Assert.Contains("<option value=\"UseWedge\" selected=\"selected\">Wedge</option>", Filters(html));
         Assert.Contains("<a id=\"clear-filters\" href=\"/Queue?Sort=Title\">Clear filters</a>", Filters(html));
     }
 

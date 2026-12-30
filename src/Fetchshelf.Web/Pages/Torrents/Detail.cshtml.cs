@@ -307,6 +307,13 @@ public class DetailModel(
     private bool IsRequestAborted(Exception exception) =>
         exception is OperationCanceledException && HttpContext.RequestAborted.IsCancellationRequested;
 
+    /// <summary>What <b>Remove record</b> asks first; a collection's books go with it.</summary>
+    public string RemoveRecordQuestion =>
+        "Remove this torrent's record"
+        + (Books.Count switch { 0 => "", 1 => " and the record of its book", var count => $" and the records of its {count} books" })
+        + " from Fetchshelf? Files are left as they are."
+        + (Torrent is { UnlinkedAt: null } && Books.Count == 0 ? " Use Unlink instead to keep the record." : "");
+
     public async Task<IActionResult> OnPostRemoveRecordAsync(string id)
     {
         // A collection's books go with it: they are derived from it.

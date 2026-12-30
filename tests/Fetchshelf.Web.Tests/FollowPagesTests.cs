@@ -124,7 +124,7 @@ public partial class FollowPagesTests
 
         var html = WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync(FollowPage(fixture)));
 
-        Assert.Matches("<td class=\"find-format\">Comic Book / Graphic Novel\\s*</td>", html);
+        Assert.Matches("<td class=\"find-format\">Comic book\\s*</td>", html);
         Assert.Matches("<td class=\"find-format\">Ebook\\s*</td>", html);
     }
 
@@ -482,11 +482,29 @@ public partial class FollowPagesTests
 
         Assert.StartsWith("<tr id=\"series-", row.Trim());
         Assert.Contains(">Auto</span>", row);
-        Assert.Contains(">Follow</button>", row);
-        Assert.DoesNotContain(">Auto</button>", row); // the mode in use has no button
+        // The buttons read as on the Following page once it is followed; the mode in use has none.
+        Assert.Contains(">Change to Followed</button>", row);
+        Assert.Contains(">Stop following</button>", row);
+        Assert.DoesNotContain(">Change to Auto</button>", row);
         Assert.Equal(FollowMode.Download, FollowOf(fixture, FollowKind.Series, "expanse")!.Mode);
         Assert.Contains("The Expanse", await client.GetStringAsync("/Series?Show=followed"));
         Assert.Contains(">Following</a>", await client.GetStringAsync("/Series"));
+    }
+
+    [Theory]
+    [InlineData("", "Download", "Wedge\u00a0download")]
+    [InlineData("download_after_selection = false\n", "Select", "Wedge\u00a0select")]
+    public async Task Finds_ButtonsReadAsOnTheSearchPage(string setting, string plain, string wedge)
+    {
+        using var fixture = new FetchshelfWebAppFixture(configToml: setting + ConfigWithFollow);
+        await SeedFindAsync(fixture);
+        using var client = fixture.CreateClient();
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync(FollowPage(fixture)));
+
+        // On the row and in the bulk bar.
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, $">{plain}</button>").Count);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, $">{wedge}</button>").Count);
     }
 
     [Fact]
@@ -522,6 +540,7 @@ public partial class FollowPagesTests
         Assert.Contains("The Expanse", await client.GetStringAsync("/Series?Show=all"));
 
         // An ignored series is reached through Ignored (or All series), where its buttons are.
+        Assert.Contains(">Stop ignoring</button>", await client.GetStringAsync("/Series?Show=ignored"));
         await PostAsync(client, "/Series?Show=ignored", "/Series?handler=Mode", new() { ["key"] = "expanse", ["name"] = "The Expanse", ["mode"] = "Stop" }, htmx: true);
 
         Assert.Null(FollowOf(fixture, FollowKind.Series, "expanse"));
@@ -574,6 +593,7 @@ public partial class FollowPagesTests
         Assert.Contains(">Auto</button>", page);
         Assert.Contains(">Auto or followed</option>", page);
         Assert.Contains(">Followed</span>", row);
+        Assert.Contains(">Change to Auto</button>", row);
         Assert.Equal(FollowMode.Watch, FollowOf(fixture, FollowKind.Series, "expanse")!.Mode);
     }
 
@@ -837,7 +857,7 @@ public partial class FollowPagesTests
     [Fact]
     public async Task FollowPage_AFindOfABookAlreadyHad_SaysAlreadyOwned_WhileItsCountIsInTheLibrary()
     {
-        // Owned means the book is had, by another copy too: not necessarily this torrent, so not "In the library".
+        // The row says what the filter and the count say; that it may be another copy than this torrent is in the tooltip.
         using var fixture = new FetchshelfWebAppFixture(configToml: ConfigWithFollow);
         await SeedFindAsync(fixture);
         AddFind(fixture, 2, "Oathbringer", FollowFindStatus.Owned);
@@ -846,7 +866,7 @@ public partial class FollowPagesTests
         var html = WebUtility.HtmlDecode(await client.GetStringAsync(FollowPage(fixture) + "?Show=InLibrary"));
 
         var row = html[html.IndexOf(">Oathbringer</a>", StringComparison.Ordinal)..];
-        Assert.Contains("Already owned", row[..row.IndexOf("</tr>", StringComparison.Ordinal)]);
+        Assert.Matches("title=\"The book is had: by this torrent or another copy, or in Audiobookshelf\">In the library</span>", row[..row.IndexOf("</tr>", StringComparison.Ordinal)]);
         Assert.Contains(">In the library: 1</a>", html);
     }
 
