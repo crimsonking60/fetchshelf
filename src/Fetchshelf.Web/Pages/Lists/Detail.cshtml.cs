@@ -564,6 +564,9 @@ public class DetailModel(
         return values;
     }
 
+    public ClearFiltersViewModel ClearFilters =>
+        new("/Lists/Detail", ClearFiltersViewModel.Without(RouteValues(), nameof(Show), nameof(Removed)), !string.IsNullOrEmpty(Show) || Removed);
+
     private static bool Missing(bool allowed, string? status, ListItemEntity item) =>
         allowed && item.MarkedDoneAt is null && !ListItemSideStatus.IsResolved(status);
 

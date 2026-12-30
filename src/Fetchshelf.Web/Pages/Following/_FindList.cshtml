@@ -5,6 +5,7 @@
 @{
     var query = Model.Query;
     var sortRoute = Model.RouteValuesFor(query);
+    var clearFilters = new ClearFiltersViewModel(Model.Page, Model.RouteValuesFor(query.WithoutFilters()), query.HasFilters);
     var anyWaiting = Model.Rows.Any(r => FindListViewModel.IsWaiting(r.Find));
     var anyDismissed = Model.Rows.Any(r => r.Find.Status == Fetchshelf.Data.Entities.FollowFindStatus.Dismissed);
     var anyTickable = anyWaiting || anyDismissed;
@@ -44,15 +45,12 @@
     <input type="hidden" name="Sort" value="@query.Sort" />
     <input type="hidden" name="Dir" value="@query.Dir" />
     <input type="hidden" name="PageSize" value="@query.PageSize" />
-    @if (query.HasFilters)
-    {
-        <a id="clear-filters" asp-page="@Model.Page" asp-all-route-data="Model.RouteValuesFor(query.WithoutFilters())">Clear filters</a>
-    }
+    <partial name="_ClearFilters" model="clearFilters" />
 </form>
 
 @if (Model.Rows.Count == 0)
 {
-    <p id="no-finds-message" class="empty">@(query.HasFilters ? "No finds match." : "Nothing to look at.")</p>
+    <p id="no-finds-message" class="empty">@(clearFilters.Narrowed ? "No finds match the filters." : "Nothing to look at.") <partial name="_ClearFilters" model="clearFilters.ForMessage()" /></p>
 }
 else
 {

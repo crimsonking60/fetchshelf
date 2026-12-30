@@ -108,7 +108,7 @@ public sealed class LibraryCheckPageTests : IDisposable
 
         var options = Regex.Matches(html[html.IndexOf("id=\"library-filter\"", StringComparison.Ordinal)..], @"<option value=""([^""]*)""[^>]*>([^<]+)</option>")
             .Take(3).Select(m => (m.Groups[1].Value, m.Groups[2].Value)).ToList();
-        Assert.Equal([("", "All libraries"), ("Audiobooks", "Audiobooks"), (EbookDir, EbookDir)], options);
+        Assert.Equal([("", "Any library"), ("Audiobooks", "Audiobooks"), (EbookDir, EbookDir)], options);
         Assert.Contains("/lib/Author/Old audio", html);
         Assert.Contains("/lib/Author/Old ebook", html);
     }
@@ -124,6 +124,7 @@ public sealed class LibraryCheckPageTests : IDisposable
         Assert.Contains("/lib/Author/Old audio", html);
         Assert.DoesNotContain("/lib/Author/Old ebook", html);
         Assert.Contains("<option value=\"Audiobooks\" selected=\"selected\">", html);
+        Assert.Contains("<a id=\"clear-filters\" href=\"/LibraryCheck\">Clear filters</a>", html);
     }
 
     [Fact]

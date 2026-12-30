@@ -36,6 +36,9 @@ public class IndexModel(
     [BindProperty(SupportsGet = true)]
     public string? Library { get; set; }
 
+    /// <summary>The library is the page's only choice, so nothing is kept.</summary>
+    public ClearFiltersViewModel ClearFilters => new("/LibraryCheck/Index", new Dictionary<string, string>(), !string.IsNullOrEmpty(Library));
+
     /// <summary>The libraries to choose from, named as their findings are: by name, else by folder.</summary>
     public IReadOnlyList<string> LibraryNames => libraries.Select(l => l.Name ?? l.LibraryDir).Distinct().ToList();
 

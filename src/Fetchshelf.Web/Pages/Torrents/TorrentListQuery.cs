@@ -68,6 +68,8 @@ public sealed record TorrentListQuery(
             Split = null,
         };
 
+    public ClearFiltersViewModel ClearFilters => new("/Torrents/Index", WithoutFilters().ToRouteValues(), HasFilters, !string.IsNullOrWhiteSpace(Q));
+
     /// <summary>The sort as a state, for the column headings.</summary>
     public SortState SortState => SortState.From(Sort, Dir);
 }

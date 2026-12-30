@@ -287,7 +287,8 @@ public partial class FollowPagesTests
         Assert.Contains("<a id=\"clear-filters\" href=\"/Following?Q=exp&Sort=Name&Dir=asc&PageSize=25\">", series);
         Assert.Contains(">James S. A. Corey</a>", waiting);
         Assert.DoesNotContain(">The Expanse</a>", waiting);
-        Assert.Contains("id=\"no-matches-message\"", none);
+        Assert.Contains("No series or authors match the filters.", none);
+        Assert.Contains("id=\"empty-clear-filters\"", none);
     }
 
     [Fact]

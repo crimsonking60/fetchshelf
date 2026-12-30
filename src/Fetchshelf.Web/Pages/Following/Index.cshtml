@@ -86,15 +86,12 @@ else
         <input type="hidden" name="Sort" value="@Model.Sort" />
         <input type="hidden" name="Dir" value="@Model.Dir" />
         <input type="hidden" name="PageSize" value="@Model.PageSize" />
-        @if (query.HasFilters)
-        {
-            <a id="clear-filters" asp-page="/Following/Index" asp-all-route-data="query.WithoutFilters().ToRouteValues()">Clear filters</a>
-        }
+        <partial name="_ClearFilters" model="query.ClearFilters" />
     </form>
 
     @if (Model.Follows.Count == 0)
     {
-        <p id="no-matches-message" class="empty">No series or author matches.</p>
+        <p id="no-matches-message" class="empty">No series or authors match the filters. <partial name="_ClearFilters" model="query.ClearFilters.ForMessage()" /></p>
     }
     else
     {

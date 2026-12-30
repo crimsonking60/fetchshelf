@@ -64,11 +64,13 @@
 
 @if (Model.Summary is not null)
 {
-    @* Filters apply at once; the sort and page size go along. *@
+    @* Filters apply at once, the button is for the search text; the sort and page size go along. *@
     <form method="get" class="toolbar" id="queue-filters">
         <input type="hidden" name="Sort" value="@Model.Sort" />
         <input type="hidden" name="Dir" value="@Model.Dir" />
         <input type="hidden" name="PageSize" value="@Model.PageSize" />
+        <input type="text" name="Q" value="@Model.Q" placeholder="Search title or author" aria-label="Search" />
+        <button type="submit" class="primary">Search</button>
         <select name="Source" aria-label="Grabbed by" onchange="this.form.requestSubmit()">
             <option value="">Grabbed by any job</option>
             @foreach (var (name, label) in Model.SourceOptions)
@@ -90,10 +92,7 @@
                 <option value="@cost" selected="@(cost == Model.Cost)">@CostLabels.Of(cost)</option>
             }
         </select>
-        @if (Model.IsFiltered)
-        {
-            <a id="clear-filters" asp-page="/Queue/Index" asp-all-route-data="Model.ClearedRouteValues()">Clear filters</a>
-        }
+        <partial name="_ClearFilters" model="Model.ClearFilters" />
     </form>
 }
 
@@ -102,7 +101,7 @@
 {
     if (Model.IsFiltered && Model.Summary is not null)
     {
-        <p id="no-selections-message" class="empty">No torrents in the queue match the filters.</p>
+        <p id="no-selections-message" class="empty">No torrents in the queue match the filters. <partial name="_ClearFilters" model="Model.ClearFilters.ForMessage()" /></p>
     }
     else
     {

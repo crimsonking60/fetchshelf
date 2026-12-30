@@ -60,6 +60,9 @@ public class IndexModel(FetchshelfDbContext dbContext, LibraryQueries libraryQue
             .Where(pair => pair.Value.Length > 0)
             .ToDictionary(pair => pair.Key, pair => pair.Value);
 
+    public ClearFiltersViewModel ClearFilters =>
+        new("/Series/Index", ClearFiltersViewModel.Without(RouteValues, nameof(Show)), !string.IsNullOrEmpty(Show), !string.IsNullOrWhiteSpace(Q));
+
     public PagerViewModel Pager => new("/Series/Index", RouteValues, PageNumber, TotalPages, Rows.Count, TotalCount, PageSize, "series-pager", "Series pages");
 
     public async Task OnGetAsync()

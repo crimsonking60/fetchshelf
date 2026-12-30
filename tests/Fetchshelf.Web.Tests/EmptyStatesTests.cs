@@ -24,7 +24,7 @@ public class EmptyStatesTests
 
         var html = await client.GetStringAsync("/torrents?Q=nothing-like-this");
 
-        Assert.Contains("Nothing matches these filters.", html);
+        Assert.Contains("No torrents match the filters.", html);
         Assert.Contains("id=\"empty-clear-filters\"", html);
     }
 

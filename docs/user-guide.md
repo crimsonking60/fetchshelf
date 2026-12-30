@@ -887,7 +887,7 @@ Below them, where books are shown, a line of choices that apply as soon as one i
   author, a narrator or a series; **List order** for a list), then **Recent**, **Title**, and **Published, oldest
   first** and **Published, newest first**, by the year each book was [first published](#first-published-years).
   Books without a year come last, the newest added first among them.
-- **Main category**, with [`genres = true`](#sorting-books-by-genre): only fiction, nonfiction or neither.
+- **Fiction**, with [`genres = true`](#sorting-books-by-genre): only fiction, nonfiction or neither.
 - **Media type**: Audiobook, Ebook, Comic book (MAM's Comic Book / Graphic Novel), Manga, Periodical (ebook) and so on. A
   book is of its torrent's media type, so an audiobook with a companion PDF is an audiobook.
 - **Language**, A-Z by name, only when the books shown are in more than one language (or one is chosen).
@@ -895,8 +895,9 @@ Below them, where books are shown, a line of choices that apply as soon as one i
 - **Read or not**, with [`read_status = true`](#marking-books-as-read): only the books marked as read, or only the
   others.
 
-**Main category**, **Media type**, **Language** and **Genre** each offer only what the books shown have, given the other choices and the filter box below, so no choice
-finds nothing; the one in use stays offered.
+**Fiction**, **Media type**, **Language** and **Genre** each offer only what the books shown have, given the other choices and the filter box below, so no choice
+finds nothing; the one in use stays offered. **Clear filters**, beside them while one is in use, removes them and keeps
+the filter text, the sort and the author, series, list or shelf shown.
 
 The box below filters as soon as typing pauses. Where books are shown it keeps those with every word typed in their
 title or authors, so *tolkien hobbit* finds The Hobbit; on **Authors**, **Narrators**, **Series**, **Lists** and
@@ -2619,7 +2620,11 @@ page. On a phone the second bar scrolls sideways.
 
 Each page starts with a short explanation, shown in full on the first visit and folded to one line after that. At
 the bottom of every page are the Fetchshelf version and the keyboard shortcuts: <kbd>/</kbd> goes to the search box
-of Search, Torrents, Books and Series, and <kbd>g</kbd> then a letter to a page (<kbd>?</kbd> shows the list).
+of Search, Torrents, Books, Series, Following, Queue and Duplicates, and <kbd>g</kbd> then a letter to a page (<kbd>?</kbd> shows the list).
+
+The lists' filters work alike: a dropdown applies as soon as something is chosen, and **Clear filters** is shown beside
+them while one is in use. It keeps the search text, the sort and the page size. A list left empty by its filters says so,
+with the same link, or **Clear the search** when only a search is in use.
 
 | Page | What it is for |
 |---|---|
@@ -2769,7 +2774,9 @@ at the top, as someone is waiting for it; one a job picks goes in at the bottom.
   lets it go again. A paused row is dimmed and says when it was paused. A paused torrent still counts for its
   block's `max_active_downloads`, so pausing a list's torrents doesn't make room for more of them; **Remove selected**
   gives a book back to its list. Picking a paused torrent again by hand says it is already in the queue, paused.
-- **Every row the filters match:** with a filter set, or more rows than one page shows, the bar under the list offers
+- **Finding rows:** the box above the list searches titles and authors: every word must be in them, and case and accents
+  don't matter. It combines with the filters beside it.
+- **Every row the filters match:** with a filter or a search set, or more rows than one page shows, the bar under the list offers
   **All … matching the filters**. Ticked, **Move to top**, **Move to bottom**, **Pause**, **Resume** and **Remove selected** take every
   matching row, on every page: to pause everything a list picked, choose it under **Grabbed by**, tick a row, tick
   **All … matching the filters**, and press **Pause**. **Remove selected** then asks with the number it will remove.
@@ -2945,7 +2952,7 @@ Follow, Upgrade or the Search page), by what a grab cost (*Ratio*, *Wedge*, *VIP
 24 hours, 7, 30 or 90 days), or by the library that linked it. With the type set to *Updated*, a
 further dropdown filters by the field an update changed. With the type set to *Grabbed*, or a cost chosen, each grab
 shows its size and a line above the list says how many grabs there are and what they took in all, on every page:
-*Ratio* with *Last 30 days* says how much of the ratio the last month's downloads cost, and the job that grabbed them. A choice applies straight away; **Clear filters** shows the whole list again. Pages hold 25 events; choose 50, 100, 500 or *All* under *Per page* below the list. Your
+*Ratio* with *Last 30 days* says how much of the ratio the last month's downloads cost, and the job that grabbed them. A choice applies straight away; **Clear filters** shows the whole list again, sorted as it was. Pages hold 25 events; choose 50, 100, 500 or *All* under *Per page* below the list. Your
 browser remembers the choice for this list. Use the page numbers, **Prev** and **Next** to move between
 pages.
 
@@ -3005,7 +3012,7 @@ walks. Its findings are kept until the next check or a restart, and are on the *
 check runs, the page shows the previous check's findings with their buttons turned off, as the new findings replace
 them when it ends; the page reloads itself then. A check that ends within two seconds, as on a small library, comes
 back with its findings straight away. With more than one library, a dropdown above the findings shows
-**All libraries** or one library's findings only, by its `name`, or by its `library_dir` when it has none.
+**Any library** or one library's findings only, by its `name`, or by its `library_dir` when it has none.
 
 ![The Library check page with one folder no book points at](images/library-check.png)
 
@@ -3080,7 +3087,9 @@ Torrents that an autograb or manual download skipped because you already have, o
 selected, the same book in an equal or better format. A selection that was dropped for a better copy is
 listed here too. A title opens the skipped torrent's details as MAM has them, with **Open on MAM**, and each entry shows what it duplicates: the torrent's
 page when Fetchshelf has it, otherwise the queued selection or the torrent on MAM. Tick the entries you no
-longer need and use **Remove selected**, which asks for confirmation first.
+longer need and use **Remove selected**, which asks for confirmation first. The newest are first; click the **Title** or
+**Skipped** heading to sort by it, and search for a title or an author with the box above the list. Pages hold 25 entries;
+choose another number under *Per page* below the list, which the browser remembers.
 
 ### Lists
 

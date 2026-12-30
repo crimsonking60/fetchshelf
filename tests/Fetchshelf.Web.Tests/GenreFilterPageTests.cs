@@ -171,10 +171,10 @@ public sealed class GenreFilterPageTests : IDisposable
         Assert.Equal(
             ["Sort", "Fiction", "MediaType", "Genre"],
             System.Text.RegularExpressions.Regex.Matches(filters, "<select name=\"(\\w+)\"").Select(m => m.Groups[1].Value));
-        Assert.Contains("<option value=\"\">All media types</option>", filters);
+        Assert.Contains("<option value=\"\">Any media type</option>", filters);
         Assert.Contains("<option value=\"\">Fiction or not</option>", filters);
-        Assert.Contains("<option value=\"\">All genres</option>", filters);
-        Assert.Contains("aria-label=\"Main category\"", filters);
+        Assert.Contains("<option value=\"\">Any genre</option>", filters);
+        Assert.Contains("aria-label=\"Fiction\"", filters);
         Assert.DoesNotContain("name=\"Q\"", filters);
         // Changing a choice for an author's books stays on that author.
         Assert.Contains("<input type=\"hidden\" name=\"Author\" value=\"Brandon Sanderson\" />", author);

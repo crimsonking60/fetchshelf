@@ -155,7 +155,7 @@ public sealed class BooksPageTests : IDisposable
         var filter = all[IndexOf(all, "name=\"MediaType\"")..];
         filter = filter[..IndexOf(filter, "</select>")];
         Assert.Equal(
-            ["All media types", "Audiobook", "Ebook", "Comic book"],
+            ["Any media type", "Audiobook", "Ebook", "Comic book"],
             System.Text.RegularExpressions.Regex.Matches(filter, "<option[^>]*>([^<]+)</option>").Select(m => m.Groups[1].Value));
         Assert.Contains("<option value=\"Audiobook\" selected=\"selected\">Audiobook</option>", audiobooks);
         Assert.Contains("Ancillary Sword", audiobooks);
@@ -167,6 +167,24 @@ public sealed class BooksPageTests : IDisposable
         Assert.DoesNotContain("Lantern Comics 1", ebooks);
         Assert.Contains("Lantern Comics 1", comics);
         Assert.DoesNotContain("Ancillary Justice", comics);
+    }
+
+    [Fact]
+    public async Task NothingMatchingTheFilters_OffersToClearThem_AndEveryBook()
+    {
+        using var fixture = await LibraryAsync();
+        var client = fixture.CreateClient();
+
+        var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books?Author=Frank%20Herbert&MediaType=ComicBook"));
+        var searched = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/books?Q=nothing-like-this"));
+
+        Assert.Contains("No books match the filters.", html);
+        Assert.Matches("<a id=\"empty-clear-filters\" href=\"/Books\\?Author=Frank%20Herbert&PageSize=25\">Clear filters</a>", html);
+        Assert.Matches("<a id=\"show-every-book\" href=\"/Books\\?PageSize=25\">Show every book</a>", html);
+        Assert.Matches("<a id=\"empty-clear-filters\" href=\"/Books\\?PageSize=25\">Clear the search</a>", searched);
+        // Beside the filters, which typing in the box swaps in anew, so its link has the text typed.
+        var filters = html[IndexOf(html, "id=\"books-filters\"")..IndexOf(html, "id=\"books-filter-line\"")];
+        Assert.Contains("id=\"clear-filters\"", filters);
     }
 
     [Fact]
@@ -185,7 +203,7 @@ public sealed class BooksPageTests : IDisposable
         var filter = all[IndexOf(all, "name=\"Language\"")..];
         filter = filter[..IndexOf(filter, "</select>")];
         Assert.Equal(
-            ["All languages", "Danish", "English"],
+            ["Any language", "Danish", "English"],
             System.Text.RegularExpressions.Regex.Matches(filter, "<option[^>]*>([^<]+)</option>").Select(m => m.Groups[1].Value));
         Assert.Contains("<option value=\"Danish\" selected=\"selected\">Danish</option>", danish);
         Assert.Contains("Lantern Saga", danish);

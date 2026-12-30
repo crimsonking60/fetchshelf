@@ -33,6 +33,9 @@ public class IndexModel(FetchshelfDbContext dbContext, IJobRegistry jobRegistry)
     public Dictionary<string, string> RouteValues =>
         Stage is { } stage ? new() { [nameof(Stage)] = stage.ToString() } : [];
 
+    public ClearFiltersViewModel ClearFilters =>
+        new("/Errors/Index", new Dictionary<string, string> { [nameof(Sort)] = Sort, [nameof(Dir)] = Dir }, Stage is not null);
+
     public IReadOnlyList<ErroredTorrentViewModel> Errors { get; private set; } = [];
 
     /// <summary>The failing jobs, one line each, or one line for several that the same MAM refusal stopped.</summary>

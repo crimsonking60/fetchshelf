@@ -10,7 +10,7 @@
 @* A changed dropdown applies straight away, as on the Torrents page. *@
 <form method="get" class="toolbar">
     <select name="Type" aria-label="Type" onchange="this.form.requestSubmit()">
-        <option value="">All types</option>
+        <option value="">Any type</option>
         @foreach (var kind in Enum.GetValues<Fetchshelf.Data.Entities.EventKind>())
         {
             <option value="@kind" selected="@(Model.Type == kind)">@EventLabels.For(kind)</option>
@@ -60,10 +60,7 @@
     <input type="hidden" name="PageSize" value="@Model.PageSize" />
     <input type="hidden" name="Sort" value="@Model.Sort" />
     <input type="hidden" name="Dir" value="@Model.Dir" />
-    @if (Model.HasFilters)
-    {
-        <a id="clear-filters" asp-page="/Events/Index" asp-all-route-data="Model.ClearedRouteValues()">Clear filters</a>
-    }
+    <partial name="_ClearFilters" model="Model.ClearFilters" />
 </form>
 
 @if (Model.Events.Count == 0)
@@ -71,7 +68,8 @@
     <p id="no-events-message" class="empty">
         @if (Model.HasFilters)
         {
-            <text>No events match these filters.</text>
+            <text>No events match the filters. </text>
+            <partial name="_ClearFilters" model="Model.ClearFilters.ForMessage()" />
         }
         else
         {

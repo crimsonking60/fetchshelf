@@ -85,8 +85,8 @@ public class IndexModel(FetchshelfDbContext dbContext) : PageModel
     public bool HasFilters => Type is not null || !string.IsNullOrWhiteSpace(Grabber) || !string.IsNullOrWhiteSpace(Linker)
         || (FiltersByField && !string.IsNullOrWhiteSpace(Field)) || !string.IsNullOrWhiteSpace(Cost) || Days is not null;
 
-    /// <summary>The route values without any filter: the page size stays.</summary>
-    public Dictionary<string, string> ClearedRouteValues() => new() { [nameof(PageSize)] = PageSize.ToString(CultureInfo.InvariantCulture) };
+    public ClearFiltersViewModel ClearFilters =>
+        new("/Events/Index", ClearFiltersViewModel.Without(FilterRouteValues(), nameof(Type), nameof(Grabber), nameof(Linker), nameof(Field), nameof(Cost), nameof(Days)), HasFilters);
 
     public int TotalCount { get; private set; }
 

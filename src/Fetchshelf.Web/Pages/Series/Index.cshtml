@@ -11,6 +11,7 @@
 
 <form method="get" class="toolbar">
     <input type="text" name="Q" value="@Model.Q" placeholder="Search series and authors" aria-label="Search" />
+    <button type="submit" class="primary">Search</button>
     <select name="Show" aria-label="Show" onchange="this.form.requestSubmit()">
         @* Not ignored, the first, is the default: an empty Show. *@
         @foreach (var (value, label) in Fetchshelf.Web.Pages.Series.IndexModel.ShowOptions)
@@ -21,18 +22,14 @@
     <input type="hidden" name="PageSize" value="@Model.PageSize" />
     <input type="hidden" name="Sort" value="@Model.Sort" />
     <input type="hidden" name="Dir" value="@Model.Dir" />
-    <button type="submit" class="primary">Search</button>
+    <partial name="_ClearFilters" model="Model.ClearFilters" />
 </form>
 
 @if (Model.Rows.Count == 0)
 {
     <p id="no-series-message" class="empty">
-        No series found.
-        @if (!string.IsNullOrWhiteSpace(Model.Q) || !string.IsNullOrEmpty(Model.Show))
-        {
-            <text>Nothing matches. </text>
-            <a id="empty-clear-filters" asp-page="/Series/Index" asp-route-PageSize="@Model.PageSize">Clear the search</a>
-        }
+        @(Model.ClearFilters.Narrowed ? "No series match the filters." : "No series found.")
+        <partial name="_ClearFilters" model="Model.ClearFilters.ForMessage()" />
     </p>
 }
 else
