@@ -3,6 +3,8 @@
 // selectedIds, or the name in data-confirm-count. form.elements also holds boxes outside the form that join it by a
 // form attribute. data-confirm-noun names what is counted: "torrent" (an "s" is added for the plural) or
 // "entry|entries" when the plural is spelled differently.
+// data-confirm-all is asked instead while the form's allMatching box is ticked: the action then takes every row the
+// filters match, not the ticked ones.
 // data-confirm-label names the button that goes ahead (the same verb as the button that was pressed).
 (function () {
     let dialog = null;
@@ -18,6 +20,10 @@
     }
 
     function message(source, form) {
+        const all = form ? form.elements.namedItem('allMatching') : null;
+        if (source.dataset.confirmAll && all && all.checked) {
+            return source.dataset.confirmAll;
+        }
         const name = source.dataset.confirmCount || 'selectedIds';
         const count = form
             ? Array.from(form.elements).filter(function (element) {

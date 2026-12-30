@@ -114,6 +114,28 @@ public sealed class BooksPageTests : IDisposable
         html.IndexOf(text, StringComparison.Ordinal) is var index and >= 0 ? index : throw new Xunit.Sdk.XunitException($"'{text}' is not on the page");
 
     [Fact]
+    public async Task BookAndTorrent_LinkToEachOther_AndTheCardsNamesToTheirBooks()
+    {
+        using var fixture = await LibraryAsync();
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "unlinked", OrganizerTestSupport.BuildMetadata("Unlinked"));
+        var client = fixture.CreateClient();
+
+        // Before the catalog has been read, and after.
+        var cold = await client.GetStringAsync("/torrents/justice");
+        var gallery = WebUtility.HtmlDecode(await client.GetStringAsync("/books"));
+        var warm = await client.GetStringAsync("/torrents/justice");
+        var unlinked = await client.GetStringAsync("/torrents/unlinked");
+        var book = await client.GetStringAsync("/books/justice");
+
+        Assert.Matches("id=\"book-link\" href=\"/books/justice\"", cold);
+        Assert.Matches("id=\"book-link\" href=\"/books/justice\"", warm);
+        Assert.DoesNotContain("book-link", unlinked);
+        Assert.Matches("id=\"mam-link\" href=\"[^\"]*/t/\\d+\"", book);
+        Assert.Matches("<span class=\"book-author muted\">\\s*<a href=\"/[Bb]ooks\\?Author=Ann(%20|\\+)Leckie\">Ann Leckie</a>", gallery);
+        Assert.Matches("<span class=\"book-series muted\"><a href=\"/[Bb]ooks\\?Series=Imperial(%20|\\+)Radch\">Imperial Radch #2</a>", gallery);
+    }
+
+    [Fact]
     public async Task RecentlyAdded_ListsEveryBook_NewestFirst_AndTheMediaTypeFilterNarrowsIt()
     {
         using var fixture = await LibraryAsync();
@@ -366,7 +388,7 @@ public sealed class BooksPageTests : IDisposable
 
         var start = IndexOf(page, "hx-get=\"/books/anthology?handler=Partial\"");
         var card = page[start..page.IndexOf("</li>", start, StringComparison.Ordinal)];
-        Assert.Contains("Ann Leckie, Martha Wells, Becky Chambers <a class=\"authors-more\"", card);
+        Assert.Matches(">Ann Leckie</a>, <a [^>]*>Martha Wells</a>, <a [^>]*>Becky Chambers</a> <a class=\"authors-more\"", card);
         Assert.DoesNotContain("Yoon Ha Lee", card[..IndexOf(card, "authors-more")]);
         // "... more" asks for the same book dialog as the cover, and that lists every author.
         Assert.Equal(2, card.Split("hx-get=\"/books/anthology?handler=Partial\"").Length - 1);
@@ -377,7 +399,7 @@ public sealed class BooksPageTests : IDisposable
         Assert.Contains("Yoon Ha Lee</a>, <a", dialog);
         // Three authors fit on the card: no "... more".
         Assert.Equal(1, page.Split("class=\"authors-more\"").Length - 1);
-        Assert.Contains("Ann Leckie, Martha Wells, Becky Chambers</span>", page);
+        Assert.Matches(">Ann Leckie</a>, <a [^>]*>Martha Wells</a>, <a [^>]*>Becky Chambers</a></span>", page);
     }
 
     private const string Follow = "\n[follow]\ncategory = \"audiobooks\"\n\n[[follow.grab]]\ncost = \"free\"\n";

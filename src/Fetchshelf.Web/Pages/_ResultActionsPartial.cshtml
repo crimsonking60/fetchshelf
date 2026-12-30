@@ -1,0 +1,78 @@
+@model ResultActionsViewModel
+@using System.Globalization
+@* A MAM torrent's buttons, in a result's row and in its details. On the Search page, and in a dialog, htmx sends them and
+   shows the answer in place; on the details' own page they are plain forms. A find's go through the Following page, which
+   keeps its status and downloads it with the [follow] section's category. data-closes-dialog: see _HitDialog. *@
+@{
+    var result = Model.Result;
+    var inPlace = Model.Place != ResultActionsPlace.Page;
+    var inDialog = Model.Place is ResultActionsPlace.SearchDialog or ResultActionsPlace.OtherDialog;
+    var target = !inPlace ? null : Model.Place == ResultActionsPlace.OtherDialog ? "#" + IndexModel.DialogMessageId : "#download-message-area";
+    var swap = inPlace ? "innerHTML" : null;
+    var disabled = inPlace ? "find button" : null;
+    var include = inPlace ? "#download-category, #download-client" : null;
+    var closes = Model.Place == ResultActionsPlace.SearchDialog ? "true" : "false"; // not null: Razor writes an empty data- attribute for it
+    var importUrl = inPlace ? Url.Page("/Index", "Import") : null;
+    var downloadUrl = inPlace ? Url.Page("/Index", "Download") : null;
+    var findId = Model.Find?.Id.ToString(CultureInfo.InvariantCulture);
+}
+@if (Model.OffersImport)
+{
+    <form method="post" asp-page="/Index" asp-page-handler="Import" class="inline"
+          hx-post="@importUrl" hx-target="@target" hx-swap="@swap" hx-disabled-elt="@disabled" data-closes-dialog="@closes">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="mamId" value="@result.MamId" />
+        <partial name="_SearchStateInputs" model="Model.SearchState" />
+        <button type="submit" title="Record this torrent in Fetchshelf without downloading it again">Import</button>
+    </form>
+}
+else if (Model.CannotDownloadReason is { } reason)
+{
+    @* Selecting it would fail on its formats, so there is nothing to click: say why instead. *@
+    <span class="has-tip muted" tabindex="0">Can't download<span class="tip" role="tooltip">@reason</span></span>
+}
+else if (Model.OffersDownload)
+{
+    @foreach (var wedge in new[] { false, true })
+    {
+        var highlighted = wedge && result.WedgePreHighlighted;
+        var label = wedge ? DownloadLabels.Wedge(Settings) : DownloadLabels.Plain(Settings);
+        var title = highlighted ? $"Suggested for torrents larger than {Settings.Search.WedgeOver} (wedge_over)" : null;
+        @if (findId is not null)
+        {
+            <form method="post" asp-page="/Following/Index" asp-page-handler="Download" class="inline" in-place="@inDialog" data-closes-dialog="@(inDialog ? "true" : "false")">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="findId" value="@findId" />
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                @if (wedge)
+                {
+                    <input type="hidden" name="wedge" value="true" />
+                }
+                <button type="submit" class="@(highlighted ? "wedge-highlighted" : null)" title="@title">@label</button>
+            </form>
+        }
+        else
+        {
+            <form method="post" asp-page="/Index" asp-page-handler="Download" class="inline"
+                  hx-post="@downloadUrl" hx-target="@target" hx-swap="@swap" hx-disabled-elt="@disabled" hx-include="@include" data-closes-dialog="@closes">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="mamId" value="@result.MamId" />
+                <partial name="_SearchStateInputs" model="Model.SearchState" />
+                @if (wedge)
+                {
+                    <input type="hidden" name="wedge" value="true" />
+                }
+                <button type="submit" class="@(highlighted ? "wedge-highlighted" : null)" title="@title">@label</button>
+            </form>
+        }
+    }
+}
+@if (Model.OffersDismiss || Model.OffersUndoDismiss)
+{
+    <form method="post" asp-page="/Following/Index" asp-page-handler="@(Model.OffersDismiss ? "Dismiss" : "UndoDismiss")" class="inline" in-place="@inDialog" data-closes-dialog="@(inDialog ? "true" : "false")">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="findId" value="@findId" />
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <button type="submit">@(Model.OffersDismiss ? "Dismiss" : "Undo dismiss")</button>
+    </form>
+}

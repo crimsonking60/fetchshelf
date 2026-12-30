@@ -30,6 +30,22 @@ public sealed class BookCatalogCache(
     public async Task<BookCatalog> GetOpdsAsync(CancellationToken cancellationToken = default) =>
         (await SnapshotAsync(cancellationToken)).Opds.Value;
 
+    /// <summary>
+    /// Which of these torrents have a page among the Books, for links to it. With no recent catalog at hand only these
+    /// are read, not the whole library.
+    /// </summary>
+    public async Task<IReadOnlySet<string>> BooksAmongAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default)
+    {
+        if (Fresh() is { } snapshot)
+        {
+            return ids.Where(id => snapshot.Catalog.Find(id) is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        using var scope = scopeFactory.CreateScope();
+        return await new BookCatalogReader(scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>(), settings.Library)
+            .BooksAmongAsync(ids, cancellationToken);
+    }
+
     private async Task<Snapshot> SnapshotAsync(CancellationToken cancellationToken)
     {
         if (Fresh() is { } snapshot)

@@ -1,5 +1,6 @@
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Clients.Mam;
+using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Metadata;
 using Fetchshelf.Core.Organizer;
 using Fetchshelf.Data;
@@ -16,7 +17,7 @@ namespace Fetchshelf.Web.Pages.Search;
 /// </summary>
 public class DetailModel(
     MamClient mamClient, MamClientOptions mamOptions, FetchshelfDbContext dbContext, QBittorrentPresenceCache qbittorrentPresence,
-    MamPageGate pageGate, FetchshelfSettings settings, ILogger<DetailModel> logger, SearchCoverLookup? coverLookup = null) : PageModel
+    MamPageGate pageGate, FetchshelfSettings settings, FormatPreferenceLists formatPreferenceLists, ILogger<DetailModel> logger, SearchCoverLookup? coverLookup = null) : PageModel
 {
     /// <summary>The search to go back to.</summary>
     [BindProperty(SupportsGet = true)]
@@ -32,6 +33,16 @@ public class DetailModel(
 
     [BindProperty(SupportsGet = true)]
     public string? ForBook { get; set; }
+
+    /// <summary>The follow's find the details were opened from, on a follow's page or To look at.</summary>
+    [BindProperty(SupportsGet = true)]
+    public int? FindId { get; set; }
+
+    /// <summary>The buttons under the title; null when MAM's answer wasn't read.</summary>
+    public ResultActionsViewModel? Actions { get; private set; }
+
+    /// <summary>The follow whose find this is, to go back to from the details' own page.</summary>
+    public (int Id, string Name)? FindFollow { get; private set; }
 
     /// <summary>The list's book the search was for; with the torrent of a format it still misses, <b>This is the one</b> is offered.</summary>
     public Lists.ListMatchTarget? MatchTarget { get; private set; }
@@ -88,10 +99,14 @@ public class DetailModel(
     /// results stay; else this page.
     /// </summary>
     public string FollowReturnUrl =>
+        Opener?.PathAndQuery ?? Url.Page("/Search/Detail", new { mamId = MamId, Q, Lang, FindId }) ?? "/";
+
+    /// <summary>The page the dialog is over, as htmx names it; null on the details' own page.</summary>
+    private Uri? Opener =>
         InDialog && Uri.TryCreate(Request.Headers["HX-Current-URL"].ToString(), UriKind.Absolute, out var opener)
             && string.Equals(opener.Authority, Request.Host.Value, StringComparison.OrdinalIgnoreCase)
-            ? opener.PathAndQuery
-            : Url.Page("/Search/Detail", new { mamId = MamId, Q, Lang }) ?? "/";
+            ? opener
+            : null;
 
     public async Task<IActionResult> OnGetAsync(long mamId)
     {
@@ -184,6 +199,45 @@ public class DetailModel(
             QBittorrentCategory = presence.CategoryOf(mamId, known.Select(t => t.Id));
             InQBittorrent = QBittorrentCategory is not null;
         }
+
+        Actions = await BuildActionsAsync(Record, presence.Loaded ? presence.StateByHash : null);
+    }
+
+    /// <summary>
+    /// The buttons a search result's row has, from the record read already: nothing more is asked of MAM. A find's go
+    /// through the Following page, as its row's do.
+    /// </summary>
+    private async Task<ResultActionsViewModel> BuildActionsAsync(MamTorrentRecord record, IReadOnlyDictionary<string, string>? stateByHash)
+    {
+        var statuses = await MamResultStatuses.LoadAsync(dbContext, [record.MamId], stateByHash);
+        var result = SearchResultViewModel.From(
+            record, MamSizeParser.ParseBytes(record.SizeRaw), settings.Search.WedgeOverBytes,
+            statuses.GetValueOrDefault(record.MamId, MamResultStatus.None), formatPreferenceLists) with
+        {
+            InQBittorrent = InQBittorrent,
+            QBittorrentCategory = QBittorrentCategory,
+        };
+
+        var find = settings.Follow is null || FindId is not { } findId
+            ? null
+            : await dbContext.FollowFinds.AsNoTracking().FirstOrDefaultAsync(f => f.Id == findId && f.MamId == record.MamId);
+        if (find is not null)
+        {
+            FindFollow = await dbContext.Follows.AsNoTracking().Where(f => f.Id == find.FollowId)
+                .Select(f => new ValueTuple<int, string>(f.Id, f.DisplayName)).FirstOrDefaultAsync();
+        }
+
+        var overSearch = Opener is { } opener && string.Equals(opener.AbsolutePath, Url.Page("/Index"), StringComparison.OrdinalIgnoreCase);
+        return new ResultActionsViewModel(
+            result, !InDialog ? ResultActionsPlace.Page : overSearch ? ResultActionsPlace.SearchDialog : ResultActionsPlace.OtherDialog)
+        {
+            Find = find,
+            ReturnUrl = Opener?.PathAndQuery ?? (find is null ? null : Url.Page("/Following/Detail", new { id = find.FollowId })),
+            SearchState = overSearch
+                ? Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Opener!.Query)
+                    .SelectMany(pair => pair.Value.Select(value => KeyValuePair.Create(pair.Key, value ?? string.Empty))).ToList()
+                : null,
+        };
     }
 
     /// <summary>

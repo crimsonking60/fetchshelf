@@ -56,6 +56,28 @@ public partial class PrimaryButtonTests
     }
 
     [Fact]
+    public async Task Get_ShelfEditor_MarksSave()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        using var client = fixture.CreateClient();
+
+        Assert.Equal(["Save"], PrimaryButtons(await client.GetStringAsync("/Shelves/Edit")));
+    }
+
+    [Fact]
+    public async Task Get_TorrentEdit_LeadsBackWithoutSaving()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1");
+        using var client = fixture.CreateClient();
+
+        var html = await client.GetStringAsync("/torrents/hash1/edit");
+
+        Assert.Contains("<a id=\"back-to-torrent\" href=\"/torrents/hash1\">Back to the torrent</a>", html);
+        Assert.Contains("<a id=\"cancel-edit\" href=\"/torrents/hash1\">Cancel</a>", html);
+    }
+
+    [Fact]
     public async Task Get_TorrentsWithARow_LeavesTheBulkBarPlain()
     {
         using var fixture = new FetchshelfWebAppFixture();

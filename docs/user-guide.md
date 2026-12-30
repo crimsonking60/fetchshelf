@@ -906,15 +906,16 @@ chosen along the top starts afresh, without the choices and the filter.
 
 Each book:
 
-- **Authors** on a card stop at three; for a book with more, **... more** opens the book, like its cover, with all
+- **Authors** and the series on a card lead to their books. A card's authors stop at three; for a book with more, **... more** opens the book, like its cover, with all
   of them.
 - **Covers** come from the book's folder or its file, as in the OPDS catalog, and for audiobooks also from the
   cover inside an m4b, m4a or mp3 file. A book without one shows its title's first letter.
 - **A book** opens over the page with its details, its files and sizes, and links: **Open in Audiobookshelf** when
   Fetchshelf has matched it there (see [Connecting to Audiobookshelf](#connecting-to-audiobookshelf)), and **Torrent
-  details**, its page under **Torrents**, then **Open on Hardcover** when a book lookup found it at Hardcover (see
+  details**, its page under **Torrents**, which has **Open in Books** to come back, **Open on MAM**, then **Open on Hardcover** when a book lookup found it at Hardcover (see
   the lookup on the torrent's page). A book on one of the [lists](#lists) has a **Lists** row naming them, each a
-  link to the list's books here, under **Lists**. On a phone the cover shows above the details, with each name above its value.
+  link to the list's books here, under **Lists**, and with [`genres = true`](#sorting-books-by-genre) each genre leads
+  to its books. On a phone the cover shows above the details, with each name above its value.
 - **Upload cover**, in a book's details, saves an image as the book's cover in its folder: see [Covers](#covers).
 - **Follow**, in a book's details with a [`[follow]`](configuration.md#follow) section, follows its series or an author,
   as on a torrent's page: see [Completing series and following authors](#completing-series-and-following-authors). One already followed shows
@@ -1266,7 +1267,8 @@ The **Search** page, **Search MAM** in the menu, searches MAM. Use it to search 
 - Click a result's title for everything MAM returns for it: narrators, series, language,
   categories, flags, tags, ISBN or ASIN, files, uploader, seeders and leechers, the description, the media
   info (duration, format, bitrate and more, where MAM has it) and every raw field, plus whether Fetchshelf
-  and qBittorrent have it. The details open over your results, which stay as they were, filters and all:
+  and qBittorrent have it. Under the title are the result's own buttons, **Download** and **Wedge download**, or **Import**:
+  they use the category and qBittorrent chosen on the page, and close the details. The details open over your results, which stay as they were, filters and all:
   **Close**, Escape or a click beside the details takes you back. Open the title in a new tab for a page of
   its own. With `covers = true` in `[search]`, the details also show a cover, from the same sources as the
   [Link job's covers](#covers) (Hardcover, Open Library, Audnexus) by the result's ISBN, ASIN, title and author;
@@ -1870,7 +1872,8 @@ begin with, with the number first, and an author the newest found first. **To lo
 and author together, which is what the count on the menu link counts. A find that reaches the library or the
 selection queue by another route, such as another follow, an autograb or the **Search** page, leaves **To look at** at
 the next Follow run, whether its own follow is searched in that run or not. On both, a torrent's title opens its
-details from MAM over the page, as on the **Search** page; **Close** goes back to the list. Tick several finds
+details from MAM over the page, as on the **Search** page, with the row's own buttons under the title: **Download**,
+**Wedge download** and **Dismiss** act on the find, and close the details. **Close** goes back to the list. Tick several finds
 to **Download**, **Wedge download** or **Dismiss** them at once, with the buttons of the bar that stays at the bottom
 of the window while finds are ticked. These run in the background, like the bulk actions on the Torrents page: the
 page comes back at once and shows their progress above the list, with **Cancel**, which stops after the find it is
@@ -2767,9 +2770,9 @@ at the top, as someone is waiting for it; one a job picks goes in at the bottom.
   block's `max_active_downloads`, so pausing a list's torrents doesn't make room for more of them; **Remove selected**
   gives a book back to its list. Picking a paused torrent again by hand says it is already in the queue, paused.
 - **Every row the filters match:** with a filter set, or more rows than one page shows, the bar under the list offers
-  **All … matching the filters**. Ticked, **Move to top**, **Move to bottom**, **Pause** and **Resume** take every
+  **All … matching the filters**. Ticked, **Move to top**, **Move to bottom**, **Pause**, **Resume** and **Remove selected** take every
   matching row, on every page: to pause everything a list picked, choose it under **Grabbed by**, tick a row, tick
-  **All … matching the filters**, and press **Pause**.
+  **All … matching the filters**, and press **Pause**. **Remove selected** then asks with the number it will remove.
 
 A torrent that has started is in qBittorrent, and is paused or resumed there.
 
@@ -2858,7 +2861,7 @@ was chosen on purpose. The Download job asks MAM whether such a torrent is still
   a badge when a linked book's folder no longer matches your library settings (see
   [When the folder no longer matches](#when-the-folder-no-longer-matches)). An unlinked book has
   *(unlinked)* after its title, and one MAM no longer has *(removed from MAM)* after its status.
-  **Edit** on each row opens the metadata editor.
+  **Edit** on each row opens the metadata editor; **Cancel** there goes back to the torrent without saving.
 - **Bulk actions.** Tick rows, then **Clean selected**, **Refresh selected**, **Relink selected**, **Unlink
   selected** or **Remove records**. The last two sit apart at the right of the bar and ask for confirmation first.
   - *Clean* looks for another linked copy of the same book and retires the worse of the two, which can be
@@ -3075,7 +3078,7 @@ any are ticked, as on the **Torrents** page.
 
 Torrents that an autograb or manual download skipped because you already have, or have already
 selected, the same book in an equal or better format. A selection that was dropped for a better copy is
-listed here too. Each entry links to the skipped torrent on MAM and shows what it duplicates: the torrent's
+listed here too. A title opens the skipped torrent's details as MAM has them, with **Open on MAM**, and each entry shows what it duplicates: the torrent's
 page when Fetchshelf has it, otherwise the queued selection or the torrent on MAM. Tick the entries you no
 longer need and use **Remove selected**, which asks for confirmation first.
 

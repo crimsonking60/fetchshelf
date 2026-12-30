@@ -61,7 +61,17 @@
         <p><span class="label">Language</span><span class="value">@Model.LanguageName</span></p>
         @if (book.Genres.Count > 0)
         {
-            <p><span class="label">Genres</span><span class="value">@string.Join(", ", book.Genres)</span></p>
+            <p><span class="label">Genres</span><span class="value" id="book-genres">@foreach (var ((name, fiction, genre), i) in Model.GenreLinks.Select((link, i) => (link, i)))
+                {
+                    @if (fiction is null && genre is null)
+                    {
+                        <text>@(i > 0 ? ", " : "")@name</text>
+                    }
+                    else
+                    {
+                        <text>@(i > 0 ? ", " : "")<a asp-page="/Books/Index" asp-route-Fiction="@fiction" asp-route-Genre="@genre">@name</a></text>
+                    }
+                }</span></p>
         }
         <p><span class="label">Library</span><span class="value">@Model.LibraryName</span></p>
         <p><span class="label">Added</span><span class="value"><local-time value="book.AddedAt" date /></span></p>
@@ -86,6 +96,10 @@
         <a id="abs-link" href="@absLink" target="_blank" rel="noreferrer">Open in Audiobookshelf</a>
     }
     <a id="torrent-link" asp-page="/Torrents/Detail" asp-route-id="@book.Id">Torrent details</a>
+    @if (Model.MamLink is { } mamLink)
+    {
+        <a id="mam-link" href="@mamLink" target="_blank" rel="noreferrer">Open on MAM</a>
+    }
     @if (Model.HardcoverLink is { } hardcoverLink)
     {
         <a id="hardcover-link" href="@hardcoverLink" target="_blank" rel="noreferrer">Open on Hardcover</a>

@@ -4,14 +4,15 @@
 @{
     var metadata = Model.Metadata;
     var selection = Model.Selection;
+    static IReadOnlyList<(string, string?)> Links(IEnumerable<string> names) => names.Select(name => (name, (string?)null)).ToList();
 }
 <h2>@metadata.Title</h2>
 <p><a id="open-on-mam" href="@Model.MamLink" target="_blank" rel="noreferrer">Open on MAM</a></p>
 
 <div class="meta-block" id="selection-details">
-    <p><span class="label">Authors</span><span class="value">@(metadata.Authors.Count == 0 ? "-" : string.Join(", ", metadata.Authors))</span></p>
-    <p><span class="label">Narrators</span><span class="value">@(metadata.Narrators.Count == 0 ? "-" : string.Join(", ", metadata.Narrators))</span></p>
-    <p><span class="label">Series</span><span class="value">@(Model.Series.Count == 0 ? "-" : string.Join(", ", Model.Series))</span></p>
+    <p><span class="label">Authors</span><span class="value">@await Html.PartialAsync("_MoreLikeLinks", ("author", Links(metadata.Authors)))</span></p>
+    <p><span class="label">Narrators</span><span class="value">@await Html.PartialAsync("_MoreLikeLinks", ("narrator", Links(metadata.Narrators)))</span></p>
+    <p><span class="label">Series</span><span class="value">@await Html.PartialAsync("_MoreLikeLinks", ("series", Model.Series))</span></p>
     @if (metadata.Edition is { } edition)
     {
         <p><span class="label">Edition</span><span class="value">@edition.Label</span></p>

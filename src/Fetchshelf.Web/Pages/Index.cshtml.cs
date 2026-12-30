@@ -169,6 +169,14 @@ public class IndexModel(
     public static IReadOnlySet<string> SearchStateKeys { get; } =
         new HashSet<string>([nameof(Q), nameof(Lang), nameof(In), nameof(Sort), nameof(Type), nameof(PageNumber), nameof(ForList), nameof(ForBook)], StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Where the details dialog shows a download's answer over a page other than this one (<see cref="ResultActionsPlace.OtherDialog"/>).
+    /// </summary>
+    public const string DialogMessageId = "hit-message";
+
+    /// <summary>Whether the answer goes into the dialog, over a page without the results' rows.</summary>
+    private bool AnswersInDialog => Request.Headers["HX-Target"] == DialogMessageId;
+
     /// <summary>The cookie that remembers the category chosen for downloads, as people usually fill one library at a time.</summary>
     public const string CategoryCookie = "fs-search-category";
 
@@ -594,7 +602,7 @@ public class IndexModel(
         }
 
         // Set only on the redirect path above: TempData would otherwise show this message again on the next page load.
-        var row = record is null ? null : await BuildRowAsync(record, withQBittorrent: false);
+        var row = record is null || AnswersInDialog ? null : await BuildRowAsync(record, withQBittorrent: false);
         return Partial("_DownloadFeedbackPartial", new DownloadFeedbackViewModel(message, row, IsError: failed));
     }
 
@@ -674,7 +682,7 @@ public class IndexModel(
             return RedirectToPage(SearchRouteValues());
         }
 
-        var row = record is null ? null : await BuildRowAsync(record, withQBittorrent: true);
+        var row = record is null || AnswersInDialog ? null : await BuildRowAsync(record, withQBittorrent: true);
         return Partial("_DownloadFeedbackPartial", new DownloadFeedbackViewModel(message, row, IsError: failed));
     }
 

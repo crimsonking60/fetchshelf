@@ -1,6 +1,6 @@
 @* A MAM torrent's details in a dialog over the page, so what the page shows, its filters and scroll position stay
    put. A link opens it with hx-get to /Search/Detail's Partial handler and hx-target="#hit-dialog-body"; its href
-   stays the full details page, for a new tab. Used by the Search and Following pages, and by the Queue page with
+   stays the full details page, for a new tab. Used by the Search, Following and Duplicates pages, and by the Queue page with
    its own Details handler, which shows what was stored and asks nothing of MAM. *@
 <dialog id="hit-dialog" class="hit-dialog" aria-label="Torrent details">
     <div class="hit-dialog-bar">
@@ -18,6 +18,12 @@
                 if (!hitDialog.open) {
                     hitDialog.showModal();
                 }
+            }
+        });
+        // A download or dismissal whose answer the page under the dialog shows: closed, so it is seen.
+        document.body.addEventListener('htmx:afterRequest', function (event) {
+            if (event.detail.successful && event.detail.elt.closest('#hit-dialog [data-closes-dialog="true"]')) {
+                hitDialog.close();
             }
         });
         document.getElementById('hit-dialog-close').addEventListener('click', function () {

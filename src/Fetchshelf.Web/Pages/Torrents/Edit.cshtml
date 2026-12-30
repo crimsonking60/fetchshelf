@@ -4,6 +4,7 @@
     ViewData["Title"] = "Edit torrent metadata";
 }
 
+<p><a id="back-to-torrent" asp-page="/Torrents/Detail" asp-route-id="@Model.Id">Back to the torrent</a></p>
 <h2>Edit metadata</h2>
 @await Html.PartialAsync("_PageExplanation", "This page lets you correct a torrent's metadata by hand, such as its title, authors, language, or category. Save your changes to update how this torrent is shown and matched throughout Fetchshelf.")
 
@@ -111,5 +112,8 @@ else if (Model.Suggestions.Count > 0)
         }
     </fieldset>
 
-    <button type="submit" class="primary">Save</button>
+    <p class="toolbar">
+        <button type="submit" class="primary">Save</button>
+        <a id="cancel-edit" asp-page="/Torrents/Detail" asp-route-id="@Model.Id">Cancel</a>
+    </p>
 </form>
