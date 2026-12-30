@@ -33,8 +33,8 @@ public sealed record StatisticsView(
         LibraryStatistics statistics, FetchshelfSettings settings, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // One after the other: they share the request's database context.
-        var byMediaType = Spaced(await statistics.BooksByMediaTypeAsync(cancellationToken));
-        var byLanguage = Spaced(await statistics.BooksByLanguageAsync(cancellationToken));
+        var byMediaType = Labelled(await statistics.BooksByMediaTypeAsync(cancellationToken), MediaTypeLabels.OfName);
+        var byLanguage = Labelled(await statistics.BooksByLanguageAsync(cancellationToken), LanguageLabels.OfName);
         var byLibrary = await statistics.BooksByLibraryAsync(cancellationToken);
         var byFormat = await statistics.BooksByFormatAsync(cancellationToken);
         var bytes = await statistics.LibraryBytesAsync(cancellationToken);
@@ -50,10 +50,9 @@ public sealed record StatisticsView(
             jobRuns, now);
     }
 
-    /// <summary>Media types and languages as people write them: "Comic Book", "Brazilian Portuguese".</summary>
-    private static List<CountRow> Spaced(IReadOnlyList<CountRow> rows) =>
-        rows.Select(r => r with { Label = string.Concat(r.Label.Select((c, i) => i > 0 && char.IsUpper(c) && char.IsLower(r.Label[i - 1]) ? " " + c : c.ToString())) })
-            .ToList();
+    /// <summary>The rows with their stored names as the pages show them.</summary>
+    private static List<CountRow> Labelled(IReadOnlyList<CountRow> rows, Func<string, string> label) =>
+        rows.Select(row => row with { Label = label(row.Label) }).ToList();
 
     /// <summary>
     /// What kind of block a grabber name is: an autograb or a list by its configured name, the Follow job's

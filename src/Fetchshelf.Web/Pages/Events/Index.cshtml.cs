@@ -38,20 +38,6 @@ public class IndexModel(FetchshelfDbContext dbContext) : PageModel
     /// <summary>The costs grabs were recorded with, for the Cost dropdown, in the order of <see cref="SelectedTorrentCost"/>.</summary>
     public IReadOnlyList<string> CostOptions { get; private set; } = [];
 
-    /// <summary>A cost as the Cost dropdown names it.</summary>
-    public static string CostLabel(string cost) =>
-        Enum.TryParse<SelectedTorrentCost>(cost, out var parsed)
-            ? parsed switch
-            {
-                SelectedTorrentCost.Vip => "VIP",
-                SelectedTorrentCost.PersonalFreeleech => "Personal freeleech",
-                SelectedTorrentCost.GlobalFreeleech => "Global freeleech",
-                SelectedTorrentCost.UseWedge => "Wedge",
-                SelectedTorrentCost.TryWedge => "Wedge if one is left",
-                _ => "Ratio",
-            }
-            : cost;
-
     /// <summary>
     /// Whether only grabs are shown (the Grabbed type, or a cost chosen), so each shows its size and the page their total:
     /// what a cost paid for, such as the ratio.

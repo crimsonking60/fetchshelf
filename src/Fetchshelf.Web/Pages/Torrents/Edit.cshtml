@@ -55,7 +55,7 @@ else if (Model.Suggestions.Count > 0)
     </p>
 
     <label>Language
-        <select asp-for="Input.Language" asp-items="Html.GetEnumSelectList<Fetchshelf.Core.Metadata.Language>()"></select>
+        <select asp-for="Input.Language" asp-items="Model.LanguageItems"></select>
     </label>
 
     <p class="edit-note muted" id="category-note">

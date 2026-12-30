@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fetchshelf.Web.Pages.Unsatisfied;
 
 /// <summary>
-/// The Unsatisfied burndown: MAM's own count of unsatisfied torrents, as last read, going forward hour by hour until it
+/// The Unsats burndown: MAM's own count of unsatisfied torrents, as last read, going forward hour by hour until it
 /// gets to 0, less what qBittorrent's numbers say is satisfied, or past its period, since
 /// (<see cref="UnsatisfiedBurndown.ProjectFromReported"/>). Only with a `[seeding]` section.
 /// </summary>

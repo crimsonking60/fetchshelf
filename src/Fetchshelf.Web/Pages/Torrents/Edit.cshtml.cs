@@ -6,6 +6,7 @@ using Fetchshelf.Data.Entities;
 using Fetchshelf.Data.Organizer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fetchshelf.Web.Pages.Torrents;
@@ -33,7 +34,9 @@ public class EditModel(FetchshelfDbContext dbContext, LinkRunner linkRunner, Fet
     /// <summary>The latest year that can be entered: next year, for a book announced ahead.</summary>
     public int LatestYear => timeProvider.GetUtcNow().Year + 1;
 
-    public IEnumerable<Language> Languages => Enum.GetValues<Language>();
+    /// <summary>The Language field's choices, by the names the pages show.</summary>
+    public IEnumerable<SelectListItem> LanguageItems =>
+        Enum.GetValues<Language>().Select(language => new SelectListItem(LanguageNameResolver.DisplayName(language), language.ToString()));
 
     public IEnumerable<LegacyCategory> Categories => Enum.GetValues<LegacyCategory>();
 

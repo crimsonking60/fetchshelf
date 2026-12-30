@@ -220,7 +220,7 @@ public sealed class SeedingPagesTests
         var client = fixture.CreateClient();
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/unsatisfied")).StatusCode);
-        Assert.DoesNotContain("Unsatisfied burndown", await client.GetStringAsync("/"));
+        Assert.DoesNotContain("Unsats burndown", await client.GetStringAsync("/"));
     }
 
     [Fact]

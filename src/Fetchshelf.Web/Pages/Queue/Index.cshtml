@@ -45,7 +45,7 @@
             }
         </p>
         <div class="stat-grid">
-            @foreach (var (title, id, groups) in new[] { ("By cost", "queue-by-cost", summary.ByCost), ("By media type", "queue-by-media-type", summary.ByMediaType), ("Picked by", "queue-by-source", summary.BySource) })
+            @foreach (var (title, id, groups) in new[] { ("By cost", "queue-by-cost", summary.ByCost), ("By media type", "queue-by-media-type", summary.ByMediaType), ("Grabbed by", "queue-by-source", summary.BySource) })
             {
                 var max = groups.Max(g => g.SizeBytes);
                 <table id="@id" class="stat-table">
@@ -69,8 +69,8 @@
         <input type="hidden" name="Sort" value="@Model.Sort" />
         <input type="hidden" name="Dir" value="@Model.Dir" />
         <input type="hidden" name="PageSize" value="@Model.PageSize" />
-        <select name="Source" aria-label="Picked by" onchange="this.form.requestSubmit()">
-            <option value="">Picked by anyone</option>
+        <select name="Source" aria-label="Grabbed by" onchange="this.form.requestSubmit()">
+            <option value="">Grabbed by any job</option>
             @foreach (var (name, label) in Model.SourceOptions)
             {
                 <option value="@name" selected="@(name == Model.Source)">@label</option>
@@ -87,7 +87,7 @@
             <option value="">Any cost</option>
             @foreach (var cost in Model.CostOptions)
             {
-                <option value="@cost" selected="@(cost == Model.Cost)">@cost</option>
+                <option value="@cost" selected="@(cost == Model.Cost)">@CostLabels.Of(cost)</option>
             }
         </select>
         @if (Model.IsFiltered)
@@ -198,7 +198,7 @@ else
                                 <select form="update-@selection.Id" name="cost" aria-label="Cost for @selection.Title">
                                     @foreach (var cost in Fetchshelf.Web.Pages.Queue.IndexModel.CostChoicesFor(selection))
                                     {
-                                        <option value="@cost" selected="@(cost == selection.CostDecision)">@cost</option>
+                                        <option value="@cost" selected="@(cost == selection.CostDecision)">@CostLabels.Of(cost)</option>
                                     }
                                 </select>
                             </td>
@@ -214,7 +214,7 @@ else
                         }
                         else
                         {
-                            <td class="nowrap">@selection.CostDecision</td>
+                            <td class="nowrap">@CostLabels.Of(selection.CostDecision)</td>
                             <td>@(string.IsNullOrEmpty(selection.Category) ? "-" : selection.Category)@if (selection.HasPlacement) { <partial name="_SelectionPlacementPartial" model="selection" /> }</td>
                             <td>@(selection.Tags.Count == 0 ? "-" : string.Join(", ", selection.Tags))</td>
                         }

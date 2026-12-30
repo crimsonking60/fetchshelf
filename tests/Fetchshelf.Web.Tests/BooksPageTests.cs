@@ -133,7 +133,7 @@ public sealed class BooksPageTests : IDisposable
         var filter = all[IndexOf(all, "name=\"MediaType\"")..];
         filter = filter[..IndexOf(filter, "</select>")];
         Assert.Equal(
-            ["All media types", "Audiobook", "Ebook", "Comic Book / Graphic Novel"],
+            ["All media types", "Audiobook", "Ebook", "Comic book"],
             System.Text.RegularExpressions.Regex.Matches(filter, "<option[^>]*>([^<]+)</option>").Select(m => m.Groups[1].Value));
         Assert.Contains("<option value=\"Audiobook\" selected=\"selected\">Audiobook</option>", audiobooks);
         Assert.Contains("Ancillary Sword", audiobooks);

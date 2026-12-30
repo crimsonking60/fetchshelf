@@ -124,7 +124,7 @@ else
                         @if (side.CanDownload || side.CanUndoDismiss)
                         {
                             @* Joins the bulk form below through its form attribute: each format's buttons are forms too, and forms can't nest. *@
-                            <input class="list-select" type="checkbox" form="bulk-list" name="selectedIds" value="@side.ItemId" aria-label="Tick the @label.ToLowerInvariant() of @item.Title" />
+                            <input class="list-select" type="checkbox" form="bulk-list" name="selectedIds" value="@side.ItemId" aria-label="Select the @label.ToLowerInvariant() of @item.Title" />
                         }
                         <span>@label: @if (side.Link is not null) { <a href="@side.Link" title="@side.Hint">@side.Text</a> } else { @side.Text }@if (side.DetailsLink is not null)
                         {
@@ -140,7 +140,7 @@ else
                                 <input type="hidden" name="externalId" value="@item.ExternalId" />
                                 <input type="hidden" name="side" value="@side.Side" />
                                 <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
-                                <button type="submit">Download</button>
+                                <button type="submit">@DownloadLabels.Plain(Settings)</button>
                             </form>
                             <form method="post" asp-page-handler="Download" asp-all-route-data="Model.RouteValues()" class="inline">
                                 @Html.AntiForgeryToken()
@@ -148,7 +148,7 @@ else
                                 <input type="hidden" name="side" value="@side.Side" />
                                 <input type="hidden" name="wedge" value="true" />
                                 <input type="hidden" name="PageNumber" value="@Model.Pager.PageNumber" />
-                                <button type="submit">Wedge&nbsp;download</button>
+                                <button type="submit">@DownloadLabels.Wedge(Settings)</button>
                             </form>
                         }
                         @if (side.CanDismiss)
@@ -268,8 +268,8 @@ else
                 <span class="bulk-count" data-bulk-count>Nothing selected</span>
                 @if (anyToDownload)
                 {
-                    <button type="submit" name="bulkAction" value="download">Download</button>
-                    <button type="submit" name="bulkAction" value="wedge" data-confirm="Spend one freeleech wedge per book on the {n}?" data-confirm-noun="book" data-confirm-label="Spend wedges">Wedge&nbsp;download</button>
+                    <button type="submit" name="bulkAction" value="download">@DownloadLabels.Plain(Settings)</button>
+                    <button type="submit" name="bulkAction" value="wedge" data-confirm="Spend one freeleech wedge per book on the {n}?" data-confirm-noun="book" data-confirm-label="Spend wedges">@DownloadLabels.Wedge(Settings)</button>
                 }
                 @if (anyFound)
                 {

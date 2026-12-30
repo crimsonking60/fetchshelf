@@ -29,7 +29,7 @@
             <option value="">Any cost</option>
             @foreach (var cost in Model.CostOptions)
             {
-                <option value="@cost" selected="@(Model.Cost == cost)">@IndexModel.CostLabel(cost)</option>
+                <option value="@cost" selected="@(Model.Cost == cost)">@CostLabels.Of(cost)</option>
             }
         </select>
     }

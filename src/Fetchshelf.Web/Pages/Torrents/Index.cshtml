@@ -81,14 +81,14 @@
                 <option value="">Any media type</option>
                 @foreach (var mediaType in Model.MediaTypeOptions)
                 {
-                    <option value="@mediaType" selected="@(Model.MediaType == mediaType)">@mediaType</option>
+                    <option value="@mediaType" selected="@(Model.MediaType == mediaType)">@MediaTypeLabels.OfName(mediaType)</option>
                 }
             </select>
             <select name="Language" aria-label="Language" onchange="this.form.requestSubmit()">
                 <option value="">Any language</option>
                 @foreach (var language in Model.LanguageOptions)
                 {
-                    <option value="@language" selected="@(Model.Language == language)">@language</option>
+                    <option value="@language" selected="@(Model.Language == language)">@LanguageLabels.OfName(language)</option>
                 }
             </select>
             @if (Model.GenresOn)

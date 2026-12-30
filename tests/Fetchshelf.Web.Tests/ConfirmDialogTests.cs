@@ -18,12 +18,25 @@ public class ConfirmDialogTests
         Assert.Contains("confirm.", html);
     }
 
+    [Fact]
+    public async Task Get_ATorrentsPage_ConfirmsRemoveRecord()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await OrganizerTestSupport.SeedTorrentAsync(fixture, "hash1", OrganizerTestSupport.BuildMetadata("A Book", ["An Author"]));
+        using var client = fixture.CreateClient();
+
+        var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/torrents/hash1"));
+
+        Assert.Matches(@"<form[^>]*data-confirm=""Remove this torrent's record from Fetchshelf\?[^>]*handler=RemoveRecord", html);
+    }
+
     [Theory]
     [InlineData("Torrents/_TorrentListPartial.cshtml")]
     [InlineData("Queue/Index.cshtml")]
     [InlineData("Errors/Index.cshtml")]
     [InlineData("Duplicates/Index.cshtml")]
     [InlineData("Following/_FindList.cshtml")]
+    [InlineData("LibraryCheck/Index.cshtml")]
     public void EveryCountedConfirmation_NamesWhatIsCounted(string page)
     {
         // "Remove 1 selected from Fetchshelf?" left the reader guessing what was selected.
@@ -34,6 +47,12 @@ public class ConfirmDialogTests
         Assert.NotEmpty(counted);
         Assert.All(counted, button => Assert.Contains("data-confirm-noun=\"", button.Value));
     }
+
+    [Fact]
+    public void LibraryCheck_ConfirmsRemoveRecords() =>
+        Assert.Matches(
+            @"asp-page-handler=""RemoveRecord""[^>]*data-confirm=""Remove the records of \{n\}",
+            File.ReadAllText(Path.Combine(WebProjectDirectory(), "Pages", "LibraryCheck/Index.cshtml")));
 
     [Fact]
     public async Task Script_NamesTheNounInTheSingularOrPlural()

@@ -62,7 +62,7 @@ public class IndexModel(
     /// <summary>The selections on this page.</summary>
     public IReadOnlyList<SelectedTorrentViewModel> Selections { get; private set; } = [];
 
-    /// <summary>The grabbers with selections in the queue, as (name, label), for the Picked by filter.</summary>
+    /// <summary>The grabbers with selections in the queue, as (name, label), for the Grabbed by filter.</summary>
     public IReadOnlyList<(string Name, string Label)> SourceOptions { get; private set; } = [];
 
     public static readonly IReadOnlyList<(string Value, string Label)> StateOptions =
@@ -189,7 +189,7 @@ public class IndexModel(
             "Title" => SortState.Apply(inQueueOrder, r => r.Title),
             "MediaType" => SortState.Apply(inQueueOrder, r => r.MediaTypeLabel),
             "Size" => SortState.Apply(inQueueOrder, r => r.SizeBytes),
-            "Cost" => SortState.Apply(inQueueOrder, r => r.CostDecision),
+            "Cost" => SortState.Apply(inQueueOrder, r => CostLabels.Of(r.CostDecision)),
             "Wait" => SortState.Apply(inQueueOrder, r => r.WaitOrder),
             _ => SortState.Descending ? inQueueOrder.Reverse() : inQueueOrder,
         };

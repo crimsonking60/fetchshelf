@@ -71,7 +71,7 @@ else
                             </div>
                         }
                     </td>
-                    <td class="col-fit torrent-format"><a asp-page="/Torrents/Index" asp-all-route-data="(Model.Query with { MediaType = torrent.MediaType }).ToRouteValues()">@torrent.MediaType</a><div class="sub"><a asp-page="/Torrents/Index" asp-all-route-data="(Model.Query with { Language = torrent.Language }).ToRouteValues()">@torrent.Language</a></div></td>
+                    <td class="col-fit torrent-format"><a asp-page="/Torrents/Index" asp-all-route-data="(Model.Query with { MediaType = torrent.MediaType }).ToRouteValues()">@MediaTypeLabels.OfName(torrent.MediaType)</a><div class="sub"><a asp-page="/Torrents/Index" asp-all-route-data="(Model.Query with { Language = torrent.Language }).ToRouteValues()">@LanguageLabels.OfName(torrent.Language)</a></div></td>
                     <td class="col-clip torrent-category" title="@torrent.QBittorrentCategory">@torrent.QBittorrentCategory</td>
                     <td class="col-fit torrent-status">@QBittorrentStateLabel.For(torrent.ClientStatus)@if (torrent.RemovedFromMam)
                         {
@@ -124,7 +124,7 @@ else
             <button type="submit" name="action" value="unlink" class="danger"
                     data-confirm-noun="torrent" data-confirm="Unlink {n} from your library? qBittorrent keeps the torrents and their data, and Fetchshelf stops linking them until you relink them." data-confirm-label="Unlink">Unlink selected</button>
             <button type="submit" name="action" value="removeRecord" class="danger"
-                    data-confirm-noun="torrent" data-confirm="Remove the records of {n} from Fetchshelf? A collection's books go with it. Use Unlink instead to keep the record." data-confirm-label="Remove">Remove selected</button>
+                    data-confirm-noun="torrent" data-confirm="Remove the records of {n} from Fetchshelf? A collection's books go with it. Use Unlink instead to keep the record." data-confirm-label="Remove">Remove records</button>
         </span>
     </div>
 

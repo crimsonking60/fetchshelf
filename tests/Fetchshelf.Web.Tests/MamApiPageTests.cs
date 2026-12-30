@@ -32,7 +32,7 @@ public class MamApiPageTests
 
         var html = await fixture.CreateClient().GetStringAsync("/MamApi");
 
-        Assert.Contains("<h2>MAM API</h2>", html);
+        Assert.Contains("<h2>MAM API stats</h2>", html);
         Assert.Contains("id=\"mam-chart\"", html);
         Assert.Contains("id=\"no-calls-message\"", html);
         Assert.DoesNotContain("id=\"mam-calls\"", html);

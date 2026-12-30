@@ -155,9 +155,9 @@ public class IndexModel(
             Add("Category", QbCategory, q => q with { QbCategory = null });
             Add("Problems", LabelOf(TorrentListFilters.ProblemOptions, Problem), q => q with { Problem = null });
             Add("Seeding", LabelOf(TorrentListFilters.SeedingOptions, Seeding), q => q with { Seeding = null });
-            Add("Media type", MediaType, q => q with { MediaType = null });
+            Add("Media type", MediaType is null ? null : MediaTypeLabels.OfName(MediaType), q => q with { MediaType = null });
             Add("Split choice", LabelOf(TorrentListFilters.SplitOptions, Split), q => q with { Split = null });
-            Add("Language", Language, q => q with { Language = null });
+            Add("Language", Language is null ? null : LanguageLabels.OfName(Language), q => q with { Language = null });
             if (GenresOn)
             {
                 Add("Fiction", GenreFilters.FictionLabelOf(Fiction), q => q with { Fiction = null });
@@ -262,10 +262,10 @@ public class IndexModel(
     public IReadOnlyList<LibraryCategory> CategoryOptions => LibraryCategories.For(settings);
 
     /// <summary>
-    /// A bulk action on the torrents ticked. Remove record is one database delete and is done here; the others are queued
+    /// A bulk action on the torrents ticked. Remove records is one database delete and is done here; the others are queued
     /// for <see cref="BulkOperationWorker"/>, whose progress the page shows above the list, and the page comes back at once.
     /// From htmx (the page's script), only what changed comes back, so the list keeps its ticks and where it was scrolled
-    /// to: the progress panel for a queued action, the list for Remove record. Without a script the page reloads.
+    /// to: the progress panel for a queued action, the list for Remove records. Without a script the page reloads.
     /// </summary>
     public async Task<IActionResult> OnPostBulkAsync(string action, List<string> selectedIds, string? category, string? splitChoice = null)
     {
