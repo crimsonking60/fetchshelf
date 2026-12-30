@@ -1,0 +1,11 @@
+@model (string Field, IReadOnlyList<(string Name, string? Number)> Names)
+@* Names that each lead to a MAM search for more by that author or narrator, or in that series, as in a search result's details. *@
+@if (Model.Names.Count == 0)
+{
+    <text>-</text>
+}
+@for (var i = 0; i < Model.Names.Count; i++)
+{
+    var (name, number) = Model.Names[i];
+    <text>@(i > 0 ? ", " : "")<a class="more-like" asp-page="/Index" asp-all-route-data="SearchQueryBuilder.MoreLike(Model.Field, name, null)">@name</a>@number</text>
+}

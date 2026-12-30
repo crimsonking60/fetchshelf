@@ -77,7 +77,8 @@ public partial class DuplicatesPageTests
         var html = await client.GetStringAsync("/duplicates");
 
         Assert.Contains("Skipped Book", html);
-        Assert.Contains("href=\"https://www.myanonamouse.net/t/7\"", html);
+        Assert.Matches("hx-get=\"/search/7\\?handler=Partial\"[^>]*href=\"/search/7\"[^>]*>Skipped Book</a>", html);
+        Assert.Contains("id=\"hit-dialog\"", html);
         Assert.Contains("<a href=\"/torrents/hash1\">Kept Book</a>", html);
     }
 

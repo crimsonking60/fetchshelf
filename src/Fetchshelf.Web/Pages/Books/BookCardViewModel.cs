@@ -16,8 +16,11 @@ public sealed record BookCardViewModel(
     /// <summary>How many authors a card shows; a book with more shows these and "... more", which opens the book with all of them.</summary>
     public const int AuthorsShown = 3;
 
-    /// <summary>The authors the card shows, joined.</summary>
-    public string ShownAuthors => string.Join(", ", Authors.Take(AuthorsShown));
+    /// <summary>The series <see cref="SeriesLine"/> names, whose books it leads to.</summary>
+    public string? SeriesName { get; init; }
+
+    /// <summary>The authors the card shows, each leading to their books.</summary>
+    public IReadOnlyList<string> ShownAuthors => Authors.Take(AuthorsShown).ToList();
 
     /// <summary>Whether the book has authors the card leaves out.</summary>
     public bool HasMoreAuthors => Authors.Count > AuthorsShown;
@@ -32,7 +35,10 @@ public sealed record BookCardViewModel(
             SeriesText(shownSeries),
             FormatsOf(book),
             book.MayHaveCover ? BookEndpoints.CoverHref(book) : null,
-            book.Title.Length > 0 ? book.Title[..1].ToUpperInvariant() : "?");
+            book.Title.Length > 0 ? book.Title[..1].ToUpperInvariant() : "?")
+        {
+            SeriesName = shownSeries?.Name,
+        };
     }
 
     /// <summary>"Name #2", or the name alone without a number.</summary>

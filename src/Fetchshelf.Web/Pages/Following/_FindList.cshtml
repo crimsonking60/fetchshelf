@@ -104,8 +104,8 @@ else
                         <td class="find-book">@find.SeriesDisplay</td>
                     }
                     @* Opens the details in a dialog over the page, as on the Search page; the link itself is the full page, for a new tab. *@
-                    <td class="find-title"><a asp-page="/Search/Detail" asp-route-mamId="@find.MamId"
-                           hx-get="@Url.Page("/Search/Detail", "Partial", new { mamId = find.MamId })" hx-target="#hit-dialog-body" hx-swap="innerHTML">@find.Title</a></td>
+                    <td class="find-title"><a asp-page="/Search/Detail" asp-route-mamId="@find.MamId" asp-route-FindId="@find.Id"
+                           hx-get="@Url.Page("/Search/Detail", "Partial", new { mamId = find.MamId, FindId = find.Id })" hx-target="#hit-dialog-body" hx-swap="innerHTML">@find.Title</a></td>
                     @if (Model.ShowsFollow)
                     {
                         <td class="find-follow"><a asp-page="/Following/Detail" asp-route-id="@follow.Id">@follow.DisplayName</a></td>

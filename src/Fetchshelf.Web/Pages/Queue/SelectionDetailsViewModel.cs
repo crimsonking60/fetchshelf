@@ -19,9 +19,9 @@ public sealed record SelectionDetailsViewModel(
     /// <summary>The description as plain text; MAM sends it as HTML.</summary>
     public string? Description => DescriptionText.From(Metadata.Description);
 
-    /// <summary>Each series with its number, when it has one.</summary>
-    public IReadOnlyList<string> Series =>
-        Metadata.Series.Select(s => LibraryMetadataJsonBuilder.FormatSequence(s) is { } number ? $"{s.Name} #{number}" : s.Name).ToList();
+    /// <summary>Each series with its number as shown after it, " #2", when it has one.</summary>
+    public IReadOnlyList<(string Name, string? Number)> Series =>
+        Metadata.Series.Select(s => LibraryMetadataJsonBuilder.FormatSequence(s) is { } number ? (s.Name, (string?)$" #{number}") : (s.Name, null)).ToList();
 
     /// <summary>The genres by MAM's names, A-Z, for <see cref="GenresOn"/>.</summary>
     public IReadOnlyList<string> GenreLabelList =>

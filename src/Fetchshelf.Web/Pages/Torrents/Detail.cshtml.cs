@@ -16,7 +16,7 @@ namespace Fetchshelf.Web.Pages.Torrents;
 public class DetailModel(
     FetchshelfDbContext dbContext, LinkRunner linkRunner, Cleaner cleaner, LibraryWriteGate writeGate,
     FetchshelfSettings settings, QBittorrentClientFactory qbittorrentFactory, MamClientOptions mamOptions,
-    Core.AutoDownloader.FormatPreferenceLists formatPreferenceLists, BulkOperationQueue bulkOperations, ILogger<DetailModel> logger) : PageModel
+    Core.AutoDownloader.FormatPreferenceLists formatPreferenceLists, BulkOperationQueue bulkOperations, Catalog.BookCatalogCache catalogCache, ILogger<DetailModel> logger) : PageModel
 {
     /// <summary>"mp3; m4b preferred" when a better format of this copy is possible; null otherwise.</summary>
     public string? UpgradeNote { get; private set; }
@@ -70,6 +70,9 @@ public class DetailModel(
 
     /// <summary>For a collection linked as its books: the books, in their order; empty otherwise.</summary>
     public IReadOnlyList<CollectionBookRow> Books { get; private set; } = [];
+
+    /// <summary>Of this torrent and its books, those with a page among the Books, which <b>Open in Books</b> leads to.</summary>
+    public IReadOnlySet<string> InBooks { get; private set; } = new HashSet<string>();
 
     /// <summary>
     /// Whether the page offers <b>Split into its books</b>: for an ebook-side torrent, whatever the configuration says,
@@ -178,6 +181,7 @@ public class DetailModel(
                 .ToList();
         }
 
+        InBooks = await catalogCache.BooksAmongAsync([id, .. Books.Select(b => b.Id)], HttpContext.RequestAborted);
         if (settings.Follow is not null)
         {
             Followed = await Following.FollowButtonsViewModel.LoadFollowedAsync(dbContext, HttpContext.RequestAborted);

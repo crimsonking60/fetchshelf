@@ -256,14 +256,15 @@ else
             <span class="bulk-count" data-bulk-count>Nothing selected</span>
             @if (Model.TotalCount > Model.Selections.Count || Model.IsFiltered)
             {
-                @* Moves and pauses can take every row the filters match, on every page, not only those ticked. *@
+                @* Every button can take every row the filters match, on every page, not only those ticked. *@
                 <label class="bulk-all-matching"><input type="checkbox" name="allMatching" value="true" /> All @Model.TotalCount @(Model.IsFiltered ? "matching the filters" : "in the queue")</label>
             }
             <button type="submit" formaction="@bulkUrl" name="bulkAction" value="top">Move to top</button>
             <button type="submit" formaction="@bulkUrl" name="bulkAction" value="bottom">Move to bottom</button>
             <button type="submit" formaction="@bulkUrl" name="bulkAction" value="pause">Pause</button>
             <button type="submit" formaction="@bulkUrl" name="bulkAction" value="resume">Resume</button>
-            <button type="submit" class="danger" data-confirm="Remove {n} from the download queue?" data-confirm-noun="torrent" data-confirm-label="Remove">Remove selected</button>
+            <button type="submit" class="danger" data-confirm="Remove {n} from the download queue?"
+                    data-confirm-all="@(Model.IsFiltered ? $"Remove all {Model.TotalCount} torrents matching the filters from the download queue?" : $"Remove all {Model.TotalCount} torrents from the download queue?")" data-confirm-noun="torrent" data-confirm-label="Remove">Remove selected</button>
         </div>
     </form>
 }

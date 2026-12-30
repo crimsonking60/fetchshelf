@@ -9,11 +9,11 @@
         @busy
         @if (Model.InDialog)
         {
-            <button type="button" hx-get="@Url.Page("/Search/Detail", "Partial", new { mamId = Model.MamId, Model.ForList, Model.ForBook })" hx-target="#hit-dialog-body" hx-swap="innerHTML">Try again</button>
+            <button type="button" hx-get="@Url.Page("/Search/Detail", "Partial", new { mamId = Model.MamId, Model.ForList, Model.ForBook, Model.FindId })" hx-target="#hit-dialog-body" hx-swap="innerHTML">Try again</button>
         }
         else
         {
-            <a href="@Url.Page("/Search/Detail", new { mamId = Model.MamId, Q = Model.Q, Model.ForList, Model.ForBook })">Try again</a>
+            <a href="@Url.Page("/Search/Detail", new { mamId = Model.MamId, Q = Model.Q, Model.ForList, Model.ForBook, Model.FindId })">Try again</a>
         }
     </p>
 }
@@ -27,6 +27,17 @@ else if (Model.Record is { } record)
 {
     <h2>@record.Title</h2>
     <p><a id="open-on-mam" href="@Model.MamLink" target="_blank" rel="noreferrer">Open on MAM</a></p>
+    @if (Model.Actions is { OffersAnything: true } actions)
+    {
+        <div id="hit-actions" class="toolbar">
+            <partial name="_ResultActionsPartial" model="actions" />
+        </div>
+        @if (actions.Place == ResultActionsPlace.OtherDialog)
+        {
+            @* Over a page without a place of its own for it, a download's answer is shown here. *@
+            <div id="@Fetchshelf.Web.Pages.IndexModel.DialogMessageId" aria-live="polite"></div>
+        }
+    }
     @if (Model.CanMatch && Model.MatchTarget is { } target)
     {
         @* The search was from a list's book still missing this torrent's format. *@

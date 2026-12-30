@@ -422,12 +422,13 @@ public partial class FollowPagesTests
     public async Task ToLookAtPage_AFindsTitle_OpensItsDetailsInADialog_AsOnTheSearchPage()
     {
         using var fixture = new FetchshelfWebAppFixture(ConfigWithFollow);
-        await SeedFindAsync(fixture);
+        var findId = await SeedFindAsync(fixture);
 
-        var html = await fixture.CreateClient().GetStringAsync("/following/to-look-at");
+        var html = WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/following/to-look-at"));
 
+        // With the find, whose buttons the details then have.
         Assert.Contains(
-            "<a hx-get=\"/search/1?handler=Partial\" hx-target=\"#hit-dialog-body\" hx-swap=\"innerHTML\" href=\"/search/1\">The Way of Kings</a>",
+            $"<a hx-get=\"/search/1?FindId={findId}&handler=Partial\" hx-target=\"#hit-dialog-body\" hx-swap=\"innerHTML\" href=\"/search/1?FindId={findId}\">The Way of Kings</a>",
             html);
         Assert.Contains("<dialog id=\"hit-dialog\"", html);
         Assert.Contains("id=\"hit-dialog-body\"", html);

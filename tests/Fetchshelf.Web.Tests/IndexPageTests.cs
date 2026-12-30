@@ -109,7 +109,7 @@ public partial class IndexPageTests
         }
         """;
 
-    private const string ConfigWithQBittorrent = """
+    internal const string ConfigWithQBittorrent = """
         mam_id = ""
 
         [[qbittorrent]]
@@ -119,7 +119,7 @@ public partial class IndexPageTests
         """;
 
     /// <summary>A qBittorrent that has the given torrents; null makes every request fail.</summary>
-    private static Func<HttpRequestMessage, HttpResponseMessage> QBittorrentWith(params QBittorrentTorrent[]? torrents) => request =>
+    internal static Func<HttpRequestMessage, HttpResponseMessage> QBittorrentWith(params QBittorrentTorrent[]? torrents) => request =>
     {
         if (torrents is null)
         {
@@ -138,7 +138,7 @@ public partial class IndexPageTests
             : new HttpResponseMessage(HttpStatusCode.OK);
     };
 
-    private static QBittorrentTorrent InClient(string hash, string comment, string category) =>
+    internal static QBittorrentTorrent InClient(string hash, string comment, string category) =>
         new() { Hash = hash, Name = "Some torrent", SavePath = "/downloads", State = "uploading", Progress = 1.0, Comment = comment, Category = category };
 
     [Fact]

@@ -29,6 +29,22 @@ public sealed class GenreFilterPageTests : IDisposable
         Book("Unsorted Book", null),
     ];
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BookDetails_GenresLeadToTheirBooks_WithGenresOn(bool genres)
+    {
+        using var fixture = await FixtureAsync(genres);
+
+        var html = System.Net.WebUtility.HtmlDecode(await fixture.CreateClient().GetStringAsync("/books/hash0"));
+
+        var row = html[html.IndexOf("id=\"book-genres\"", StringComparison.Ordinal)..];
+        row = row[..row.IndexOf("</p>", StringComparison.Ordinal)];
+        Assert.Equal(genres, row.Contains("Fiction=Nonfiction\">Nonfiction</a>", StringComparison.Ordinal));
+        Assert.Equal(genres, row.Contains("Genre=17\">", StringComparison.Ordinal));
+        Assert.Equal(genres, row.Contains("<a ", StringComparison.Ordinal));
+    }
+
     private string Library => Path.Combine(_root, "library");
 
     private async Task<FetchshelfWebAppFixture> FixtureAsync(bool genres)

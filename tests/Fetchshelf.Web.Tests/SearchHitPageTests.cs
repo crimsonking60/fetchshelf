@@ -5,7 +5,7 @@ namespace Fetchshelf.Web.Tests;
 
 public class SearchHitPageTests
 {
-    private const string HitJson = """
+    internal const string HitJson = """
         {
             "perpage": 100, "start": 0, "total": 1, "found": 1,
             "data": [
@@ -26,7 +26,7 @@ public class SearchHitPageTests
         }
         """;
 
-    private static Func<HttpRequestMessage, HttpResponseMessage> Mam(string json, List<string>? bodies = null) => request =>
+    internal static Func<HttpRequestMessage, HttpResponseMessage> Mam(string json, List<string>? bodies = null) => request =>
     {
         if (request.RequestUri!.AbsolutePath.Contains("/t/p/"))
         {

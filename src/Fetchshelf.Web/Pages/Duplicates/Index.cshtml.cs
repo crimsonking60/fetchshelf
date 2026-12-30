@@ -61,7 +61,7 @@ public class IndexModel(FetchshelfDbContext dbContext, MamClientOptions mamOptio
 
         Duplicates = entities
             .OrderByDescending(e => e.CreatedAt)
-            .Select(e => DuplicateViewModel.From(e, Resolve(e.DuplicateOfTorrentId), mamOptions.BaseUrl))
+            .Select(e => DuplicateViewModel.From(e, Resolve(e.DuplicateOfTorrentId)))
             .ToList();
     }
 

@@ -9,7 +9,7 @@
 @if (Model.Torrent is { } torrent)
 {
     <h2>@torrent.Metadata.Title</h2>
-    @if (torrent.MamLink is not null || torrent.AbsLink is not null)
+    @if (torrent.MamLink is not null || torrent.AbsLink is not null || Model.InBooks.Contains(torrent.Id))
     {
         <p class="torrent-links">
             @if (torrent.MamLink is not null)
@@ -19,6 +19,10 @@
             @if (torrent.AbsLink is not null)
             {
                 <a id="abs-link" href="@torrent.AbsLink" target="_blank">Open in Audiobookshelf</a>
+            }
+            @if (Model.InBooks.Contains(torrent.Id))
+            {
+                <a id="book-link" asp-page="/Books/Detail" asp-route-id="@torrent.Id">Open in Books</a>
             }
         </p>
     }
@@ -54,7 +58,10 @@
             <tbody>
                 @foreach (var book in Model.Books)
                 {
-                    <tr><td><a asp-page="/Torrents/Detail" asp-route-id="@book.Id">@book.Title</a></td><td class="break">@(book.LibraryPath ?? "not linked")</td></tr>
+                    <tr><td><a asp-page="/Torrents/Detail" asp-route-id="@book.Id">@book.Title</a>@if (Model.InBooks.Contains(book.Id))
+                    {
+                        <text> </text><a class="sub" asp-page="/Books/Detail" asp-route-id="@book.Id" aria-label="Open @book.Title in Books">Open in Books</a>
+                    }</td><td class="break">@(book.LibraryPath ?? "not linked")</td></tr>
                 }
             </tbody>
         </table>

@@ -346,11 +346,12 @@ public class IndexModel(
             : Partial("_SelectionDetailsPartial", SelectionDetailsViewModel.From(entity, mamOptions.BaseUrl, settings.Genres, StatisticsView.GrabberKinds(listCatalog.Settings)));
     }
 
-    /// <summary>Takes the ticked selections out of the queue; ones already removed keep their original removal time.</summary>
-    public async Task<IActionResult> OnPostRemoveSelectedAsync(List<int> selectedIds)
+    /// <summary>Takes the ticked selections, or every matching one, out of the queue; ones already removed keep their original removal time.</summary>
+    public async Task<IActionResult> OnPostRemoveSelectedAsync(List<int> selectedIds, bool allMatching = false)
     {
+        var targets = await TargetsAsync(selectedIds, allMatching);
         var entities = await dbContext.SelectedTorrents
-            .Where(s => selectedIds.Contains(s.Id) && s.RemovedAt == null)
+            .Where(s => targets.Contains(s.Id) && s.RemovedAt == null)
             .ToListAsync();
         var removedAt = DateTimeOffset.UtcNow;
         foreach (var entity in entities)

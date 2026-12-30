@@ -16,6 +16,7 @@ namespace Fetchshelf.Web.Pages.Books;
 public class DetailModel(
     BookCatalogCache catalogCache,
     FetchshelfSettings settings,
+    Fetchshelf.Clients.Mam.MamClientOptions mamOptions,
     ShelfStore shelfStore,
     ReadStatusStore readStatusStore,
     AudioQualityReader audioQualityReader,
@@ -53,6 +54,34 @@ public class DetailModel(
 
     /// <summary>"Open in Audiobookshelf", for a matched book when `[audiobookshelf]` is configured.</summary>
     public string? AbsLink { get; private set; }
+
+    /// <summary>"Open on MAM", for a book with a MAM id.</summary>
+    public string? MamLink => Book?.MamId is { } mamId ? Duplicates.DuplicateViewModel.MamTorrentLink(mamOptions.BaseUrl, mamId) : null;
+
+    /// <summary>
+    /// The book's genres, each with the Books page's filter it leads to: those that are MAM's main category or one of its
+    /// genres, with `genres = true`. The rest have no filter.
+    /// </summary>
+    public IReadOnlyList<(string Name, string? Fiction, string? Genre)> GenreLinks
+    {
+        get
+        {
+            if (Book is not { } book)
+            {
+                return [];
+            }
+
+            var genres = settings.Genres
+                ? book.GenreCategories.ToLookup(GenreLabels.Label, GenreFilters.ValueOf, StringComparer.OrdinalIgnoreCase)
+                : null;
+            var fiction = settings.Genres ? book.FictionCategory : null;
+            return book.Genres
+                .Select(name => fiction is { } main && name == GenreLabels.FictionLabel(main)
+                    ? (name, main.ToString(), (string?)null)
+                    : (name, (string?)null, genres?[name].FirstOrDefault()))
+                .ToList();
+        }
+    }
 
     /// <summary>"Open on Hardcover", for a book a lookup found at Hardcover.</summary>
     public string? HardcoverLink { get; private set; }

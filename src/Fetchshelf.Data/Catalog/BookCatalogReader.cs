@@ -19,6 +19,26 @@ namespace Fetchshelf.Data.Catalog;
 public sealed class BookCatalogReader(
     FetchshelfDbContext dbContext, IReadOnlyList<Library> libraries, bool mamGenreNames = false, bool lookedUpDescription = false)
 {
+    /// <summary>Which of these torrents are books in the catalog, without reading the rest of the library.</summary>
+    public async Task<IReadOnlySet<string>> BooksAmongAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default)
+    {
+        var rows = await dbContext.Torrents.AsNoTracking()
+            .Where(t => ids.Contains(t.Id) && t.LibraryPath != null && (t.ChosenAudioExtension != null || t.ChosenEbookExtension != null))
+            .Select(t => new { t.Id, t.MetadataJson, t.LibraryPath, t.LinkedFilesJson, t.ChosenAudioExtension, t.ChosenEbookExtension, t.CreatedAt })
+            .ToListAsync(cancellationToken);
+        return rows
+            .Where(row => LibraryFolders.IndexContaining(libraries, row.LibraryPath!) is { } index
+                && CatalogBooks.From(
+                    row.Id, TorrentMetadataSerializer.Deserialize(row.MetadataJson), row.LibraryPath!, row.CreatedAt, index,
+                    row.ChosenAudioExtension, row.ChosenEbookExtension, FilesOf(row.LinkedFilesJson)) is not null)
+            .Select(row => row.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<(string RelativePath, long SizeBytes)> FilesOf(string? linkedFilesJson) =>
+        (linkedFilesJson is null ? [] : JsonSerializer.Deserialize<List<LinkedFileRecord>>(linkedFilesJson) ?? [])
+            .Select(file => (file.RelativePath, file.SizeBytes));
+
     public async Task<BookCatalog> ReadAsync(CancellationToken cancellationToken = default)
     {
         var rows = await dbContext.Torrents.AsNoTracking()
@@ -46,11 +66,10 @@ public sealed class BookCatalogReader(
                 continue;
             }
 
-            var files = row.LinkedFilesJson is null ? [] : JsonSerializer.Deserialize<List<LinkedFileRecord>>(row.LinkedFilesJson) ?? [];
             var metadata = TorrentMetadataSerializer.Deserialize(row.MetadataJson);
             var book = CatalogBooks.From(
                 row.Id, metadata, row.LibraryPath!, row.CreatedAt, index,
-                row.ChosenAudioExtension, row.ChosenEbookExtension, files.Select(file => (file.RelativePath, file.SizeBytes)), mamGenreNames);
+                row.ChosenAudioExtension, row.ChosenEbookExtension, FilesOf(row.LinkedFilesJson), mamGenreNames);
             if (book is not null)
             {
                 var lookup = found.GetValueOrDefault(row.Id);

@@ -8,13 +8,13 @@ public sealed record DuplicateOfViewModel(string Text, string? TorrentId, string
 
 /// <summary>Display model for one row on the Duplicates page.</summary>
 public sealed record DuplicateViewModel(
-    int Id, string Title, string Authors, string MamLink, DuplicateOfViewModel DuplicateOf, DateTimeOffset CreatedAt)
+    int Id, string Title, string Authors, long MamId, DuplicateOfViewModel DuplicateOf, DateTimeOffset CreatedAt)
 {
-    public static DuplicateViewModel From(DuplicateTorrentEntity entity, DuplicateOfViewModel duplicateOf, string mamBaseUrl)
+    public static DuplicateViewModel From(DuplicateTorrentEntity entity, DuplicateOfViewModel duplicateOf)
     {
         var metadata = TorrentMetadataSerializer.Deserialize(entity.MetadataJson);
         return new DuplicateViewModel(
-            entity.Id, metadata.Title, string.Join(", ", metadata.Authors), MamTorrentLink(mamBaseUrl, entity.MamId), duplicateOf, entity.CreatedAt);
+            entity.Id, metadata.Title, string.Join(", ", metadata.Authors), entity.MamId, duplicateOf, entity.CreatedAt);
     }
 
     public static string MamTorrentLink(string mamBaseUrl, long mamId) => $"{mamBaseUrl.TrimEnd('/')}/t/{mamId}";

@@ -1,9 +1,12 @@
+@model IEnumerable<KeyValuePair<string, string>>?
 @* The search a result row belongs to, posted with its buttons, so that without htmx the redirect comes back to the same
-   search and page. Read from the request the row is rendered in: the results request, or the post it answers. *@
+   search and page. Read from the request the row is rendered in: the results request, or the post it answers; the details dialog gives it, as its own
+   request doesn't have it. *@
 @{
-    var values = Context.Request.HasFormContentType && HttpMethods.IsPost(Context.Request.Method)
+    var given = Model?.Select(pair => (pair.Key, new Microsoft.Extensions.Primitives.StringValues(pair.Value)));
+    var values = given ?? (Context.Request.HasFormContentType && HttpMethods.IsPost(Context.Request.Method)
         ? Context.Request.Form.Select(pair => (pair.Key, pair.Value))
-        : Context.Request.Query.Select(pair => (pair.Key, pair.Value));
+        : Context.Request.Query.Select(pair => (pair.Key, pair.Value)));
 }
 @foreach (var (key, value) in values.Where(pair => Fetchshelf.Web.Pages.IndexModel.SearchStateKeys.Contains(pair.Key)))
 {

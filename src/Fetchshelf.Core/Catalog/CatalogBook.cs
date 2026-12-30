@@ -26,6 +26,9 @@ public sealed record CatalogBook
     /// <summary>The torrent's info hash, or for a book of a split collection its own record's id.</summary>
     public required string Id { get; init; }
 
+    /// <summary>The torrent's id on MAM; null for a book without one.</summary>
+    public long? MamId { get; init; }
+
     public required string Title { get; init; }
 
     public required IReadOnlyList<string> Authors { get; init; }
@@ -134,6 +137,7 @@ public static class CatalogBooks
         return new CatalogBook
         {
             Id = id,
+            MamId = metadata.MamId > 0 ? metadata.MamId : null,
             Title = metadata.Title,
             Authors = metadata.Authors,
             Narrators = metadata.Narrators,

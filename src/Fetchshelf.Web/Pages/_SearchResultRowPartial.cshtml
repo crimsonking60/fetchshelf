@@ -79,46 +79,6 @@
         {
             <partial name="/Pages/Lists/_MatchThisPartial.cshtml" model="(matchTarget, result.MamId, (string?)null)" />
         }
-        @if (result.InQBittorrent == true && result.Status is MamResultStatus.None or MamResultStatus.Selected)
-        {
-            @* qBittorrent has it already: downloading again makes no sense, recording it does. *@
-            <form method="post" asp-page="/Index" asp-page-handler="Import" class="inline"
-                  hx-post="@Url.Page("/Index", "Import")" hx-target="#download-message-area" hx-swap="innerHTML" hx-disabled-elt="find button">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="mamId" value="@result.MamId" />
-                <partial name="_SearchStateInputs" />
-                <button type="submit" title="Record this torrent in Fetchshelf without downloading it again">Import</button>
-            </form>
-        }
-        else if (result.InQBittorrent != true && result.CannotDownloadReason is { } reason)
-        {
-            @* Selecting it would fail on its formats, so there is nothing to click: say why instead. *@
-            <span class="has-tip muted" tabindex="0">Can't download<span class="tip" role="tooltip">@reason</span></span>
-        }
-        else if (result.InQBittorrent != true)
-        {
-            <form method="post" asp-page="/Index" asp-page-handler="Download" class="inline"
-                  hx-post="@Url.Page("/Index", "Download")" hx-target="#download-message-area" hx-swap="innerHTML" hx-disabled-elt="find button" hx-include="#download-category, #download-client">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="mamId" value="@result.MamId" />
-                <partial name="_SearchStateInputs" />
-                <button type="submit">@DownloadLabels.Plain(Settings)</button>
-            </form>
-            <form method="post" asp-page="/Index" asp-page-handler="Download" class="inline"
-                  hx-post="@Url.Page("/Index", "Download")" hx-target="#download-message-area" hx-swap="innerHTML" hx-disabled-elt="find button" hx-include="#download-category, #download-client">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="mamId" value="@result.MamId" />
-                <partial name="_SearchStateInputs" />
-                <input type="hidden" name="wedge" value="true" />
-                @if (result.WedgePreHighlighted)
-                {
-                    <button type="submit" class="wedge-highlighted" title="Suggested for torrents larger than @Settings.Search.WedgeOver (wedge_over)">@DownloadLabels.Wedge(Settings)</button>
-                }
-                else
-                {
-                    <button type="submit">@DownloadLabels.Wedge(Settings)</button>
-                }
-            </form>
-        }
+        <partial name="_ResultActionsPartial" model="new ResultActionsViewModel(result, ResultActionsPlace.Row)" />
     </td>
 </tr>

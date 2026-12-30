@@ -163,7 +163,7 @@ public partial class QueuePageTests
         Assert.Matches($"hx-get=\"[^\"]*id={selection.Id}[^\"]*\"", html);
         Assert.Contains("id=\"hit-dialog\"", html);
         Assert.Contains("<h2>Nightfall</h2>", details);
-        Assert.Contains("Brandon Sanderson", details);
+        Assert.Matches("class=\"more-like\" href=\"[^\"]*In=author[^\"]*\">Brandon Sanderson</a>", details);
         Assert.Matches("id=\"open-on-mam\" href=\"[^\"]*/t/4242\"", details);
         Assert.DoesNotContain("<html", details);
         Assert.Equal(System.Net.HttpStatusCode.NotFound, missing.StatusCode);
@@ -613,6 +613,36 @@ public partial class QueuePageTests
         var paused = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().SelectedTorrents
             .Where(s => s.PausedAt != null).Select(s => s.MamId).OrderBy(id => id).ToList();
         Assert.Equal([1, 2], paused);
+    }
+
+    [Theory]
+    [InlineData(true, new long[] { 1, 2 })]
+    [InlineData(false, new long[] { 1 })]
+    public async Task Post_RemoveSelected_AllMatching_TakesOtherPages_ButNotOtherFilters(bool allMatching, long[] expected)
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        var ticked = await SeedSelectedAsync(fixture, "Lantern", mamId: 1, grabberName: "Nightfall", position: 1);
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 2, grabberName: "Nightfall", position: 2);
+        await SeedSelectedAsync(fixture, "Tide Songs", mamId: 3, grabberName: "Follow: Saga", position: 3);
+        var client = fixture.CreateNoRedirectClient();
+        var html = await client.GetStringAsync("/queue?Source=Nightfall");
+        Assert.Contains("data-confirm-all=\"Remove all 2 torrents matching the filters from the download queue?\"", html);
+
+        var fields = new List<KeyValuePair<string, string>>
+        {
+            new("selectedIds", ticked.Id.ToString()),
+            new("__RequestVerificationToken", ExtractAntiforgeryToken(html)),
+        };
+        if (allMatching)
+        {
+            fields.Add(new("allMatching", "true"));
+        }
+
+        await client.PostAsync("/queue?Source=Nightfall&handler=RemoveSelected", new FormUrlEncodedContent(fields));
+
+        using var scope = fixture.CreateScope();
+        Assert.Equal(expected, scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().SelectedTorrents
+            .Where(s => s.RemovedAt != null).Select(s => s.MamId).OrderBy(id => id).ToArray());
     }
 
     [Fact]
