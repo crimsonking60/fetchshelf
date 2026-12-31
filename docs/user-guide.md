@@ -2781,7 +2781,7 @@ at the top, as someone is waiting for it; one a job picks goes in at the bottom.
   block's `max_active_downloads`, so pausing a list's torrents doesn't make room for more of them; **Remove selected**
   gives a book back to its list. Picking a paused torrent again by hand says it is already in the queue, paused.
 - **Finding rows:** the box above the list searches titles and authors: every word must be in them, and case and accents
-  don't matter. It combines with the filters beside it.
+  don't matter. It combines with the filters beside it: **Grabbed by**, state, media type and cost.
 - **Every row the filters match:** with a filter or a search set, or more rows than one page shows, the bar under the list offers
   **All … matching the filters**. Ticked, **Move to top**, **Move to bottom**, **Pause**, **Resume** and **Remove selected** take every
   matching row, on every page: to pause everything a list picked, choose it under **Grabbed by**, tick a row, tick
