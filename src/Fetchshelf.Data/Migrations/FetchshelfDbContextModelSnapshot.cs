@@ -324,6 +324,9 @@ namespace Fetchshelf.Data.Migrations
                     b.Property<int>("Kind")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Languages")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset?>("LastFoundAt")
                         .HasColumnType("TEXT");
 

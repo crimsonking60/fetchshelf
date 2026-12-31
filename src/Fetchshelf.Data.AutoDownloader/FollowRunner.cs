@@ -158,7 +158,7 @@ public sealed class FollowRunner(
             // A failed search counts as searched too; the Errors page shows it until a search succeeds.
             var failure = await errors.RunAsync(
                 ErrorLog.FollowKey(follow.Id), follow.DisplayName,
-                () => ProcessFollowAsync(follow, grabFilters, ignoreTorrents, run, cancellationToken),
+                () => ProcessFollowAsync(follow, FiltersFor(follow, grabFilters), ignoreTorrents, run, cancellationToken),
                 markFailed: () => follow.LastSearchedAt = _time.GetUtcNow(),
                 cancellationToken);
             if (failure is not null)
@@ -321,6 +321,15 @@ public sealed class FollowRunner(
     {
         public Candidate Shown => Winner ?? TooExpensive!;
     }
+
+    /// <summary>
+    /// The grab blocks' filters as they apply to one follow: with its own languages, when it has any
+    /// (<see cref="FollowEntity.Languages"/>), in place of each block's.
+    /// </summary>
+    private static List<TorrentFilter> FiltersFor(FollowEntity follow, IReadOnlyList<TorrentFilter> grabFilters) =>
+        follow.GetLanguages() is { } languages
+            ? grabFilters.Select(filter => filter with { Languages = languages.Count == 0 ? null : languages }).ToList()
+            : [.. grabFilters];
 
     private async Task ProcessFollowAsync(
         FollowEntity follow, IReadOnlyList<TorrentFilter> grabFilters, IReadOnlyList<long> ignoreTorrents, RunState run,
@@ -872,7 +881,7 @@ public sealed class FollowRunner(
     /// format passes a block, as the search moves it on to that one. Dismissed, selected and owned finds stay, as a
     /// record of what was done. A read of every page that returned nothing removes nothing it didn't see, so one empty
     /// answer from MAM doesn't empty the list. Waiting finds in a format the follow's <see cref="FollowEntity.Formats"/> leaves
-    /// out are removed whether returned or not.
+    /// out, or in a language none of the filters takes, are removed whether returned or not.
     /// </summary>
     private void DropUnwantedFinds(
         FollowEntity follow, IReadOnlyList<MamTorrentRecord> records, IReadOnlyList<Candidate> candidates,
@@ -885,9 +894,13 @@ public sealed class FollowRunner(
         var passingBooks = passing.Select(c => (c.BookKey, c.Side.ToString())).ToHashSet();
         var returned = records.Select(r => r.MamId).ToHashSet();
         var unseenToo = readAll && records.Count > 0;
+        bool TakesLanguage(FollowFindEntity find) =>
+            !Enum.TryParse<Language>(find.Language, out var language)
+            || grabFilters.Any(filter => filter.Languages is not { Count: > 0 } languages || languages.Contains(language));
         var dropped = finds.Values
             .Where(f => f.Status is FollowFindStatus.New or FollowFindStatus.Wanted
                 && (!follow.TakesSide(f.MediaSide)
+                    || !TakesLanguage(f)
                     || ((unseenToo || returned.Contains(f.MamId))
                         && !passingTorrents.Contains(f.MamId)
                         && !passingBooks.Contains((BookKeyOf(follow, f), f.MediaSide)))))
@@ -901,7 +914,7 @@ public sealed class FollowRunner(
         if (dropped.Count > 0)
         {
             _logger.LogInformation(
-                "{Name}: {Count} found earlier no longer pass any [[follow.grab]] block, or are in a format the follow no longer looks for, and are no longer listed",
+                "{Name}: {Count} found earlier no longer pass any [[follow.grab]] block, or are in a format or language the follow no longer looks for, and are no longer listed",
                 follow.DisplayName, dropped.Count);
         }
     }

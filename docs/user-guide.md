@@ -1834,6 +1834,12 @@ categories = { ebook = false }
   beside those buttons: *audiobooks and ebooks* (the default), *audiobooks only* or *ebooks only*, where ebooks
   include comics, manga and periodicals. It narrows what the `[[follow.grab]]` blocks take, for that one series or
   author: a find in another format isn't listed, counted or downloaded, on *Auto* or not.
+- **Languages**, under those buttons on a series' or author's own page, looks for that one series or author in other
+  languages than the rest. It starts at *Default*: the languages of the `[[follow.grab]]` blocks, which are the
+  top-level `languages` unless a block has its own. *Any language* takes them all, and *Only these* the ones ticked, in
+  place of the default: for both English and Hungarian, tick both. Press **Save**. The blocks' other filters and cost
+  still apply. The next search then reads everything MAM has for that series or author, so older books in a language
+  just added are found too; **Search now** does it at once. What waits in a language left out is removed by that search.
 
 > [!WARNING]
 > **Auto** downloads *anything* MAM lists as part of the series, or by the author, that the
@@ -1851,7 +1857,7 @@ download by itself, one line per block, such as "Ebooks in English: free ones, a
 A book on *Auto* that isn't downloaded usually costs more than that.
 
 The **Following** page lists every series and author on *Auto* or followed, one row each: whether it is on
-*Auto* (and *audiobooks only* or *ebooks only* when **Search for** says so), how many of its finds are to look at, not free, selected and in the library, and when it was last
+*Auto* (and *audiobooks only* or *ebooks only* when **Search for** says so, and its languages when it has its own), how many of its finds are to look at, not free, selected and in the library, and when it was last
 searched and will be searched again at the earliest. It can be searched by name, limited to series or authors,
 to those on *Auto* or followed, or to those with books to look at, sorted by name, by what is to look at or by
 when they were searched (click a column heading, as on the **Torrents** page), and paged like it. Each row has the **Change to Auto** or **Change to
@@ -1917,7 +1923,7 @@ or linked and then retired for a better copy, it counts as in the library; one w
 Fetchshelf while the library has the book by another copy moves on to *In the library* at the next run of the Follow
 job; and one taken off the queue without being downloaded is dismissed then, so an Auto follow doesn't select it
 again. A book in two languages is two books: with `[[follow.grab]]`
-blocks that take English and Hungarian, both editions of a series' books are found, each on its own, and the lists get a
+blocks that take English and Hungarian, or both chosen under **Languages** on the follow's page, both editions of a series' books are found, each on its own, and the lists get a
 **Language** column and filter when their finds are in more than one language. A collection counts for every book it holds, so with a *Discworld 1-40*
 ebook collection in the library none of the novels 1 to 40 is offered as an ebook, however many single uploads
 MAM has: each is listed once, as already owned. One torrent is listed for each book and format, however many uploads it has. For each series or author
@@ -1926,7 +1932,7 @@ how many books the rest came to, and how many of those were new.
 
 Each run searches at most `searches_per_run` series or authors (10 by default), each search one or more
 requests to MAM: the first search, one every 30 days, and the next one after a series or author is put on *Auto*
-(so it selects what it found to look at before), reads every page of results (up to 100). It searches each series or author
+(so it selects what it found to look at before) or its languages are changed, reads every page of results (up to 100). It searches each series or author
 at most once every `search_again_after` hours (24); the **Following** page and each series' or author's own
 page show when it was last searched and when it will be searched again at the earliest. Of the series and authors that
 are due, those on *Auto* with finds to look at are searched first, as that search downloads them; then the ones

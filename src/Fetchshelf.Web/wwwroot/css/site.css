@@ -626,6 +626,11 @@ td .sub.unclamped, td .sub.job-description { display: block; -webkit-line-clamp:
 /* A followed series' or author's formats, on the row of its buttons and set apart from them. */
 .actions .follow-formats-form { display: inline-flex; align-items: center; margin-left: 0.75rem; }
 .actions .follow-formats-form label { display: inline-flex; align-items: center; gap: 0.4rem; }
+/* Its languages, under that row: closed until they are to be changed. */
+.follow-languages-choice { margin: 0.5rem 0 1rem; }
+.follow-languages-choice > summary { cursor: pointer; }
+.follow-languages-choice form { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; margin: 0.5rem 0 0; }
+.follow-language-list { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.25rem 0.75rem; margin: 0 0 0.35rem 1.5rem; }
 
 /* ---- responsive ---------------------------------------------------------- */
 

@@ -1,11 +1,13 @@
 using Fetchshelf.Clients.Mam;
 using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Jobs;
+using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data;
 using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
 using Fetchshelf.Data.Entities;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 
@@ -174,6 +176,47 @@ public class IndexModel(
         return Back(returnUrl);
     }
 
+    /// <param name="followId">The follow.</param>
+    /// <param name="choice">Which languages: the grab blocks' (default), any, or the chosen ones.</param>
+    /// <param name="languages">The chosen ones; used only with <see cref="FollowLanguageChoice.Chosen"/>.</param>
+    /// <param name="returnUrl">The page the form was on.</param>
+    public async Task<IActionResult> OnPostLanguagesAsync(int followId, FollowLanguageChoice choice, List<Language>? languages, string? returnUrl)
+    {
+        if (FollowService is not { } followService)
+        {
+            return NotFound();
+        }
+
+        // Only this form's fields: the page's list options are bound too, and aren't in it.
+        if (ModelState.GetFieldValidationState(nameof(choice)) != ModelValidationState.Valid || !Enum.IsDefined(choice)
+            || ModelState.GetFieldValidationState(nameof(languages)) == ModelValidationState.Invalid
+            || (languages ?? []).Any(l => !Enum.IsDefined(l)))
+        {
+            return BadRequest();
+        }
+
+        if (choice == FollowLanguageChoice.Chosen && languages is not { Count: > 0 })
+        {
+            // Not saved as any language: that would search for more than was asked for.
+            (Message, MessageIsError) = ("No language was ticked, so the languages stay as they were.", true);
+            return Back(returnUrl);
+        }
+
+        IReadOnlyCollection<Language>? chosen = choice switch
+        {
+            FollowLanguageChoice.Chosen => languages,
+            FollowLanguageChoice.Any => [],
+            _ => null,
+        };
+        if (await followService.SetLanguagesAsync(followId, chosen) is { } follow)
+        {
+            var described = Describe(follow);
+            Message = $"{char.ToUpperInvariant(described[0])}{described[1..]}: {LanguagesLabel(follow) ?? "default languages"}. The next search reads everything MAM has for it.";
+        }
+
+        return Back(returnUrl);
+    }
+
     public async Task<IActionResult> OnPostStopAsync(int followId, string name, string? returnUrl)
     {
         if (FollowService is not { } followService)
@@ -304,6 +347,14 @@ public class IndexModel(
         FollowFormats.Ebooks => "Ebooks only",
         _ => "Audiobooks and ebooks",
     };
+
+    /// <summary>The follow's own languages, "English, Hungarian" or "any language"; null when the grab blocks' apply.</summary>
+    public static string? LanguagesLabel(FollowEntity follow) =>
+        follow.GetLanguages() is { } languages ? LanguagesLabel(languages) : null;
+
+    /// <summary>Languages by name, "any language" for none.</summary>
+    public static string LanguagesLabel(IReadOnlyList<Language> languages) =>
+        languages.Count == 0 ? "any language" : string.Join(", ", languages.Select(LanguageNameResolver.DisplayName));
 
     /// <summary>
     /// A find's own label, for one not on its way into the library. A new find has none, as a Search result with nothing

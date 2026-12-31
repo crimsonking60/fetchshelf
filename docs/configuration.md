@@ -1072,7 +1072,7 @@ missing.
 | `wedge_buffer` | global | Overrides the global buffer for what the Follow job and the **Following** page selects. |
 | `max_active_downloads` | unset | Cap on torrents of every followed series and author together that are still waiting to be downloaded, at least 1. The free unsatisfied-snatch slots don't limit what the Follow job selects, so this is what keeps the **Queue** page from filling with Follow's selections while none can download. |
 | `dry_run` | `false` | Search MAM, but record and select nothing. What would be selected is logged. It is listed under the run in the job's history too. **Dry run** on the Jobs page does one such run without this setting. |
-| `grab` | (at least one) | Repeatable `[[follow.grab]]` blocks, tried in order: a [`cost`](#cost) plus the [shared filter](#the-shared-torrent-filter), as in [`[[hardcover_list]]`](#hardcover_list). A book goes to the first block whose filter and `cost` accept it. `metadata_only` costs are not allowed. Blocks without `languages` get the top-level `languages`. |
+| `grab` | (at least one) | Repeatable `[[follow.grab]]` blocks, tried in order: a [`cost`](#cost) plus the [shared filter](#the-shared-torrent-filter), as in [`[[hardcover_list]]`](#hardcover_list). A book goes to the first block whose filter and `cost` accept it. `metadata_only` costs are not allowed. Blocks without `languages` get the top-level `languages`. A series or author can have [languages of its own](#languages-of-one-series-or-author), chosen on its page. |
 | `audiobookshelf_series` | `"off"` | `"follow"` or `"auto"`: follow every series in Audiobookshelf, in that mode, so series from before Fetchshelf are completed too. Needs [`[audiobookshelf]`](#audiobookshelf). See [series from Audiobookshelf](#series-from-audiobookshelf). |
 | `audiobookshelf_libraries` | `[]` | The Audiobookshelf libraries whose series are followed, by name, ignoring case. Empty means every book library. Needs `audiobookshelf_series`. |
 | `hardcover_authors` | `"off"` | `"follow"` or `"auto"`: follow every author followed on Hardcover, in that mode. Needs [`[hardcover]`](#hardcover). See [follows from Hardcover](#follows-from-hardcover). |
@@ -1096,10 +1096,10 @@ What each run does:
 1. **Picks the follows that are due**: those not searched within `search_again_after` hours, up to
    `searches_per_run`. Those on Auto with finds to look at go first, as their search downloads them (finds that
    aren't free don't count); then the longest-waiting. Ignored series are never searched.
-2. **Searches MAM** for each, in the series (or author) field, newest first, in the languages and main
-   categories the `grab` blocks allow. The first search of a series or author reads every result, up to 10,000
+2. **Searches MAM** for each, in the series (or author) field, newest first, in the main categories the `grab` blocks allow
+   and their languages, or its [own](#languages-of-one-series-or-author). The first search of a series or author reads every result, up to 10,000
    torrents, 1,000 to a request, and so does one every 30 days after that, and the next one after the follow is put
-   on Auto, so it selects what it found to look at before. The searches in between read 100 to a
+   on Auto, so it selects what it found to look at before, or has its languages changed. The searches in between read 100 to a
    request and stop at the one that reaches torrents uploaded before the previous search (less a day, for uploads
    MAM shows late), since that search saw the rest: a long-running author then costs one or two requests a day,
    not all of them. MAM matches words, so a result only counts when its series (or author) is the followed one,
@@ -1215,6 +1215,19 @@ cost = "ratio"
 
 `prefer_format` keeps one format per language. Owning the English *Discworld 1-40* collection doesn't make the
 Hungarian editions owned. The **Series** page still counts missing books in any language.
+
+### Languages of one series or author
+
+The `grab` blocks apply to everything followed. To look for one series or author in other languages, leave the top-level
+`languages` as it is and choose **Languages** on that series' or author's own page, opened from the **Following** page.
+The choice is kept in the database, not in `config.toml`:
+
+- **Default**: the languages of the `grab` blocks, which every follow starts with.
+- **Any language**.
+- **Only these**: the languages ticked. They replace the default, so for both English and Hungarian, both are ticked.
+
+A follow's own languages replace those of *every* `grab` block for that follow, also of a block that sets `languages`
+itself. The blocks' other filters and their `cost` still apply.
 
 ## `[upgrade]`
 

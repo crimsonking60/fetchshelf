@@ -9,10 +9,11 @@
 @if (Model.Follow is { } follow)
 {
     var kind = follow.Kind == FollowKind.Series ? "Series" : "Author";
+    var chosen = follow.GetLanguages();
     @* What the buttons change, refreshed in place after one (InPlaceFormTagHelper); the dialog stays outside, as its script must run once. *@
     <div id="in-place">
     <h2>@follow.DisplayName</h2>
-    <p id="follow-mode" class="muted">@kind, @IndexModel.ModeLabel(follow.Mode).@(follow.Formats != FollowFormats.Both ? $" {IndexModel.FormatsLabel(follow.Formats)}." : "")@(follow.Source switch { FollowSource.Audiobookshelf => " Followed from Audiobookshelf.", FollowSource.Hardcover => " Followed from Hardcover.", _ => "" })
+    <p id="follow-mode" class="muted">@kind, @IndexModel.ModeLabel(follow.Mode).@(follow.Formats != FollowFormats.Both ? $" {IndexModel.FormatsLabel(follow.Formats)}." : "")@(IndexModel.LanguagesLabel(follow) is { } ownLanguages ? $" In {ownLanguages}." : "")@(follow.Source switch { FollowSource.Audiobookshelf => " Followed from Audiobookshelf.", FollowSource.Hardcover => " Followed from Hardcover.", _ => "" })
         <a asp-page="/Torrents/Index" asp-route-Series="@(follow.Kind == FollowKind.Series ? follow.NameKey : null)"
            asp-route-Author="@(follow.Kind == FollowKind.Author ? follow.NameKey : null)"
            asp-route-CollectionBooks="@Pages.Torrents.IndexModel.ShowCollectionBooks">In Torrents</a>
@@ -76,6 +77,26 @@
                 <noscript><button type="submit">Save</button></noscript>
             </form>
         </div>
+        @* Several can be ticked, so this one saves with its button. Ticking a language chooses "Only these". *@
+        <details id="follow-languages" class="follow-languages-choice">
+            <summary>Languages: @(IndexModel.LanguagesLabel(follow) ?? $"default ({Model.DefaultLanguagesLabel})")</summary>
+            <form method="post" asp-page="/Following/Index" asp-page-handler="Languages" in-place="true">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="followId" value="@follow.Id" />
+                <input type="hidden" name="returnUrl" value="@Model.Actions!.ReturnUrl" />
+                <label><input type="radio" name="choice" value="Default" checked="@(chosen is null)" /> Default: @Model.DefaultLanguagesLabel</label>
+                <label><input type="radio" name="choice" value="Any" checked="@(chosen is { Count: 0 })" /> Any language</label>
+                <label><input type="radio" name="choice" value="Chosen" checked="@(chosen is { Count: > 0 })" /> Only these:</label>
+                <div class="follow-language-list" role="group" aria-label="Languages">
+                    @foreach (var (language, name) in DetailModel.AllLanguages)
+                    {
+                        <label><input type="checkbox" name="languages" value="@language" checked="@(chosen?.Contains(language) == true)"
+                                      onchange="if (this.checked) this.form.querySelector('[name=choice][value=Chosen]').checked = true" /> @name</label>
+                    }
+                </div>
+                <button type="submit">Save</button>
+            </form>
+        </details>
 
         @if (Model.Summary is { } summary)
         {
