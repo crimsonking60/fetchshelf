@@ -65,6 +65,13 @@ internal sealed class TorDto
     [JsonPropertyName("maxSize")]
     public long? MaxSize { get; set; }
 
+    /// <summary>
+    /// What <see cref="MinSize"/> and <see cref="MaxSize"/> are counted in, as a number of bytes: 1 for bytes. Without
+    /// it MAM doesn't take them as bytes, and the sizes don't narrow the search.
+    /// </summary>
+    [JsonPropertyName("unit")]
+    public long? SizeUnit { get; set; }
+
     [JsonPropertyName("minSeeders")]
     public long? MinSeeders { get; set; }
 
