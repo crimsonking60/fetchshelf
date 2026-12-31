@@ -36,8 +36,9 @@ pages now use the same names, buttons and filters throughout, with a **search on
 ### Added
 
 - **Read status from Hardcover**: with `read_status_from_hardcover = true`, besides `read_status = true` and a
-  `[hardcover]` token, the **Hardcover read** job marks the books on the Hardcover *Read* status as read. It never unmarks a book, and a mark taken off by hand stays
-  off. See [Read on Hardcover](https://fetchshelf.readthedocs.io/en/v2026.12.6/user-guide/#read-on-hardcover) (#374).
+  `[hardcover]` token, the **Hardcover read** job marks the books on the Hardcover *Read* status as read. It never
+  unmarks a book, and a mark taken off by hand stays off. See
+  [Read on Hardcover](https://fetchshelf.readthedocs.io/en/v2026.12.6/user-guide/#read-on-hardcover) (#374).
 - **Following**: **Languages** on a series' or author's own page, to look for it in other languages than the rest: any
   language, or only the ones ticked. See
   [Languages of one series or author](https://fetchshelf.readthedocs.io/en/v2026.12.6/configuration/#languages-of-one-series-or-author)
