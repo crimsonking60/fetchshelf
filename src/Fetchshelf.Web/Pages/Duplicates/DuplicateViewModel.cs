@@ -1,4 +1,4 @@
-using Fetchshelf.Core.Organizer;
+using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data.Entities;
 
 namespace Fetchshelf.Web.Pages.Duplicates;
@@ -10,12 +10,8 @@ public sealed record DuplicateOfViewModel(string Text, string? TorrentId, string
 public sealed record DuplicateViewModel(
     int Id, string Title, string Authors, long MamId, DuplicateOfViewModel DuplicateOf, DateTimeOffset CreatedAt)
 {
-    public static DuplicateViewModel From(DuplicateTorrentEntity entity, DuplicateOfViewModel duplicateOf)
-    {
-        var metadata = TorrentMetadataSerializer.Deserialize(entity.MetadataJson);
-        return new DuplicateViewModel(
-            entity.Id, metadata.Title, string.Join(", ", metadata.Authors), entity.MamId, duplicateOf, entity.CreatedAt);
-    }
+    public static DuplicateViewModel From(DuplicateTorrentEntity entity, TorrentMetadata metadata, DuplicateOfViewModel duplicateOf) =>
+        new(entity.Id, metadata.Title, string.Join(", ", metadata.Authors), entity.MamId, duplicateOf, entity.CreatedAt);
 
     public static string MamTorrentLink(string mamBaseUrl, long mamId) => $"{mamBaseUrl.TrimEnd('/')}/t/{mamId}";
 }

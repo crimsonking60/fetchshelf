@@ -102,7 +102,7 @@
             <input type="hidden" name="Dir" value="@Model.Dir" />
             @if (Model.GenresOn)
             {
-                <select name="Fiction" aria-label="Main category" onchange="this.form.requestSubmit()">
+                <select name="Fiction" aria-label="Fiction" onchange="this.form.requestSubmit()">
                     <option value="">Fiction or not</option>
                     @foreach (var (value, label) in Model.FictionOptions)
                     {
@@ -111,7 +111,7 @@
                 </select>
             }
             <select name="MediaType" aria-label="Media type" onchange="this.form.requestSubmit()">
-                <option value="">All media types</option>
+                <option value="">Any media type</option>
                 @foreach (var (value, label) in Model.MediaTypeOptions)
                 {
                     <option value="@value" selected="@(string.Equals(Model.MediaType, value, StringComparison.OrdinalIgnoreCase))">@label</option>
@@ -120,7 +120,7 @@
             @if (Model.ShowsLanguageChoice)
             {
                 <select name="Language" aria-label="Language" onchange="this.form.requestSubmit()">
-                    <option value="">All languages</option>
+                    <option value="">Any language</option>
                     @foreach (var (value, label) in Model.LanguageOptions)
                     {
                         <option value="@value" selected="@(string.Equals(Model.Language, value, StringComparison.OrdinalIgnoreCase))">@label</option>
@@ -138,13 +138,14 @@
             @if (Model.GenresOn)
             {
                 <select name="Genre" aria-label="Genre" onchange="this.form.requestSubmit()">
-                    <option value="">All genres</option>
+                    <option value="">Any genre</option>
                     @foreach (var (value, label) in Model.GenreOptions)
                     {
                         <option value="@value" selected="@(Model.Genre == value)">@label</option>
                     }
                 </select>
             }
+            <partial name="_ClearFilters" model="Model.ClearFilters" />
         </div>
     }
     <div class="toolbar search-line" id="books-filter-line">
@@ -265,8 +266,9 @@ else if (Model.Books is { } books)
     @if (books.Count == 0)
     {
         <p id="no-books-message" class="empty">
-            No books found.
-            <a id="empty-clear-filters" asp-page="/Books/Index" asp-route-PageSize="@Model.PageSize">Show every book</a>
+            @(Model.ClearFilters.Narrowed ? "No books match the filters." : "No books found.")
+            <partial name="_ClearFilters" model="Model.ClearFilters.ForMessage()" />
+            <a id="show-every-book" asp-page="/Books/Index" asp-route-PageSize="@Model.PageSize">Show every book</a>
         </p>
     }
     else if (Model.Rows is { } rows)

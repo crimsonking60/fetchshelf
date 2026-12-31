@@ -108,11 +108,7 @@
                     }
                 </select>
             }
-            @if (Model.Query.HasFilters)
-            {
-                <a id="clear-filters" asp-page="/Torrents/Index"
-                   asp-all-route-data="Model.Query.WithoutFilters().ToRouteValues()">Clear filters</a>
-            }
+            <partial name="_ClearFilters" model="Model.Query.ClearFilters" />
         </div>
         </details>
         @if (Model.FilterChips.Count > 0)

@@ -7,22 +7,37 @@
 <h2>Duplicates</h2>
 @await Html.PartialAsync("_PageExplanation", "Torrents Fetchshelf skipped because you already have, or have already selected, the same book in an equal or better format. Each row shows what it duplicates; a title opens the torrent's details on MAM. Tick the rows you no longer need and use Remove selected.")
 
-@if (Model.Duplicates.Count == 0)
+@if (Model.AnyDuplicates)
+{
+    <form method="get" class="toolbar" id="duplicates-search">
+        <input type="text" name="Q" value="@Model.Q" placeholder="Search title or author" aria-label="Search" />
+        <input type="hidden" name="Sort" value="@Model.Sort" />
+        <input type="hidden" name="Dir" value="@Model.SortState.Direction" />
+        <input type="hidden" name="PageSize" value="@Model.PageSize" />
+        <button type="submit" class="primary">Search</button>
+    </form>
+}
+
+@if (Model.Duplicates.Count == 0 && Model.AnyDuplicates)
+{
+    <p id="no-duplicates-message" class="empty">No duplicates match the search. <partial name="_ClearFilters" model="Model.ClearFilters.ForMessage()" /></p>
+}
+else if (Model.Duplicates.Count == 0)
 {
     <p id="no-duplicates-message" class="empty">No duplicates.</p>
 }
 else
 {
-    <form method="post" asp-page-handler="RemoveSelected">
+    <form method="post" action="@Url.Page("/Duplicates/Index", "RemoveSelected", Model.Pager.RouteValuesFor(Model.PageNumber))">
         @Html.AntiForgeryToken()
         <table>
             <thead>
                 <tr>
                     <th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('.duplicate-select').forEach(c => c.checked = this.checked)" /></th>
-                    <th>Title</th>
+                    <th sort-by="Title" sort-state="Model.SortState" sort-page="/Duplicates/Index" sort-route="Model.RouteValues()">Title</th>
                     <th>Authors</th>
                     <th>Duplicate of</th>
-                    <th>Skipped</th>
+                    <th sort-by="Skipped" sort-first-descending="true" sort-state="Model.SortState" sort-page="/Duplicates/Index" sort-route="Model.RouteValues()">Skipped</th>
                 </tr>
             </thead>
             <tbody>
@@ -52,6 +67,8 @@ else
                 }
             </tbody>
         </table>
+
+        @await Html.PartialAsync("_Pager", Model.Pager)
 
         @* Fixed to the bottom of the window while rows are ticked, so the buttons are in reach at the end of a long list (bulk-bar.js). *@
         <div class="bulk-bar" data-bulk-bar>

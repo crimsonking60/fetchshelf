@@ -158,7 +158,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     [BindProperty(SupportsGet = true)]
     public string? Fiction { get; set; }
 
-    /// <summary>Whether `genres = true`, which shows the Genre and Main category filters.</summary>
+    /// <summary>Whether `genres = true`, which shows the Genre and Fiction filters.</summary>
     public bool GenresOn => settings.Genres;
 
     public const string ReadOnly = "read";
@@ -177,7 +177,7 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
     /// <summary>The Genre filter's choices: the genres among the library's books, by MAM's names, and No genre.</summary>
     public IReadOnlyList<(string Value, string Label)> GenreOptions { get; private set; } = [];
 
-    /// <summary>The Main category filter's choices: Neither only when a book has neither main category.</summary>
+    /// <summary>The Fiction filter's choices: Neither only when a book has neither main category.</summary>
     public IReadOnlyList<(string Value, string Label)> FictionOptions { get; private set; } = GenreFilters.FictionOptions;
 
     [BindProperty(SupportsGet = true)]
@@ -398,6 +398,18 @@ public class IndexModel(BookCatalogCache catalogCache, FetchshelfSettings settin
         }
             .Where(pair => pair.Value.Length > 0)
             .ToDictionary(pair => pair.Key, pair => pair.Value);
+
+    private static readonly string[] FilterNames = [nameof(Fiction), nameof(MediaType), nameof(Language), nameof(Read), nameof(Genre)];
+
+    /// <summary>The way out of the filters: it stays with the author, series, list or shelf shown.</summary>
+    public ClearFiltersViewModel ClearFilters
+    {
+        get
+        {
+            var values = RouteValues;
+            return new("/Books/Index", ClearFiltersViewModel.Without(values, FilterNames), FilterNames.Any(values.ContainsKey), CatalogSearch.Words(Q ?? string.Empty).Count > 0);
+        }
+    }
 
     /// <summary>
     /// What is shown (a view, an author, a narrator, a series or a list, and the Series view's options), for the form to keep when

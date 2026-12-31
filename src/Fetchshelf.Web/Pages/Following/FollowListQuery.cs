@@ -39,6 +39,8 @@ public sealed record FollowListQuery(string? Q, FollowKind? Kind, FollowMode? Mo
 
     public FollowListQuery WithoutFilters() => this with { Kind = null, Mode = null, Waiting = false };
 
+    public ClearFiltersViewModel ClearFilters => new("/Following/Index", WithoutFilters().ToRouteValues(), HasFilters, !string.IsNullOrWhiteSpace(Q));
+
     /// <summary>The sort as the column headings show it and lead on from.</summary>
     public SortState SortState => SortState.From(Sort, Dir);
 

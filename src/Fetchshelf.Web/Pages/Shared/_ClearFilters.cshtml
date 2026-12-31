@@ -1,0 +1,5 @@
+@model Fetchshelf.Web.Pages.ClearFiltersViewModel
+@if (Model.IsShown)
+{
+    <a id="@Model.Id" asp-page="@Model.Page" asp-all-route-data="Model.RouteValues()">@Model.Text</a>
+}

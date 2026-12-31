@@ -13,7 +13,7 @@ public partial class QueuePageTests
         FetchshelfWebAppFixture fixture, string title = "The Way of Kings", long mamId = 1, DateTimeOffset? startedAt = null,
         string? clientName = null, string? savePath = null, DateTimeOffset? createdAt = null, string cost = "Ratio",
         Fetchshelf.Core.Metadata.MediaType mediaType = Fetchshelf.Core.Metadata.MediaType.Audiobook, long sizeBytes = 0,
-        string? grabberName = null, double position = 0, DateTimeOffset? pausedAt = null)
+        string? grabberName = null, double position = 0, DateTimeOffset? pausedAt = null, string author = "Brandon Sanderson")
     {
         using var scope = fixture.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
@@ -24,7 +24,7 @@ public partial class QueuePageTests
             CostDecision = cost,
             Category = "audiobooks",
             MetadataJson = Fetchshelf.Core.Organizer.TorrentMetadataSerializer.Serialize(
-                OrganizerTestSupport.BuildMetadata(title) with { MediaType = mediaType, TotalSizeBytes = sizeBytes }),
+                OrganizerTestSupport.BuildMetadata(title, [author]) with { MediaType = mediaType, TotalSizeBytes = sizeBytes }),
             NormalizedTitleKey = Fetchshelf.Core.Metadata.TitleNormalizer.Normalize(title),
             CreatedAt = createdAt ?? DateTimeOffset.UtcNow,
             StartedAt = startedAt,
@@ -710,6 +710,61 @@ public partial class QueuePageTests
         Assert.DoesNotContain(">Dusk</a>", html);
         Assert.Contains("<option value=\"UseWedge\" selected=\"selected\">Wedge</option>", Filters(html));
         Assert.Contains("<a id=\"clear-filters\" href=\"/Queue?Sort=Title\">Clear filters</a>", Filters(html));
+    }
+
+    [Theory]
+    [InlineData("lantern", new[] { "Lantern", "Lantern Tales" })]
+    [InlineData("emile", new[] { "Dusk" })]
+    [InlineData("lantern&Cost=UseWedge", new[] { "Lantern Tales" })]
+    [InlineData("tales quill", new[] { "Lantern Tales" })]
+    public async Task Get_Search_FindsTitlesAndAuthors_TogetherWithTheFilters(string query, string[] expected)
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, position: 1, author: "Ada Quill");
+        await SeedSelectedAsync(fixture, "Lantern Tales", mamId: 2, position: 2, cost: "UseWedge", author: "Ada Quill");
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 3, position: 3, author: "Émile Vane");
+
+        var html = await fixture.CreateClient().GetStringAsync($"/queue?Q={query}");
+
+        Assert.Equal(expected, new[] { "Lantern", "Lantern Tales", "Dusk" }.Where(title => html.Contains($">{title}</a>")));
+        Assert.Contains($"All {expected.Length} matching the filters", html);
+    }
+
+    [Fact]
+    public async Task Get_SearchWithoutAMatch_OffersToClearIt()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1);
+
+        var html = await fixture.CreateClient().GetStringAsync("/queue?Q=nothing-like-this&Sort=Title");
+
+        Assert.Contains("No torrents in the queue match the filters.", html);
+        Assert.Contains("<a id=\"empty-clear-filters\" href=\"/Queue?Sort=Title\">Clear the search</a>", html);
+    }
+
+    [Fact]
+    public async Task Post_RemoveSelected_AllMatching_TakesOnlyWhatTheSearchFinds()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, position: 1);
+        await SeedSelectedAsync(fixture, "Lantern Tales", mamId: 2, position: 2);
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 3, position: 3);
+        var client = fixture.CreateNoRedirectClient();
+        var html = await client.GetStringAsync("/queue?Q=lantern&PageSize=1");
+        var action = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(html, "action=\"([^\"]*RemoveSelected[^\"]*)\"").Groups[1].Value);
+
+        // The page's own form address, so the search goes along with the button.
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["allMatching"] = "true",
+            ["__RequestVerificationToken"] = ExtractAntiforgeryToken(html),
+        });
+        var response = await client.PostAsync(action, form);
+
+        Assert.Contains("Q=lantern", response.Headers.Location!.OriginalString);
+        using var scope = fixture.CreateScope();
+        Assert.Equal([1L, 2L], scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().SelectedTorrents
+            .Where(s => s.RemovedAt != null).Select(s => s.MamId).OrderBy(id => id).ToArray());
     }
 
     [GeneratedRegex(@"<input[^>]*name=""__RequestVerificationToken""[^>]*>")]

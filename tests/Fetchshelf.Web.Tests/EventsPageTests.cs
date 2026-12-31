@@ -209,7 +209,7 @@ public class EventsPageTests
 
         Assert.DoesNotContain("clear-filters", unfiltered);
         Assert.DoesNotContain("clear-filters", fieldWithoutUpdated);
-        Assert.Contains("<a id=\"clear-filters\" href=\"/Events?PageSize=50\">Clear filters</a>", filtered);
+        Assert.Contains("<a id=\"clear-filters\" href=\"/Events?PageSize=50&Sort=OccurredAt&Dir=desc\">Clear filters</a>", System.Net.WebUtility.HtmlDecode(filtered));
     }
 
     private static string CollapseWhitespace(string html) => System.Text.RegularExpressions.Regex.Replace(html, @">\s+<", "><");

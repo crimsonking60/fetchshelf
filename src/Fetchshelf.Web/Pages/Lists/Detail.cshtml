@@ -72,13 +72,17 @@
         <option value="ebook" selected="@(Model.Show == "ebook")">Missing the ebook</option>
     </select>
     <label><input type="checkbox" name="Removed" value="true" checked="@Model.Removed" onchange="this.form.requestSubmit()" /> Include books no longer on the list</label>
+    <partial name="_ClearFilters" model="Model.ClearFilters" />
 </form>
 
 @if (Model.Items.Count == 0)
 {
-    <p id="no-items-message" class="empty">@(Model.UpdatedAt is null
+    <p id="no-items-message" class="empty">
+        @(Model.UpdatedAt is null
         ? $"Fetchshelf has not read this list from {(Model.IsFile ? "its file" : Model.IsBookmarks ? "MAM" : "Hardcover")} yet. Its books appear here after the list's first run that is not a dry run."
-        : "No books to show.")</p>
+        : Model.ClearFilters.Narrowed ? "No books match the filters." : "No books to show.")
+        <partial name="_ClearFilters" model="Model.ClearFilters.ForMessage()" />
+    </p>
 }
 else
 {

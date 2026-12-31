@@ -57,12 +57,13 @@
 {
     <form method="get" class="toolbar" id="library-filter">
         <select name="Library" aria-label="Library" onchange="this.form.requestSubmit()">
-            <option value="">All libraries</option>
+            <option value="">Any library</option>
             @foreach (var name in Model.LibraryNames)
             {
                 <option value="@name" selected="@(Model.Library == name)">@name</option>
             }
         </select>
+        <partial name="_ClearFilters" model="Model.ClearFilters" />
     </form>
 }
 
@@ -70,7 +71,7 @@
 {
     @if (!string.IsNullOrEmpty(Model.Library) && Model.AnyFindings)
     {
-        <p id="no-findings-message" class="empty">@Model.Library matches the records. The other libraries have findings: choose <a asp-page="/LibraryCheck/Index">All libraries</a> to see them.</p>
+        <p id="no-findings-message" class="empty">@Model.Library matches the records. The other libraries have findings: choose <a asp-page="/LibraryCheck/Index">Any library</a> to see them.</p>
     }
     else
     {

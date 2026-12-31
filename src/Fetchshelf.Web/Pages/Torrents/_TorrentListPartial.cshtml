@@ -9,15 +9,14 @@
 @if (Model.Torrents.Count == 0)
 {
     <p id="no-torrents-message" class="empty">
-        No torrents found.
-        @if (Model.Query.HasFilters || !string.IsNullOrWhiteSpace(Model.Query.Q))
+        @if (Model.Query.ClearFilters.Narrowed)
         {
-            <text>Nothing matches these filters. </text>
-            <a id="empty-clear-filters" asp-page="/Torrents/Index" asp-route-PageSize="@Model.Query.PageSize">Clear filters</a>
+            <text>No torrents match the filters. </text>
+            <partial name="_ClearFilters" model="Model.Query.ClearFilters.ForMessage()" />
         }
         else
         {
-            <text>A torrent appears here once the Link job has linked a finished download. The <a asp-page="/Index">Search</a> page finds new ones.</text>
+            <text>No torrents found. A torrent appears here once the Link job has linked a finished download. The <a asp-page="/Index">Search</a> page finds new ones.</text>
         }
     </p>
 }

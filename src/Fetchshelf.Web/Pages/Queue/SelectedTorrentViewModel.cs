@@ -22,6 +22,9 @@ public sealed record SelectedTorrentViewModel(
     long SizeBytes = 0,
     DateTimeOffset? PausedAt = null)
 {
+    /// <summary>The authors, which the search box finds a row by; the row itself shows only the title.</summary>
+    public IReadOnlyList<string> Authors { get; init; } = [];
+
     /// <summary>The place among the waiting selections, paused ones too, from 1; null once it has started.</summary>
     public int? QueueNumber { get; init; }
 
@@ -69,6 +72,7 @@ public sealed record SelectedTorrentViewModel(
             entity.GrabberName, entity.CreatedAt, entity.StartedAt, entity.ClientName, entity.SavePath, metadata.MediaType, metadata.TotalSizeBytes,
             entity.PausedAt)
         {
+            Authors = metadata.Authors,
             GrabberKind = entity.GrabberName is { } name ? kindOf?.Invoke(name) : null,
             LastRunLine = lastRun,
             LastRunAt = lastRun is null ? null : entity.LastOutcomeAt,

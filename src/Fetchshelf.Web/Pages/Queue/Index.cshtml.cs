@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Fetchshelf.Clients.Mam;
 using Fetchshelf.Core.AutoDownloader;
+using Fetchshelf.Core.Catalog;
 using Fetchshelf.Data;
 using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
@@ -28,6 +29,10 @@ public class IndexModel(
 
     [BindProperty(SupportsGet = true)]
     public string Dir { get; set; } = SortState.Ascending;
+
+    /// <summary>Words to find in the title or the authors, matched as the Books page's filter box matches them.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Q { get; set; }
 
     /// <summary>Only the selections of one grabber, by its name; null or empty for every one.</summary>
     [BindProperty(SupportsGet = true)]
@@ -71,17 +76,14 @@ public class IndexModel(
     /// <summary>The costs of the selections in the queue, for the Cost filter, in the order of <see cref="SelectedTorrentCost"/>.</summary>
     public IReadOnlyList<string> CostOptions { get; private set; } = [];
 
-    public bool IsFiltered => !string.IsNullOrEmpty(Source) || !string.IsNullOrEmpty(State) || !string.IsNullOrEmpty(Cost);
+    private IReadOnlyList<string> SearchWords => CatalogSearch.Words(Q ?? string.Empty);
 
-    /// <summary>The route values without the filters: what Clear filters leads to, keeping the sort and page size.</summary>
-    public Dictionary<string, string> ClearedRouteValues()
-    {
-        var values = RouteValues();
-        values.Remove(nameof(Source));
-        values.Remove(nameof(State));
-        values.Remove(nameof(Cost));
-        return values;
-    }
+    /// <summary>Whether a filter or the search narrows the queue, so <b>All … matching the filters</b> isn't all of it.</summary>
+    public bool IsFiltered => ClearFilters.Narrowed;
+
+    public ClearFiltersViewModel ClearFilters =>
+        new("/Queue/Index", ClearFiltersViewModel.Without(RouteValues(), nameof(Source), nameof(State), nameof(Cost)),
+            !string.IsNullOrEmpty(Source) || !string.IsNullOrEmpty(State) || !string.IsNullOrEmpty(Cost), SearchWords.Count > 0);
 
     /// <summary>The numbers above the table.</summary>
     public QueueSummary? Summary { get; private set; }
@@ -113,6 +115,11 @@ public class IndexModel(
         if (PageSize != DefaultPageSize)
         {
             values[nameof(PageSize)] = PageSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        if (!string.IsNullOrWhiteSpace(Q))
+        {
+            values[nameof(Q)] = Q;
         }
 
         if (!string.IsNullOrEmpty(Source))
@@ -250,6 +257,12 @@ public class IndexModel(
 
     private IEnumerable<SelectedTorrentViewModel> Filter(IEnumerable<SelectedTorrentViewModel> rows)
     {
+        var words = SearchWords;
+        if (words.Count > 0)
+        {
+            rows = rows.Where(r => CatalogSearch.Matches(string.Join(' ', [r.Title, .. r.Authors]), words));
+        }
+
         if (!string.IsNullOrEmpty(Source))
         {
             rows = rows.Where(r => r.GrabberName == Source);
