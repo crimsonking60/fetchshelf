@@ -52,7 +52,6 @@ setup. If you use one, please report how it went, good or bad (see
 - VIP top-ups from `[bonus]` (`vip = true`): MAM's answer to them has not been seen yet. Wedges and upload credit
   are confirmed.
 - qBittorrent through a [qui](https://getqui.com/) client proxy URL, without `username` and `password`.
-- Read status from Hardcover (`read_status_from_hardcover`).
 - `${NAME}` and `${file:/path}` values in `config.toml`, in Docker.
 - Audiobookshelf library scans (`[audiobookshelf] scan_library`).
 - `[[notify]]`: the Gotify, Discord and Apprise formats follow those services' documented APIs but have not been
@@ -61,7 +60,7 @@ setup. If you use one, please report how it went, good or bad (see
 
 ## Latest release
 
-**2026.12.5** (2026-12-23). See [RELEASES.md](RELEASES.md#2026125---2026-12-23) for what changed, and for
+**2026.12.6** (2026-12-31). See [RELEASES.md](RELEASES.md#2026126---2026-12-31) for what changed, and for
 every earlier release. Its documentation is on the [documentation site](https://fetchshelf.readthedocs.io/en/stable/).
 
 ## Contributing

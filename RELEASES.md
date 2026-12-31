@@ -5,6 +5,87 @@ number within that month. Container images are published as `ghcr.io/crimsonking
 
 Before upgrading, read the **Upgrading** notes of every release between your version and the new one.
 
+## 2026.12.6 - 2026-12-31
+
+**Books read on Hardcover** can be marked as read here. A followed series or author can have **languages of its own**.
+An autograb no longer stalls on queued torrents that **stopped being free**. Settings can take their values from
+**environment variables and files**, and **Audiobookshelf can be asked to scan** a library after its files change. The
+pages now use the same names, buttons and filters throughout, with a **search on the Queue and Duplicates pages**.
+
+### Upgrading
+
+- **Database migrations** run at startup: a new `HardcoverReadMarks` table, and new columns on `SelectedTorrents` and
+  `Follows` (#374, #378, #386). Going back to an older version is not possible. With a
+  [`[backup]`](https://fetchshelf.readthedocs.io/en/v2026.12.6/configuration/#backup) section, a backup is taken first,
+  named `data-<time>-2026.12.5-before-2026.12.6.db`; without one, back up the data folder first.
+- **A queued torrent that is no longer free leaves the queue** when an autograb, a list, Follow or Upgrade picked it for
+  being free. It is picked again if it turns free while that job still finds it. Torrents picked by hand keep waiting,
+  but those picked on the Following and Lists pages before this version can't be told apart from the jobs' own, and
+  leave too (#378).
+- **`${` in a string value of `config.toml` now has a meaning**: `${NAME}` is replaced by an environment variable, and
+  startup stops when there is none by that name. Write a literal `${` as `$${` (#379).
+- **Books take the name of the library whose folder holds them** at startup, so books linked before a `[[library]]` was
+  renamed move to its new name on the Statistics page, in the Torrents page's filter and in the metrics (#375).
+- **Finds waiting in a language no longer searched for** are removed at their series' or author's next search (#386).
+- **New settings**, all off until set:
+  [`read_status_from_hardcover`](https://fetchshelf.readthedocs.io/en/v2026.12.6/configuration/#top-level-settings), with
+  `hardcover_read_interval`, and `scan_library` in
+  [`[audiobookshelf]`](https://fetchshelf.readthedocs.io/en/v2026.12.6/configuration/#scanning-the-library), which needs
+  the token of an Audiobookshelf admin (#374, #380).
+
+### Added
+
+- **Read status from Hardcover**: with `read_status_from_hardcover = true`, besides `read_status = true` and a
+  `[hardcover]` token, the **Hardcover read** job marks the books on the Hardcover *Read* status as read. It never unmarks a book, and a mark taken off by hand stays
+  off. See [Read on Hardcover](https://fetchshelf.readthedocs.io/en/v2026.12.6/user-guide/#read-on-hardcover) (#374).
+- **Following**: **Languages** on a series' or author's own page, to look for it in other languages than the rest: any
+  language, or only the ones ticked. See
+  [Languages of one series or author](https://fetchshelf.readthedocs.io/en/v2026.12.6/configuration/#languages-of-one-series-or-author)
+  (#386).
+- **Configuration**: any string value in `config.toml` can take all or part of its value from an environment variable,
+  `${NAME}`, or a file, `${file:/path}`. See
+  [Values from the environment and from files](https://fetchshelf.readthedocs.io/en/v2026.12.6/configuration/#values-from-the-environment-and-from-files)
+  (#379).
+- **Audiobookshelf**: `scan_library = true` asks Audiobookshelf to scan a library after its files change, for network
+  shares where it doesn't notice new books by itself (#380).
+- **Queue**: a search by title or author, and a **media type** filter (#385, #387).
+- **Duplicates**: a search, sorting by title or date, and pages (#385).
+- **Books**: the looked-up number of pages, in a book's details and as a column in the list, and the ISBN in the
+  details (#382).
+- **Search**: narrators under a result's authors, each leading to more read by them (#376, #377).
+- **A MAM torrent's details**, opened over a list or on their own page, have its buttons: **Download**,
+  **Wedge download** or **Import**, and **Dismiss** for a find on the Following pages. **Open in Books** on a torrent's
+  page and **Open on MAM** in a book's details lead from one to the other, and authors, series and genres are links in
+  more places (#384).
+
+### Changed
+
+- **Queue**: the **Why it waits** texts are shorter, and a missing wedge is named before a missing slot, as wedges have
+  to be bought (#372). **Remove selected** takes every matching row when **All … matching the filters** is
+  ticked; before, it took only the ticked rows (#384).
+- **Autograb**: a run's details list what became of every search result, up to 100 lines, with the reason for each one
+  skipped (#381).
+- **`mark_removed`** also runs while the block's queue is full (#378).
+- **Books**: the list shows narrators under the authors; its Narrators and Genres columns are gone (#382).
+- **All pages**: one name for each thing, such as media types, costs and languages; **Remove record** always asks
+  first (#383). A title on the Duplicates page opens the torrent's details instead of going to MAM (#384).
+- **All lists**: **Clear filters** beside the filters and in an empty list, *Any …* for a filter not set, and the same
+  messages when nothing matches (#385).
+- **Search**: the suggested **Wedge download** button is in the accent colour, no longer close to the colours of the
+  quality pills (#371).
+
+### Fixed
+
+- **Autograb**: a block whose queue was full of torrents that were no longer free stopped selecting anything (#378).
+- **Link**: an Audiobookshelf that was slow or didn't answer could make a book count as failed after its files were
+  placed, and lose its new place. The record is now saved first (#368).
+- **Library names**: the Statistics page, the filters and the settings that go by library name no longer use a
+  library's old name after it is renamed (#375).
+
+### Documentation
+
+- The user guide says which languages and categories an autograb takes when they are left out.
+
 ## 2026.12.5 - 2026-12-23
 
 A fix for 2026.12.4: a `[[qbittorrent]]` without `username` and `password`, as for a
