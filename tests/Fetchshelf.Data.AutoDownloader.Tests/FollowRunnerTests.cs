@@ -31,13 +31,14 @@ public sealed class FollowRunnerTests : IDisposable
     /// <summary>A MAM search result: a book by <paramref name="author"/>, in <paramref name="series"/> when given.</summary>
     private static string Record(
         long mamId, string title, string author = "James S. A. Corey", string? series = null, string? number = null,
-        bool ebook = false, bool free = true, string added = "2026-01-01 00:00:00", int? mediaType = null) => $$"""
+        bool ebook = false, bool free = true, string added = "2026-01-01 00:00:00", int? mediaType = null,
+        Language language = Language.English) => $$"""
         {
             "id": {{mamId}}, "title": "{{title}}", "author_info": "{\"1\":\"{{author}}\"}",
             "narrator_info": "{}", "series_info": "{{(series is null ? "{}" : $"{{\\\"7\\\":[\\\"{series}\\\",\\\"{number}\\\"]}}")}}",
             "isbn": null, "description": null,
             "mediatype": {{mediaType ?? (ebook ? 2 : 1)}}, "main_cat": {{(ebook ? 14 : 13)}}, "maincat": 1, "category": {{(ebook ? 60 : 39)}}, "categories": "[]",
-            "language": 1, "browseflags": 0, "filetype": "{{(ebook ? "epub" : "m4b")}}", "numfiles": 1, "size": "100 MiB",
+            "language": {{(int)language}}, "browseflags": 0, "filetype": "{{(ebook ? "epub" : "m4b")}}", "numfiles": 1, "size": "100 MiB",
             "tags": "", "owner": 1, "owner_name": "uploader", "added": "{{added}}",
             "seeders": 5, "leechers": 1, "times_completed": 1,
             "free": {{(free ? "true" : "false")}}, "personal_freeleech": false, "fl_vip": false, "vip": false,
@@ -519,6 +520,76 @@ public sealed class FollowRunnerTests : IDisposable
         await harness.RunAsync();
 
         Assert.Equal([(1L, FollowFindStatus.New), (3L, FollowFindStatus.Dismissed)], Finds(harness).Select(f => (f.MamId, f.Status)));
+    }
+
+    /// <summary>The settings with one free grab block that takes English books, as the top-level `languages` gives it.</summary>
+    private static FollowSettings EnglishSettings()
+    {
+        var settings = Settings();
+        settings.Grab = [new GrabEntry { Cost = ConfiguredCost.Free, Languages = ["English"] }];
+        return settings;
+    }
+
+    [Fact]
+    public async Task AFollowsOwnLanguages_ReplaceTheGrabBlocks_ForThatFollowOnly()
+    {
+        var harness = CreateHarness(Results(
+            Record(1, "Leviathan Wakes"),
+            Record(2, "Leviatán ébredése", language: Language.Hungarian),
+            Record(3, "Das Erwachen", language: Language.German),
+            Record(4, "Other Book", author: "Ann Other"),
+            Record(5, "Más könyv", author: "Ann Other", language: Language.Hungarian)));
+        var own = Follow(FollowKind.Author, "James S. A. Corey");
+        own.SetLanguages([Language.Hungarian, Language.English]);
+        AddFollows(harness, own, Follow(FollowKind.Author, "Ann Other"));
+
+        await harness.RunAsync(EnglishSettings());
+
+        Assert.Equal([1L, 2L, 4L], Finds(harness).Select(f => f.MamId).Order());
+        static string Languages(string body) => string.Join(',', System.Text.Json.JsonDocument.Parse(body).RootElement
+            .GetProperty("tor").GetProperty("browse_lang").EnumerateArray().Select(l => l.ToString()).Order());
+        Assert.Equal(
+            new[] { "1", string.Join(',', new[] { "1", ((int)Language.Hungarian).ToString(System.Globalization.CultureInfo.InvariantCulture) }.Order()) }.Order(),
+            harness.Searches.Select(Languages).Order());
+    }
+
+    [Fact]
+    public async Task AFollowInAnyLanguage_IsSearchedWithoutALanguage_AndTakesThemAll()
+    {
+        var harness = CreateHarness(Results(
+            Record(1, "Leviathan Wakes"),
+            Record(3, "Das Erwachen", language: Language.German)));
+        var follow = Follow(FollowKind.Author, "James S. A. Corey");
+        follow.SetLanguages([]);
+        AddFollows(harness, follow);
+
+        await harness.RunAsync(EnglishSettings());
+
+        Assert.Equal([1L, 3L], Finds(harness).Select(f => f.MamId).Order());
+        Assert.DoesNotContain("browse_lang\":[", Assert.Single(harness.Searches));
+    }
+
+    [Fact]
+    public async Task BackToTheDefaultLanguages_RemovesWhatWaitsInAnother_ReturnedOrNot_KeepingTheDismissedOnes()
+    {
+        var answer = new StrongBox<string>(Results(
+            Record(1, "Leviathan Wakes"),
+            Record(2, "Leviatán ébredése", language: Language.Hungarian),
+            Record(3, "Calibán háborúja", language: Language.Hungarian)));
+        var harness = SwitchingHarness(answer);
+        var follow = Follow(FollowKind.Author, "James S. A. Corey");
+        follow.SetLanguages([]);
+        AddFollows(harness, follow);
+        await harness.RunAsync(EnglishSettings());
+        harness.Context.FollowFinds.Single(f => f.MamId == 3).Status = FollowFindStatus.Dismissed;
+        harness.Context.Follows.Single().SetLanguages(null);
+        await harness.Context.SaveChangesAsync();
+
+        answer.Value = Results();
+        await MakeDueAsync(harness);
+        await harness.RunAsync(EnglishSettings());
+
+        Assert.Equal([1L, 3L], Finds(harness).Select(f => f.MamId).Order());
     }
 
     /// <summary>The settings with one free grab block that takes only uploads from June 2026 on.</summary>

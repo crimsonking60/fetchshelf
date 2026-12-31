@@ -179,6 +179,94 @@ public partial class FollowPagesTests
         Assert.Contains("<span class=\"muted follow-formats\">ebooks only</span>", list);
     }
 
+    private static Task<HttpResponseMessage> PostLanguagesAsync(FetchshelfWebAppFixture fixture, HttpClient client, string choice, string? language = null)
+    {
+        var page = FollowPage(fixture);
+        var form = new Dictionary<string, string>
+        {
+            ["followId"] = FollowOf(fixture, FollowKind.Author, "jamessacorey")!.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["choice"] = choice,
+            ["returnUrl"] = page,
+        };
+        if (language is not null)
+        {
+            form["languages"] = language;
+        }
+
+        return PostAsync(client, page, "/Following?handler=Languages", form);
+    }
+
+    [Fact]
+    public async Task FollowPage_OwnLanguages_AreShown_ListOnlyTheirFinds_AndMakeTheNextSearchReadEverything()
+    {
+        using var fixture = new FetchshelfWebAppFixture("languages = [\"English\"]\n" + ConfigWithFollow);
+        await SeedFindAsync(fixture);
+        AddFind(fixture, 20, "Leviatán ébredése");
+        AddFind(fixture, 21, "Persepolis Rising");
+        using (var scope = fixture.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>();
+            dbContext.FollowFinds.Single(f => f.MamId == 20).Language = "Hungarian";
+            dbContext.FollowFinds.Single(f => f.MamId == 21).Language = "English";
+            var follow = dbContext.Follows.Single();
+            (follow.LastSearchedAt, follow.FullySearchedAt, follow.NothingOnMamAt) = (DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+            dbContext.SaveChanges();
+        }
+
+        using var client = fixture.CreateClient();
+        var before = WebUtility.HtmlDecode(await client.GetStringAsync(FollowPage(fixture)));
+        var after = WebUtility.HtmlDecode(await (await PostLanguagesAsync(fixture, client, "Chosen", "Hungarian")).Content.ReadAsStringAsync());
+
+        Assert.Contains("<summary>Languages: default (English)</summary>", before);
+        Assert.Contains("Persepolis Rising", before);
+        Assert.Contains("<summary>Languages: Hungarian</summary>", after);
+        Assert.Contains("The author James S. A. Corey: Hungarian. The next search reads everything MAM has for it.", after);
+        Assert.Contains("Author, Followed - download yourself. In Hungarian.", after);
+        Assert.DoesNotContain("Persepolis Rising", after);
+        // One find is Hungarian; the other has no language recorded, and stays until a search tells.
+        Assert.Contains("To look at: 2", after);
+        var saved = FollowOf(fixture, FollowKind.Author, "jamessacorey")!;
+        Assert.Equal([Language.Hungarian], saved.GetLanguages());
+        Assert.NotNull(saved.LastSearchedAt);
+        Assert.Null(saved.FullySearchedAt);
+        Assert.Null(saved.NothingOnMamAt);
+        var list = WebUtility.HtmlDecode(await client.GetStringAsync("/Following"));
+        Assert.Contains("<div class=\"muted follow-languages\">Hungarian</div>", list);
+        Assert.Matches(@"class=""nav-badge""[^>]*>2<", list);
+    }
+
+    [Fact]
+    public async Task FollowPage_AnyLanguage_AndBackToTheDefault()
+    {
+        using var fixture = new FetchshelfWebAppFixture("languages = [\"English\"]\n" + ConfigWithFollow);
+        await SeedFindAsync(fixture);
+        using var client = fixture.CreateClient();
+
+        var any = WebUtility.HtmlDecode(await (await PostLanguagesAsync(fixture, client, "Any")).Content.ReadAsStringAsync());
+        Assert.Contains("<summary>Languages: any language</summary>", any);
+        Assert.Empty(FollowOf(fixture, FollowKind.Author, "jamessacorey")!.GetLanguages()!);
+
+        var back = WebUtility.HtmlDecode(await (await PostLanguagesAsync(fixture, client, "Default")).Content.ReadAsStringAsync());
+        Assert.Contains("<summary>Languages: default (English)</summary>", back);
+        Assert.Null(FollowOf(fixture, FollowKind.Author, "jamessacorey")!.GetLanguages());
+    }
+
+    [Fact]
+    public async Task FollowPage_OnlyTheseWithNoneTicked_ChangesNothing_AndSaysSo()
+    {
+        using var fixture = new FetchshelfWebAppFixture(ConfigWithFollow);
+        await SeedFindAsync(fixture);
+        using var client = fixture.CreateClient();
+
+        var html = WebUtility.HtmlDecode(await (await PostLanguagesAsync(fixture, client, "Chosen")).Content.ReadAsStringAsync());
+        var unknown = await PostLanguagesAsync(fixture, client, "Chosen", "Klingon");
+
+        Assert.Contains("No language was ticked, so the languages stay as they were.", html);
+        Assert.Contains("<summary>Languages: default (any language)</summary>", html);
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        Assert.Null(FollowOf(fixture, FollowKind.Author, "jamessacorey")!.GetLanguages());
+    }
+
     [Fact]
     public async Task FollowPage_ChangeToAuto_ReloadsThePageWithTheNewMode()
     {

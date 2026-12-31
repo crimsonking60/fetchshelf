@@ -1,4 +1,5 @@
 using System.Globalization;
+using Fetchshelf.Core.Metadata;
 using Fetchshelf.Data;
 using Fetchshelf.Data.AutoDownloader;
 using Fetchshelf.Data.Configuration;
@@ -24,6 +25,14 @@ public class DetailModel(FetchshelfSettings settings, FetchshelfDbContext dbCont
         lastSearched + TimeSpan.FromHours(settings.Follow?.SearchAgainAfter ?? FollowSettings.DefaultSearchAgainAfterHours);
 
     public FollowActionsViewModel? Actions { get; private set; }
+
+    /// <summary>The languages searched while the follow has none of its own: "English", or "any language".</summary>
+    public string DefaultLanguagesLabel =>
+        IndexModel.LanguagesLabel(FollowQueries.DefaultLanguages(settings.Follow?.Grab ?? []));
+
+    /// <summary>Every language there is, by the name shown.</summary>
+    public static IReadOnlyList<(Language Language, string Name)> AllLanguages { get; } =
+        [.. Enum.GetValues<Language>().Select(l => (l, LanguageNameResolver.DisplayName(l))).OrderBy(l => l.Item2, StringComparer.Ordinal)];
 
     /// <summary>A link to this page showing other finds, keeping the format, sort and page size.</summary>
     public Dictionary<string, string> RouteValuesFor(FindShow show) => List!.RouteValuesFor(List.Query with { Show = show });

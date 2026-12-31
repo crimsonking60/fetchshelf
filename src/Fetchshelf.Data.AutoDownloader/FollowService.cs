@@ -69,30 +69,63 @@ public static class FollowQueries
     public static bool CanBeNotFree(IReadOnlyList<GrabEntry> blocks) => blocks.Any(block => block.Cost == ConfiguredCost.Free);
 
     /// <summary>
+    /// The languages the grab blocks take together, which a follow without languages of its own is searched in; empty when
+    /// a block takes any.
+    /// </summary>
+    public static IReadOnlyList<Language> DefaultLanguages(IReadOnlyList<GrabEntry> blocks)
+    {
+        var filters = blocks.Select(SharedFilterConfigMapper.ToTorrentFilter).ToList();
+        return filters.Any(f => f.Languages is not { Count: > 0 }) ? [] : filters.SelectMany(f => f.Languages!).Distinct().ToList();
+    }
+
+    /// <summary>A find with its follow, and whether the follow looks for the find's format and language.</summary>
+    private sealed class FollowedFind
+    {
+        public required FollowFindEntity Find { get; init; }
+
+        public required FollowEntity Follow { get; init; }
+
+        public required bool LookedFor { get; init; }
+    }
+
+    /// <summary>
+    /// The finds of the followed series and authors, not the ignored ones. <c>LookedFor</c> is
+    /// <see cref="FollowEntity.TakesSide"/> and <see cref="FollowEntity.TakesLanguage"/>, written so the database can tell.
+    /// </summary>
+    private static IQueryable<FollowedFind> FollowedFinds(FetchshelfDbContext dbContext) =>
+        from find in dbContext.FollowFinds
+        join follow in dbContext.Follows on find.FollowId equals follow.Id
+        where follow.Mode != FollowMode.Ignore
+        select new FollowedFind
+        {
+            Find = find,
+            Follow = follow,
+            LookedFor = (follow.Formats == FollowFormats.Both || find.MediaSide == (follow.Formats == FollowFormats.Audiobooks ? "Audio" : "Ebook"))
+                && (follow.Languages == null || follow.Languages == "" || find.Language == null || follow.Languages.Contains("," + find.Language + ",")),
+        };
+
+    /// <summary>
     /// Finds waiting to be looked at: new ones, and wanted ones, which can still be downloaded at another cost, in a
-    /// format a grab block takes (<see cref="WantedSides"/>) and the follow looks for (<see cref="FollowEntity.Formats"/>).
-    /// Finds of an ignored series are left out: the Following page doesn't list those.
+    /// format a grab block takes (<see cref="WantedSides"/>), and in a format and language the follow looks for. Finds of an ignored series are left out: the Following page doesn't list those.
     /// </summary>
     public static Task<int> WaitingCountAsync(
         FetchshelfDbContext dbContext, IReadOnlySet<string> wantedSides, CancellationToken cancellationToken = default) =>
-        (from find in dbContext.FollowFinds
-         join follow in dbContext.Follows on find.FollowId equals follow.Id
-         where follow.Mode != FollowMode.Ignore && (find.Status == FollowFindStatus.New || find.Status == FollowFindStatus.Wanted)
-             && wantedSides.Contains(find.MediaSide) && (follow.Formats == FollowFormats.Both || find.MediaSide == (follow.Formats == FollowFormats.Audiobooks ? "Audio" : "Ebook"))
-         select find.Id).CountAsync(cancellationToken);
+        FollowedFinds(dbContext)
+            .Where(row => row.LookedFor && (row.Find.Status == FollowFindStatus.New || row.Find.Status == FollowFindStatus.Wanted)
+                && wantedSides.Contains(row.Find.MediaSide))
+            .CountAsync(cancellationToken);
 
     /// <summary>
-    /// The follows on Auto with new finds to look at, in a format a grab block takes and the follow looks for: their next
+    /// The follows on Auto with new finds to look at, in a format a grab block takes, and a format and language the follow looks for: their next
     /// search selects them, so the Follow job takes them first (<see cref="FollowQueue.Order"/>). Not-free finds don't
     /// count, as a search leaves them as they are while no block's cost accepts them.
     /// </summary>
     public static async Task<IReadOnlySet<int>> WithFindsToSelectAsync(
         FetchshelfDbContext dbContext, IReadOnlySet<string> wantedSides, CancellationToken cancellationToken = default) =>
-        (await (from find in dbContext.FollowFinds
-                join follow in dbContext.Follows on find.FollowId equals follow.Id
-                where follow.Mode == FollowMode.Download && find.Status == FollowFindStatus.New
-                    && wantedSides.Contains(find.MediaSide) && (follow.Formats == FollowFormats.Both || find.MediaSide == (follow.Formats == FollowFormats.Audiobooks ? "Audio" : "Ebook"))
-                select follow.Id).Distinct().ToListAsync(cancellationToken))
+        (await FollowedFinds(dbContext)
+            .Where(row => row.LookedFor && row.Follow.Mode == FollowMode.Download && row.Find.Status == FollowFindStatus.New
+                && wantedSides.Contains(row.Find.MediaSide))
+            .Select(row => row.Follow.Id).Distinct().ToListAsync(cancellationToken))
         .ToHashSet();
 
     /// <summary>
@@ -104,19 +137,21 @@ public static class FollowQueries
     {
         var follows = await dbContext.Follows.AsNoTracking().Where(f => f.Mode != FollowMode.Ignore).ToListAsync(cancellationToken);
         var counts = (await dbContext.FollowFinds
-                .Select(f => new { f.FollowId, f.Status, f.MediaSide, Linked = dbContext.Torrents.Any(t => t.MamId == f.MamId && (t.LibraryPath != null || t.ReplacedWithTorrentId != null)) })
-                .GroupBy(f => new { f.FollowId, f.Status, f.MediaSide, f.Linked })
-                .Select(g => new { g.Key.FollowId, g.Key.Status, g.Key.MediaSide, g.Key.Linked, Count = g.Count() })
+                .Select(f => new { f.FollowId, f.Status, f.MediaSide, f.Language, Linked = dbContext.Torrents.Any(t => t.MamId == f.MamId && (t.LibraryPath != null || t.ReplacedWithTorrentId != null)) })
+                .GroupBy(f => new { f.FollowId, f.Status, f.MediaSide, f.Language, f.Linked })
+                .Select(g => new { g.Key.FollowId, g.Key.Status, g.Key.MediaSide, g.Key.Language, g.Key.Linked, Count = g.Count() })
                 .ToListAsync(cancellationToken))
             .ToLookup(c => c.FollowId);
         return follows.Select(follow =>
         {
             var own = counts[follow.Id].ToList();
-            int Count(Func<FollowFindStatus, string, bool, bool> which) => own.Where(c => which(c.Status, c.MediaSide, c.Linked)).Sum(c => c.Count);
+            int Count(Func<FollowFindStatus, bool, bool, bool> which) => own
+                .Where(c => which(c.Status, wantedSides.Contains(c.MediaSide) && follow.TakesSide(c.MediaSide) && follow.TakesLanguage(c.Language), c.Linked))
+                .Sum(c => c.Count);
             return new FollowSummary(
                 follow,
-                ToLookAt: Count((status, side, _) => status is FollowFindStatus.New or FollowFindStatus.Wanted && wantedSides.Contains(side) && follow.TakesSide(side)),
-                NotFree: Count((status, side, _) => status == FollowFindStatus.Wanted && wantedSides.Contains(side) && follow.TakesSide(side)),
+                ToLookAt: Count((status, lookedFor, _) => status is FollowFindStatus.New or FollowFindStatus.Wanted && lookedFor),
+                NotFree: Count((status, lookedFor, _) => status == FollowFindStatus.Wanted && lookedFor),
                 Selected: Count((status, _, linked) => status == FollowFindStatus.Selected && !linked),
                 InLibrary: Count((status, _, linked) => status == FollowFindStatus.Owned || (status == FollowFindStatus.Selected && linked)));
         }).ToList();
@@ -136,14 +171,11 @@ public static class FollowQueries
         FetchshelfDbContext dbContext, int? followId, FindShow show, string? side, IReadOnlySet<string> wantedSides,
         CancellationToken cancellationToken = default)
     {
-        // A find waiting in a format the follow no longer looks for isn't listed at all, until the next search removes it.
-        var query = from find in dbContext.FollowFinds.AsNoTracking()
-                    join follow in dbContext.Follows.AsNoTracking() on find.FollowId equals follow.Id
-                    where follow.Mode != FollowMode.Ignore
-                        && (follow.Formats == FollowFormats.Both
-                            || find.MediaSide == (follow.Formats == FollowFormats.Audiobooks ? "Audio" : "Ebook")
-                            || (find.Status != FollowFindStatus.New && find.Status != FollowFindStatus.Wanted))
-                    select new { find, follow, linked = dbContext.Torrents.Any(t => t.MamId == find.MamId && (t.LibraryPath != null || t.ReplacedWithTorrentId != null)) };
+        // A find waiting in a format or language the follow no longer looks for isn't listed at all, until the next search
+        // removes it.
+        var query = from row in FollowedFinds(dbContext).AsNoTracking()
+                    where row.LookedFor || (row.Find.Status != FollowFindStatus.New && row.Find.Status != FollowFindStatus.Wanted)
+                    select new { find = row.Find, follow = row.Follow, linked = dbContext.Torrents.Any(t => t.MamId == row.Find.MamId && (t.LibraryPath != null || t.ReplacedWithTorrentId != null)) };
         if (followId is { } id)
         {
             query = query.Where(row => row.follow.Id == id);
@@ -279,6 +311,31 @@ public sealed class FollowService(
         {
             follow.Formats = formats;
             await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return follow;
+    }
+
+    /// <summary>
+    /// Sets the languages the follow is searched in, in place of the grab blocks': empty for any, null for the blocks' own.
+    /// Its next search then reads every page, as older books in a language just added were never looked at. Finds waiting
+    /// in a language left out are removed by that search; with languages of its own, the follow stops listing them at
+    /// once. Null when the follow is gone.
+    /// </summary>
+    public async Task<FollowEntity?> SetLanguagesAsync(
+        int followId, IReadOnlyCollection<Language>? languages, CancellationToken cancellationToken = default)
+    {
+        var follow = await dbContext.Follows.FirstOrDefaultAsync(f => f.Id == followId, cancellationToken);
+        if (follow is not null)
+        {
+            var before = follow.Languages;
+            follow.SetLanguages(languages);
+            if (follow.Languages != before)
+            {
+                // "Nothing on MAM under this name" was found in the languages before.
+                (follow.FullySearchedAt, follow.NothingOnMamAt) = (null, null);
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
         }
 
         return follow;

@@ -1,3 +1,5 @@
+using Fetchshelf.Core.Metadata;
+
 namespace Fetchshelf.Data.Entities;
 
 /// <summary>What a follow is of.</summary>
@@ -107,6 +109,36 @@ public sealed class FollowEntity
         FollowFormats.Ebooks => mediaSide == "Ebook",
         _ => true,
     };
+
+    /// <summary>
+    /// The languages looked for, in place of those of the `[[follow.grab]]` blocks: null for the blocks' own, empty for any,
+    /// else <c>Language</c> enum names, each with a comma before and after it (",English,Hungarian,"), so a query can look
+    /// one up. Read with <see cref="GetLanguages"/>, written with <see cref="SetLanguages"/>.
+    /// </summary>
+    public string? Languages { get; set; }
+
+    /// <summary>The languages chosen for this follow; empty for any language, null when the grab blocks' languages apply.</summary>
+    public IReadOnlyList<Language>? GetLanguages() =>
+        Languages?.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Where(name => Enum.TryParse<Language>(name, out var language) && Enum.IsDefined(language))
+            .Select(Enum.Parse<Language>)
+            .ToList();
+
+    /// <summary>Sets <see cref="Languages"/>, in the order of their names; empty for any language, null for the grab blocks' own.</summary>
+    public void SetLanguages(IReadOnlyCollection<Language>? languages) =>
+        Languages = languages switch
+        {
+            null => null,
+            { Count: 0 } => string.Empty,
+            _ => $",{string.Join(',', languages.Select(l => l.ToString()).Distinct().Order(StringComparer.Ordinal))},",
+        };
+
+    /// <summary>
+    /// Whether <see cref="Languages"/> takes a find's <see cref="FollowFindEntity.Language"/>. One recorded before
+    /// languages were kept is taken, as is every find while the grab blocks' languages apply.
+    /// </summary>
+    public bool TakesLanguage(string? language) =>
+        string.IsNullOrEmpty(Languages) || language is null || Languages.Contains($",{language},", StringComparison.Ordinal);
 
     public required DateTimeOffset CreatedAt { get; set; }
 
