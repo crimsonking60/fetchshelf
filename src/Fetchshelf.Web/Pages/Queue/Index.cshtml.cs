@@ -42,6 +42,10 @@ public class IndexModel(
     [BindProperty(SupportsGet = true)]
     public string? State { get; set; }
 
+    /// <summary>Only the selections of this media type, by its enum name (<c>ComicBook</c>); null or empty for every one.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? MediaType { get; set; }
+
     /// <summary>Only the selections with this cost (<c>Ratio</c>, <c>UseWedge</c>...); null or empty for every cost.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Cost { get; set; }
@@ -73,6 +77,9 @@ public class IndexModel(
     public static readonly IReadOnlyList<(string Value, string Label)> StateOptions =
         [("waiting", "Waiting"), ("paused", "Paused"), ("downloading", "Downloading")];
 
+    /// <summary>The media types of the selections in the queue, and the chosen one, for the Media type filter, by label.</summary>
+    public IReadOnlyList<string> MediaTypeOptions { get; private set; } = [];
+
     /// <summary>The costs of the selections in the queue, for the Cost filter, in the order of <see cref="SelectedTorrentCost"/>.</summary>
     public IReadOnlyList<string> CostOptions { get; private set; } = [];
 
@@ -82,8 +89,8 @@ public class IndexModel(
     public bool IsFiltered => ClearFilters.Narrowed;
 
     public ClearFiltersViewModel ClearFilters =>
-        new("/Queue/Index", ClearFiltersViewModel.Without(RouteValues(), nameof(Source), nameof(State), nameof(Cost)),
-            !string.IsNullOrEmpty(Source) || !string.IsNullOrEmpty(State) || !string.IsNullOrEmpty(Cost), SearchWords.Count > 0);
+        new("/Queue/Index", ClearFiltersViewModel.Without(RouteValues(), nameof(Source), nameof(State), nameof(MediaType), nameof(Cost)),
+            !string.IsNullOrEmpty(Source) || !string.IsNullOrEmpty(State) || !string.IsNullOrEmpty(MediaType) || !string.IsNullOrEmpty(Cost), SearchWords.Count > 0);
 
     /// <summary>The numbers above the table.</summary>
     public QueueSummary? Summary { get; private set; }
@@ -130,6 +137,11 @@ public class IndexModel(
         if (!string.IsNullOrEmpty(State))
         {
             values[nameof(State)] = State;
+        }
+
+        if (!string.IsNullOrEmpty(MediaType))
+        {
+            values[nameof(MediaType)] = MediaType;
         }
 
         if (!string.IsNullOrEmpty(Cost))
@@ -179,6 +191,15 @@ public class IndexModel(
             .GroupBy(r => r.GrabberName!)
             .Select(g => (g.Key, g.First().GrabberLabel ?? g.Key))
             .OrderBy(o => o.Item2, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        MediaTypeOptions = rows
+            .Select(r => r.MediaType?.ToString())
+            .Append(MediaType)
+            .Where(type => !string.IsNullOrEmpty(type))
+            .Select(type => type!)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(MediaTypeLabels.OfName, StringComparer.Ordinal)
             .ToList();
 
         CostOptions = rows
@@ -266,6 +287,11 @@ public class IndexModel(
         if (!string.IsNullOrEmpty(Source))
         {
             rows = rows.Where(r => r.GrabberName == Source);
+        }
+
+        if (!string.IsNullOrEmpty(MediaType))
+        {
+            rows = rows.Where(r => r.MediaType?.ToString() == MediaType);
         }
 
         if (!string.IsNullOrEmpty(Cost))

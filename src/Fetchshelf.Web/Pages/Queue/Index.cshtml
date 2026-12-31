@@ -85,6 +85,13 @@
                 <option value="@value" selected="@(value == Model.State)">@label</option>
             }
         </select>
+        <select name="MediaType" aria-label="Media type" onchange="this.form.requestSubmit()">
+            <option value="">Any media type</option>
+            @foreach (var mediaType in Model.MediaTypeOptions)
+            {
+                <option value="@mediaType" selected="@(mediaType == Model.MediaType)">@MediaTypeLabels.OfName(mediaType)</option>
+            }
+        </select>
         <select name="Cost" aria-label="Cost" onchange="this.form.requestSubmit()">
             <option value="">Any cost</option>
             @foreach (var cost in Model.CostOptions)

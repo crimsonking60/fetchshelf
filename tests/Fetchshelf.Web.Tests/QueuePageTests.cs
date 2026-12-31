@@ -712,6 +712,53 @@ public partial class QueuePageTests
         Assert.Contains("<a id=\"clear-filters\" href=\"/Queue?Sort=Title\">Clear filters</a>", Filters(html));
     }
 
+    [Fact]
+    public async Task Get_MediaTypeFilter_OffersWhatTheQueueHolds_AndPausesOnlyThatType()
+    {
+        using var fixture = new FetchshelfWebAppFixture();
+        await SeedSelectedAsync(fixture, "Lantern", mamId: 1, position: 1);
+        await SeedSelectedAsync(fixture, "Dusk", mamId: 2, position: 2, mediaType: Fetchshelf.Core.Metadata.MediaType.ComicBook);
+        await SeedSelectedAsync(fixture, "Tide Songs", mamId: 3, position: 3, mediaType: Fetchshelf.Core.Metadata.MediaType.ComicBook);
+        var client = fixture.CreateNoRedirectClient();
+
+        static string[] Options(string html)
+        {
+            var select = html[html.IndexOf("<select name=\"MediaType\"", StringComparison.Ordinal)..];
+            return ValueAttributePattern().Matches(select[..select.IndexOf("</select>", StringComparison.Ordinal)]).Select(m => m.Groups[1].Value).ToArray();
+        }
+
+        Assert.Equal(["", "Audiobook", "ComicBook"], Options(await client.GetStringAsync("/queue")));
+
+        var html = await client.GetStringAsync("/queue?MediaType=ComicBook&Sort=Title&PageSize=1");
+
+        Assert.DoesNotContain(">Lantern</a>", html);
+        Assert.Contains("All 2 matching the filters", html);
+        Assert.Contains("<option value=\"ComicBook\" selected=\"selected\">Comic book</option>", html);
+        Assert.Contains("<a id=\"clear-filters\" href=\"/Queue?Sort=Title&amp;PageSize=1\">Clear filters</a>", html);
+
+        // The page's own form address, so the filter goes along with the button.
+        var action = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(html, "action=\"([^\"]*handler=Bulk[^\"]*)\"").Groups[1].Value);
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["allMatching"] = "true",
+            ["bulkAction"] = "pause",
+            ["__RequestVerificationToken"] = ExtractAntiforgeryToken(html),
+        });
+        var response = await client.PostAsync(action, form);
+
+        Assert.Contains("MediaType=ComicBook", response.Headers.Location!.OriginalString);
+        using (var scope = fixture.CreateScope())
+        {
+            Assert.Equal([2L, 3L], scope.ServiceProvider.GetRequiredService<FetchshelfDbContext>().SelectedTorrents
+                .Where(s => s.PausedAt != null).Select(s => s.MamId).OrderBy(id => id).ToArray());
+        }
+
+        // A type nothing in the queue has any more stays the one chosen, so the dropdown says why the list is empty.
+        var none = await client.GetStringAsync("/queue?MediaType=Manga");
+        Assert.Equal(["", "Audiobook", "ComicBook", "Manga"], Options(none));
+        Assert.Contains("No torrents in the queue match the filters.", none);
+    }
+
     [Theory]
     [InlineData("lantern", new[] { "Lantern", "Lantern Tales" })]
     [InlineData("emile", new[] { "Dusk" })]
