@@ -52,6 +52,12 @@ public sealed class FetchshelfSettings
     public bool DryJobButtons { get; set; } = true;
 
     /// <summary>
+    /// `log_mam_calls`: write every call to MAM to the log from startup, with its URL, what it posts and the HTTP status
+    /// of the answer. The Config page turns it on and off until the next restart. Off by default.
+    /// </summary>
+    public bool LogMamCalls { get; set; }
+
+    /// <summary>
     /// Undocumented, for maintainers: when true, every page starts with a thin red bar, to tell a development install
     /// from a production one at a glance.
     /// </summary>

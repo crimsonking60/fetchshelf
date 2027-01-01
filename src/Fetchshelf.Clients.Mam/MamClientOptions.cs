@@ -16,5 +16,8 @@ public sealed record MamClientOptions
     /// </summary>
     public string UserAgent { get; init; } = "Fetchshelf";
 
+    /// <summary>Whether every call is written to the log from the start; see <see cref="MamClient.LogCalls"/>.</summary>
+    public bool LogCalls { get; init; }
+
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
 }

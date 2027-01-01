@@ -1,3 +1,4 @@
+using Fetchshelf.Clients.Mam;
 using Fetchshelf.Core.AutoDownloader;
 using Fetchshelf.Core.Notifications;
 using Fetchshelf.Data.AutoDownloader;
@@ -11,11 +12,11 @@ namespace Fetchshelf.Web.Pages.Config;
 /// <summary>
 /// The Config page: a read-only view of the active configuration (secrets
 /// hidden), a trigger link per `[[autograb]]` entry, an "apply to existing torrents" action per `[[tag]]` rule, and
-/// "Send a test message" per `[[notify]]` block.
+/// "Send a test message" per `[[notify]]` block. The log of MAM calls can be turned on and off until the next restart.
 /// </summary>
 public class IndexModel(
     FetchshelfSettings settings, RetroactiveTagApplier retroactiveTagApplier, Notifier notifier, NotificationDelivery notificationDelivery,
-    ListCatalog listCatalog, ILogger<IndexModel> logger) : PageModel
+    ListCatalog listCatalog, MamClient mamClient, ILogger<MamClient> mamLogger, ILogger<IndexModel> logger) : PageModel
 {
     public const string HiddenPlaceholder = "(hidden)";
 
@@ -27,6 +28,12 @@ public class IndexModel(
     public bool ActionFailed { get; set; }
 
     public FetchshelfSettings Settings => settings;
+
+    /// <summary>Whether calls to MAM are written to the log now: `log_mam_calls`, or what the button here last set.</summary>
+    public bool LogsMamCalls => mamClient.LogCalls;
+
+    /// <summary>Whether `FETCHSHELF_LOG` lets those lines through; at `warning` or `error` they are left out.</summary>
+    public bool LogLevelShowsMamCalls => mamLogger.IsEnabled(LogLevel.Information);
 
     /// <summary>How many lists are set on the Lists page, run or not; this page only shows config.toml's.</summary>
     public int PageLists => listCatalog.Lists.Count(list => list.FromPage) + listCatalog.Problems.Count;
@@ -57,6 +64,18 @@ public class IndexModel(
         ActionMessage = result.Succeeded
             ? $"Sent a test message to {target.Name}: {result.Describe()}."
             : $"Could not send a test message to {target.Name}: {result.Describe()}.";
+        return RedirectToPage();
+    }
+
+    /// <summary>
+    /// Turns the log of MAM calls on or off until the next restart, when `log_mam_calls` applies again. The form says
+    /// which, so sending it twice, or from a page opened earlier, doesn't turn it back.
+    /// </summary>
+    public IActionResult OnPostLogMamCalls(bool enabled)
+    {
+        mamClient.LogCalls = enabled;
+        logger.LogInformation("Logging of MAM calls {State} on the Config page", enabled ? "enabled" : "disabled");
+        ActionMessage = enabled ? "MAM calls are now logged." : "MAM calls are no longer logged.";
         return RedirectToPage();
     }
 
