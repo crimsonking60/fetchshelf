@@ -99,6 +99,36 @@ public sealed partial class MamClient(
     /// </summary>
     public event Action<MamCall>? CallCompleted;
 
+    private volatile bool _logCalls = options.LogCalls;
+
+    /// <summary>
+    /// Whether every call is written to the log: its method, its URL, what it posts and the HTTP status of the answer,
+    /// never the answer itself. It can be changed at any time, and applies from the next call answered.
+    /// </summary>
+    public bool LogCalls
+    {
+        get => _logCalls;
+        set => _logCalls = value;
+    }
+
+    /// <summary>
+    /// Writes one call to the log when <see cref="LogCalls"/> is on. The `mam_id` cookie is a header, which is not
+    /// logged, and a download's personal token is left out of the URL.
+    /// </summary>
+    private async Task LogCallAsync(HttpRequestMessage request, int? statusCode, string? failure)
+    {
+        if (!LogCalls || request.RequestUri is not { } uri)
+        {
+            return;
+        }
+
+        var url = $"{uri.GetLeftPart(UriPartial.Authority)}{RedactDownloadHash(uri.AbsolutePath)}{uri.Query}";
+        var payload = request.Content is null ? "" : $" {await request.Content.ReadAsStringAsync(CancellationToken.None)}";
+        _logger.LogInformation(
+            "MAM call: {Method} {Url}{Payload} -> {Answer}",
+            request.Method.Method, url, payload, statusCode is { } status ? $"HTTP {status}" : $"no answer ({failure})");
+    }
+
     private void ReportCall(HttpRequestMessage request, DateTimeOffset startedAt, long started, int? statusCode, string? failure)
     {
         if (CallCompleted is null)
@@ -445,7 +475,9 @@ public sealed partial class MamClient(
         }
         catch (Exception ex)
         {
-            ReportCall(request, startedAt, started, null, DescribeFailure(ex, cancellationToken));
+            var failure = DescribeFailure(ex, cancellationToken);
+            ReportCall(request, startedAt, started, null, failure);
+            await LogCallAsync(request, null, failure);
             if (!mayRetry || !IsNoAnswer(ex, cancellationToken))
             {
                 throw;
@@ -458,6 +490,7 @@ public sealed partial class MamClient(
         }
 
         ReportCall(request, startedAt, started, (int)response.StatusCode, null);
+        await LogCallAsync(request, (int)response.StatusCode, null);
 
         if (mayRetry && (int)response.StatusCode is 502 or 503 or 504)
         {

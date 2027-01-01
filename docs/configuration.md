@@ -77,8 +77,8 @@ to `5-everything.toml`, which uses every option.
   [Values from the environment and from files](#values-from-the-environment-and-from-files).
 - **Read-only view.** The Config page in the web UI shows the active configuration with secrets hidden.
   Changes to the file take effect after a restart.
-- **Logging** is not part of the file: `FETCHSHELF_LOG` sets the level and `FETCHSHELF_LOG_DIR` enables a
-  rolling log file in addition to console output.
+- **Logging** is not part of the file, except [`log_mam_calls`](#top-level-settings): `FETCHSHELF_LOG` sets the
+  level and `FETCHSHELF_LOG_DIR` enables a rolling log file in addition to console output.
 
 ### Values from the environment and from files
 
@@ -288,6 +288,7 @@ These go at the top of the file, before any section.
 | `page_explanations` | `true` | Show a short explanation under each page title in the web UI. |
 | `job_explanations` | `true` | Show a short description of each job on the Jobs page. |
 | `dry_job_buttons` | `true` | Show **Dry run** next to **Run now** on the Jobs page for autograbs, lists, Follow and Upgrade. `false` hides the buttons; `dry_run` in a block still works. |
+| `log_mam_calls` | `false` | Write every call to MAM to the log: its method, URL, what it posts and the HTTP status of the answer. The **Config** page turns it on and off without a restart. See [Logging the calls to MAM](user-guide.md#logging-the-calls-to-mam). |
 
 Notes:
 

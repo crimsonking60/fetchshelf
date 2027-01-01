@@ -22,7 +22,12 @@ public static class ClientServices
 {
     public static IServiceCollection AddMam(this IServiceCollection services, FetchshelfSettings settings)
     {
-        services.AddSingleton(new MamClientOptions { MamId = settings.MamId, UserAgent = $"Fetchshelf/{AppVersion.Current}" });
+        services.AddSingleton(new MamClientOptions
+        {
+            MamId = settings.MamId,
+            UserAgent = $"Fetchshelf/{AppVersion.Current}",
+            LogCalls = settings.LogMamCalls,
+        });
         services.AddHttpClient("mam").ConfigureHttpClient((sp, client) =>
         {
             var mamOptions = sp.GetRequiredService<MamClientOptions>();

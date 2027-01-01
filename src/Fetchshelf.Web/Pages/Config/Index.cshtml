@@ -27,7 +27,7 @@
 
 <div class="config-page">
 <h2>Config</h2>
-@await Html.PartialAsync("_PageExplanation", "This page is a read-only view of Fetchshelf's active configuration, loaded from config.toml. Secrets like mam_id and passwords are hidden, but you can trigger an autograbber, or preview a tag rule and apply it, directly from here.")
+@await Html.PartialAsync("_PageExplanation", "This page is a read-only view of Fetchshelf's active configuration, loaded from config.toml. Secrets like mam_id and passwords are hidden, but you can trigger an autograbber, preview a tag rule and apply it, or turn the log of MAM calls on and off, directly from here.")
 
 @if (Model.ActionMessage is { } actionMessage)
 {
@@ -35,6 +35,22 @@
 }
 
 <p id="app-version">Fetchshelf version <strong>@Fetchshelf.Web.AppVersion.Current</strong></p>
+
+<section id="mam-call-log">
+    <h3>Log of MAM calls</h3>
+    <p>
+        <strong>@(Model.LogsMamCalls ? "On" : "Off")</strong>@(Model.LogsMamCalls == settings.LogMamCalls ? "." : $" until the next restart; log_mam_calls is {(settings.LogMamCalls ? "true" : "false")}.")
+        <span class="muted">Writes each call to MAM to the log: its URL, what it posts, and the HTTP status of the answer.</span>
+    </p>
+    @if (Model.LogsMamCalls && !Model.LogLevelShowsMamCalls)
+    {
+        <p class="notice error">The log leaves these lines out: FETCHSHELF_LOG must be information or lower.</p>
+    }
+    <form method="post" asp-page-handler="LogMamCalls">
+        <input type="hidden" name="enabled" value="@(Model.LogsMamCalls ? "false" : "true")" />
+        <button type="submit">@(Model.LogsMamCalls ? "Disable" : "Enable")</button>
+    </form>
+</section>
 
 <section>
     <h3>Settings</h3>
@@ -55,6 +71,7 @@
             <tr><th>page_explanations</th><td>@settings.PageExplanations</td></tr>
             <tr><th>job_explanations</th><td>@settings.JobExplanations</td></tr>
             <tr><th>dry_job_buttons</th><td>@settings.DryJobButtons</td></tr>
+            <tr><th>log_mam_calls</th><td>@settings.LogMamCalls</td></tr>
             <tr><th>exclude_narrator_in_library_dir</th><td>@settings.ExcludeNarratorInLibraryDir</td></tr>
             <tr><th>link_method</th><td>@settings.LinkMethod</td></tr>
             <tr><th>metadata_json</th><td>@settings.MetadataJson</td></tr>

@@ -3172,7 +3172,8 @@ Below that it lists the torrents you already have whose category or tags the rul
 now and after, and the tags it would add. It changes nothing; **Apply to these N torrents** below the list then does.
 A torrent that already has the rule's category and tags, or that qBittorrent doesn't have, is only counted. A new
 category on a linked book can move it to another library, which the list points out: the book may be flagged
-*Different library*. For each `[[notify]]` block there is **Send a test message**.
+*Different library*. For each `[[notify]]` block there is **Send a test message**. **Enable** under *Log of MAM
+calls* starts [logging the calls to MAM](#logging-the-calls-to-mam).
 
 ## Background jobs
 
@@ -3633,6 +3634,21 @@ usual.
 
 Set `FETCHSHELF_LOG=debug` (the default is `information`) and, for a file you can attach to a report, set
 `FETCHSHELF_LOG_DIR=/database/logs` and restart. Set it back afterwards: `debug` logs a lot more.
+
+### Logging the calls to MAM
+
+To see exactly what Fetchshelf asks MAM, such as the search an autograb sends, press **Enable** under *Log of MAM
+calls* on the **Config** page. It takes effect at once, and lasts until **Disable** or a restart. To have it on from
+startup, set [`log_mam_calls = true`](configuration.md#top-level-settings). Each call is then a line in the log:
+
+```
+MAM call: POST https://www.myanonamouse.net/tor/js/loadSearchJSONbasic.php {"description":true,…} -> HTTP 200
+MAM call: GET https://www.myanonamouse.net/tor/download.php/<hash>?tid=123456 -> HTTP 200
+```
+
+Of the answer, only the HTTP status is logged, or why there was none. `mam_id` is never logged, and `<hash>` stands for
+the personal token in a download link. The lines are at the `information` level, so `FETCHSHELF_LOG=warning` or `error`
+leaves them out. The searches show what is being looked for, so the log is worth reading through before it is shared.
 
 ## Frequently asked questions
 
