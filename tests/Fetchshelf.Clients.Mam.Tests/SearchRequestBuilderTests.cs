@@ -41,6 +41,23 @@ public class SearchRequestBuilderTests
         Assert.False(tor.TryGetProperty("srchIn", out _));
         Assert.False(tor.TryGetProperty("sortType", out _));
         Assert.False(tor.TryGetProperty("startNumber", out _));
+        Assert.False(tor.TryGetProperty("minSize", out _));
+        Assert.False(tor.TryGetProperty("maxSize", out _));
+        Assert.False(tor.TryGetProperty("unit", out _));
+    }
+
+    [Theory]
+    [InlineData(1024L, null)]
+    [InlineData(null, 2097152L)]
+    [InlineData(1024L, 2097152L)]
+    public void BuildSearchRequestBody_Sizes_AreSentWithBytesAsTheirUnit(long? minSize, long? maxSize)
+    {
+        var dto = MamClient.BuildSearchRequestBody(new MamSearchQuery { MinSizeBytes = minSize, MaxSizeBytes = maxSize });
+        var tor = JsonSerializer.SerializeToElement(dto, MamClient.SearchRequestSerializerOptions).GetProperty("tor");
+
+        Assert.Equal(1, tor.GetProperty("unit").GetInt64());
+        Assert.Equal(minSize, tor.TryGetProperty("minSize", out var min) ? min.GetInt64() : null);
+        Assert.Equal(maxSize, tor.TryGetProperty("maxSize", out var max) ? max.GetInt64() : null);
     }
 
     [Theory]

@@ -88,6 +88,7 @@ public sealed partial class MamClient
             EndDate = query.EndDate?.ToString("yyyy-MM-dd"),
             MinSize = query.MinSizeBytes,
             MaxSize = query.MaxSizeBytes,
+            SizeUnit = query.MinSizeBytes is null && query.MaxSizeBytes is null ? null : 1,
             MinSeeders = query.MinSeeders,
             MaxSeeders = query.MaxSeeders,
             MinLeechers = query.MinLeechers,

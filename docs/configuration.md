@@ -762,9 +762,10 @@ within it.
   ordering and one page, a run only sees the 100 newest matches, which is enough for a block that runs
   every few minutes but will not backfill old books. Raise `max_pages` or use
   `uploaded_after` to control the window.
-- **Budget.** A run may select at most `unsat limit − unsat count − unsat_buffer` torrents, further capped
-  by `max_active_downloads` if set. With a budget of 0, nothing is selected (unless `cost` is
-  `metadata_only` or `metadata_only_add`).
+- **Budget.** A run selects torrents until the block has `max_active_downloads` waiting to be downloaded, 20
+  unless set. With that many already waiting, nothing is selected (unless `cost` is `metadata_only` or
+  `metadata_only_add`). The free unsatisfied-snatch slots, `unsat_buffer`, the ratio and the wedges don't
+  limit what is selected: the Download job weighs them when it starts each torrent.
 - **Duplicates.** A candidate that is the same book as something already selected or already in the
   library is skipped unless its format ranks better; a better format is selected and the older copy is
   retired by the cleaner later.
